@@ -1,32 +1,29 @@
 import { PerlaLoading } from '../../components/PerlaLoading';
-import { EntityPicker } from "../../components/EntityPicker";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Product } from "../../../shared/catalog";
-import type { PurchaseDraftBody, Supplier } from "../../../shared/purchases";
+import { EntityPicker } from '../../components/EntityPicker';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Product } from '../../../shared/catalog';
+import type { PurchaseDetail, PurchaseDraftBody, Supplier } from '../../../shared/purchases';
+import { webValue } from '../../web-client';
 import {
   formatMoney,
   moneyInput,
   parseArs,
   parseQuantity,
   quantityInput,
-} from "../../../domain/values";
-import { purchaseLineSubtotal } from "../../../domain/purchases";
-import { api, errorMessage, unwrap } from "../../api";
-import { Icon } from "../../components/Icon";
-import { addPurchaseProduct, updatePurchaseLine } from "./controller";
-import { PurchaseDraftWriter } from "./draft-writer";
-import { SupplierForm } from "./SupplierForm";
-import { ProductForm } from "../products/ProductForm";
-import {
-  clearPendingPurchase,
-  readPendingPurchase,
-  writePendingPurchase,
-} from "./pending";
+} from '../../../domain/values';
+import { purchaseLineSubtotal } from '../../../domain/purchases';
+import { api, errorMessage, unwrap } from '../../api';
+import { Icon } from '../../components/Icon';
+import { addPurchaseProduct, updatePurchaseLine } from './controller';
+import { PurchaseDraftWriter } from './draft-writer';
+import { SupplierForm } from './SupplierForm';
+import { ProductForm } from '../products/ProductForm';
+import { clearPendingPurchase, readPendingPurchase, writePendingPurchase } from './pending';
 
 function today() {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "America/Argentina/Buenos_Aires",
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Argentina/Buenos_Aires',
   }).format(new Date());
 }
 function emptyDraft(): PurchaseDraftBody {
@@ -40,49 +37,44 @@ function emptyDraft(): PurchaseDraftBody {
 
 export function PurchaseDraft({
   lotsEnabled = false,
+  invoicingEnabled = false,
 }: {
   lotsEnabled?: boolean;
+  invoicingEnabled?: boolean;
 }) {
   const client = useQueryClient();
   const scanRef = useRef<HTMLInputElement>(null);
   const [initialPending] = useState(readPendingPurchase);
-  const [draft, setDraft] = useState<PurchaseDraftBody>(
-    () => initialPending?.body ?? emptyDraft(),
-  );
+  const [draft, setDraft] = useState<PurchaseDraftBody>(() => initialPending?.body ?? emptyDraft());
   const [, renderWriter] = useState(0);
   const hydrated = useRef(false);
   const [writer] = useState(
-    () =>
-      new PurchaseDraftWriter(api().purchases, () =>
-        renderWriter((value) => value + 1),
-      ),
+    () => new PurchaseDraftWriter(api().purchases, () => renderWriter((value) => value + 1)),
   );
   const [products, setProducts] = useState<Record<string, Product>>({});
-  const [productErrors, setProductErrors] = useState<Record<string, string>>(
-    {},
-  );
+  const [productErrors, setProductErrors] = useState<Record<string, string>>({});
   const [lineInputs, setLineInputs] = useState<Record<string, string>>({});
-  const [scan, setScan] = useState("");
+  const [scan, setScan] = useState('');
   const [pickedSupplier, setPickedSupplier] = useState<Supplier | null>(null);
   const [supplierOpen, setSupplierOpen] = useState(false);
   const [productOpen, setProductOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
   const restored = useQuery({
-    queryKey: ["purchase-draft"],
+    queryKey: ['purchase-draft'],
     queryFn: async () => unwrap(await api().purchases.getDraft()),
     retry: false,
   });
   const selectedSupplier = useQuery({
-    queryKey: ["supplier", draft.supplierId],
+    queryKey: ['supplier', draft.supplierId],
     queryFn: async () => unwrap(await api().suppliers.get(draft.supplierId!)),
     enabled: Boolean(draft.supplierId),
     retry: false,
   });
   const lotStatuses = useQueries({
     queries: draft.lines.map((line) => ({
-      queryKey: ["lots", line.productId],
+      queryKey: ['lots', line.productId],
       queryFn: async () => unwrap(await api().lots.status(line.productId)),
       enabled: lotsEnabled,
       retry: false,
@@ -94,8 +86,7 @@ export function PurchaseDraft({
     hydrated.current = true;
     writer.reset(restored.data ?? null);
     const localIsNewer = Boolean(
-      initialPending &&
-      (!restored.data || initialPending.savedAt > restored.data.updatedAt),
+      initialPending && (!restored.data || initialPending.savedAt > restored.data.updatedAt),
     );
     if (localIsNewer) writer.update(initialPending!.body);
     else if (restored.data) {
@@ -141,18 +132,16 @@ export function PurchaseDraft({
   }, [draft.lines, productErrors, products]);
   async function add(product: Product) {
     try {
-      const cost =
-        unwrap(await api().purchases.lastCost(product.id))?.unitCostCents ?? 0;
+      const cost = unwrap(await api().purchases.lastCost(product.id))?.unitCostCents ?? 0;
       setProducts((current) => ({ ...current, [product.id]: product }));
       setDraft((current) => addPurchaseProduct(current, product, cost));
       setLineInputs((current) => {
         const next = { ...current };
         delete next[`${product.id}:quantity`];
-        if (!(product.id + ":cost" in current))
-          next[`${product.id}:cost`] = moneyInput(cost);
+        if (!(product.id + ':cost' in current)) next[`${product.id}:cost`] = moneyInput(cost);
         return next;
       });
-      setError("");
+      setError('');
       requestAnimationFrame(() => scanRef.current?.focus());
     } catch (failure) {
       setError(errorMessage(failure));
@@ -163,43 +152,46 @@ export function PurchaseDraft({
     try {
       const product = unwrap(await api().products.findByBarcode(scan.trim()));
       await add(product);
-      setScan("");
-      setError("");
+      setScan('');
+      setError('');
     } catch (failure) {
       setError(errorMessage(failure));
-      setScan("");
+      setScan('');
     }
   }
   async function saveCurrent() {
     writer.update(draft);
     await writer.flush();
     const saved = unwrap(await api().purchases.getDraft());
-    if (!saved) throw new Error("No se pudo recuperar el borrador guardado.");
+    if (!saved) throw new Error('No se pudo recuperar el borrador guardado.');
     return saved;
   }
-  async function receive() {
+  async function receive(mode: 'QUICK' | 'RECEIPT_ONLY' = 'QUICK') {
     if (!draft.supplierId || !draft.lines.length || busy) return;
     setBusy(true);
-    setError("");
+    setError('');
     try {
       const saved = await saveCurrent();
       let purchase;
       try {
-        purchase = unwrap(
-          await api().purchases.receive({
-            ...saved.body,
-            expectedDraftRevision: saved.revision,
-          }),
-        );
+        const payload = {
+          ...saved.body,
+          expectedDraftRevision: saved.revision,
+        };
+        purchase =
+          mode === 'RECEIPT_ONLY'
+            ? await webValue<PurchaseDetail>('/supplier-invoices/receive', 'POST', payload)
+            : unwrap(await api().purchases.receive(payload));
       } catch (failure) {
-        const existing = unwrap(
-          await api().purchases.findByReceiptKey(saved.body.receiptKey),
-        );
+        // With both modes available, a matching key alone cannot prove which
+        // mode committed; retry the same request to validate its payload hash.
+        if (mode === 'RECEIPT_ONLY' || invoicingEnabled) throw failure;
+        const existing = unwrap(await api().purchases.findByReceiptKey(saved.body.receiptKey));
         if (!existing) throw failure;
         purchase = existing;
       }
       setNotice(
-        `Compra N.º ${purchase.number} recibida por ${formatMoney(purchase.totalCents)}.`,
+        `${mode === 'RECEIPT_ONLY' ? 'Recepción' : 'Compra'} N.º ${purchase.number} recibida por ${formatMoney(purchase.totalCents)}.`,
       );
       const next = emptyDraft();
       writer.reset(null);
@@ -208,7 +200,7 @@ export function PurchaseDraft({
       setProducts({});
       setProductErrors({});
       setLineInputs({});
-      await client.invalidateQueries({ queryKey: ["purchases"] });
+      await client.invalidateQueries({ queryKey: ['purchases'] });
       requestAnimationFrame(() => scanRef.current?.focus());
     } catch (failure) {
       setError(errorMessage(failure));
@@ -223,11 +215,7 @@ export function PurchaseDraft({
         return (
           sum +
           (product
-            ? purchaseLineSubtotal(
-                product.saleUnit,
-                line.quantityBase,
-                line.unitCostCents,
-              )
+            ? purchaseLineSubtotal(product.saleUnit, line.quantityBase, line.unitCostCents)
             : 0)
         );
       }, 0),
@@ -238,7 +226,13 @@ export function PurchaseDraft({
     lotsEnabled &&
     draft.lines.some((line, index) => {
       const status = lotStatuses[index]?.data;
-      return status?.enabled && !line.lotCode?.trim();
+      return (
+        status?.enabled &&
+        (line.lots
+          ? line.lots.some((lot) => !lot.code.trim() || lot.quantityBase <= 0) ||
+            line.lots.reduce((sum, lot) => sum + lot.quantityBase, 0) !== line.quantityBase
+          : !line.lotCode?.trim())
+      );
     });
   return (
     <section className="purchase-receive">
@@ -271,18 +265,15 @@ export function PurchaseDraft({
                 unwrap(
                   await api().suppliers.search({
                     query,
-                    status: "ACTIVE",
+                    status: 'ACTIVE',
                     limit: 30,
                   }),
                 ).items
               }
-              detail={(item) => item.phone ?? ""}
+              detail={(item) => item.phone ?? ''}
             />
 
-            <button
-              className="button secondary"
-              onClick={() => setSupplierOpen(true)}
-            >
+            <button className="button secondary" onClick={() => setSupplierOpen(true)}>
               <Icon name="plus" size={18} /> Nuevo
             </button>
           </div>
@@ -294,7 +285,7 @@ export function PurchaseDraft({
               value={scan}
               onChange={(event) => setScan(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter") {
+                if (event.key === 'Enter') {
                   event.preventDefault();
                   void scanProduct();
                 }
@@ -315,7 +306,7 @@ export function PurchaseDraft({
               unwrap(
                 await api().products.search({
                   query,
-                  status: "ACTIVE",
+                  status: 'ACTIVE',
                   activeOnly: true,
                   limit: 30,
                 }),
@@ -333,40 +324,40 @@ export function PurchaseDraft({
         </div>
         <aside className="purchase-summary">
           <small>
-            {draft.lines.length}{" "}
-            {draft.lines.length === 1 ? "producto" : "productos"}
+            {draft.lines.length} {draft.lines.length === 1 ? 'producto' : 'productos'}
           </small>
           <span>Total</span>
           <strong>{formatMoney(total)}</strong>
-          {missingCosts && (
-            <small className="purchase-cost-warning">
-              Falta ingresar un costo
-            </small>
-          )}
+          {missingCosts && <small className="purchase-cost-warning">Falta ingresar un costo</small>}
           {missingLots && (
-            <small className="purchase-cost-warning">
-              Falta identificar un lote
-            </small>
+            <small className="purchase-cost-warning">Falta identificar un lote</small>
           )}
           <button
             className="button primary purchase-receive-button"
             disabled={
-              !draft.supplierId ||
-              !draft.lines.length ||
-              missingCosts ||
-              missingLots ||
-              busy
+              !draft.supplierId || !draft.lines.length || missingCosts || missingLots || busy
             }
             onClick={() => void receive()}
           >
-            {busy ? "Recibiendo…" : "Recibir compra"}
+            {busy ? 'Recibiendo…' : 'Recibir compra'}
           </button>
+          {invoicingEnabled && (
+            <button
+              className="button secondary"
+              disabled={
+                !draft.supplierId || !draft.lines.length || missingCosts || missingLots || busy
+              }
+              onClick={() => void receive('RECEIPT_ONLY')}
+            >
+              Recibir sin factura
+            </button>
+          )}
           <button
             className="button secondary"
             disabled={busy}
             onClick={() =>
               void saveCurrent()
-                .then(() => setNotice("Borrador guardado."))
+                .then(() => setNotice('Borrador guardado.'))
                 .catch((failure) => setError(errorMessage(failure)))
             }
           >
@@ -376,8 +367,8 @@ export function PurchaseDraft({
             {writer.error
               ? writer.error
               : writer.unsaved
-                ? "Guardando cambios…"
-                : "Borrador guardado"}
+                ? 'Guardando cambios…'
+                : 'Borrador guardado'}
           </small>
         </aside>
       </div>
@@ -394,11 +385,7 @@ export function PurchaseDraft({
             const lotStatus = lotStatuses[index]?.data;
             if (productError)
               return (
-                <div
-                  key={line.lineId}
-                  className="purchase-line loading"
-                  role="alert"
-                >
+                <div key={line.lineId} className="purchase-line loading" role="alert">
                   <span>No se pudo recuperar el producto.</span>
                   <button
                     type="button"
@@ -416,16 +403,13 @@ export function PurchaseDraft({
                 </div>
               );
             if (!product)
-              return (
-                <PerlaLoading key={line.lineId} size="inline" label="Cargando producto…" />
-              );
+              return <PerlaLoading key={line.lineId} size="inline" label="Cargando producto…" />;
             return (
               <article className="purchase-line" key={line.lineId}>
                 <div className="purchase-line-name">
                   <strong>{product.name}</strong>
                   <small>
-                    {product.sku} ·{" "}
-                    {product.saleUnit === "KG" ? "Por kilo" : "Por unidad"}
+                    {product.sku} · {product.saleUnit === 'KG' ? 'Por kilo' : 'Por unidad'}
                   </small>
                 </div>
                 <label>
@@ -445,10 +429,7 @@ export function PurchaseDraft({
                     }
                     onBlur={(event) => {
                       try {
-                        const value = parseQuantity(
-                          event.target.value,
-                          product.saleUnit,
-                        );
+                        const value = parseQuantity(event.target.value, product.saleUnit);
                         setDraft((current) =>
                           updatePurchaseLine(current, product.id, {
                             quantityBase: value,
@@ -456,10 +437,7 @@ export function PurchaseDraft({
                         );
                         setLineInputs((current) => ({
                           ...current,
-                          [`${product.id}:quantity`]: quantityInput(
-                            value,
-                            product.saleUnit,
-                          ),
+                          [`${product.id}:quantity`]: quantityInput(value, product.saleUnit),
                         }));
                       } catch {
                         setLineInputs((current) => ({
@@ -474,16 +452,11 @@ export function PurchaseDraft({
                   />
                 </label>
                 <label>
-                  <span>
-                    Costo {product.saleUnit === "KG" ? "por kg" : "unitario"}
-                  </span>
+                  <span>Costo {product.saleUnit === 'KG' ? 'por kg' : 'unitario'}</span>
                   <input
                     inputMode="decimal"
-                    className={line.unitCostCents <= 0 ? "invalid" : ""}
-                    value={
-                      lineInputs[`${product.id}:cost`] ??
-                      moneyInput(line.unitCostCents)
-                    }
+                    className={line.unitCostCents <= 0 ? 'invalid' : ''}
+                    value={lineInputs[`${product.id}:cost`] ?? moneyInput(line.unitCostCents)}
                     onFocus={(event) => event.currentTarget.select()}
                     onChange={(event) =>
                       setLineInputs((current) => ({
@@ -506,9 +479,7 @@ export function PurchaseDraft({
                       } catch {
                         setLineInputs((current) => ({
                           ...current,
-                          [`${product.id}:cost`]: moneyInput(
-                            line.unitCostCents,
-                          ),
+                          [`${product.id}:cost`]: moneyInput(line.unitCostCents),
                         }));
                       }
                     }}
@@ -516,43 +487,176 @@ export function PurchaseDraft({
                 </label>
                 <strong className="purchase-line-total">
                   {formatMoney(
-                    purchaseLineSubtotal(
-                      product.saleUnit,
-                      line.quantityBase,
-                      line.unitCostCents,
-                    ),
+                    purchaseLineSubtotal(product.saleUnit, line.quantityBase, line.unitCostCents),
                   )}
                 </strong>
                 {lotStatus?.enabled && (
                   <div className="purchase-lot-fields">
-                    <label>
-                      <span>Lote</span>
-                      <input
-                        value={line.lotCode ?? ""}
-                        placeholder="Código del proveedor"
-                        onChange={(event) =>
+                    {!line.lots && (
+                      <label>
+                        <span>Lote</span>
+                        <input
+                          value={line.lotCode ?? ''}
+                          placeholder="Código del proveedor"
+                          onChange={(event) =>
+                            setDraft((current) =>
+                              updatePurchaseLine(current, product.id, {
+                                lotCode: event.target.value,
+                              }),
+                            )
+                          }
+                        />
+                      </label>
+                    )}
+                    {!line.lots && (
+                      <label>
+                        <span>Vencimiento</span>
+                        <input
+                          type="date"
+                          value={line.expiresOn ?? ''}
+                          onChange={(event) =>
+                            setDraft((current) =>
+                              updatePurchaseLine(current, product.id, {
+                                expiresOn: event.target.value || null,
+                              }),
+                            )
+                          }
+                        />
+                      </label>
+                    )}
+                    {line.lots &&
+                      line.lots.map((lot, lotIndex) => (
+                        <div key={lotIndex} className="purchase-lot-fields">
+                          <label>
+                            <span>{`Lote ${lotIndex + 1}`}</span>
+                            <input
+                              value={lot.code}
+                              onChange={(event) =>
+                                setDraft((current) =>
+                                  updatePurchaseLine(current, product.id, {
+                                    lots: line.lots!.map((entry, i) =>
+                                      i === lotIndex
+                                        ? { ...entry, code: event.target.value }
+                                        : entry,
+                                    ),
+                                  }),
+                                )
+                              }
+                            />
+                          </label>
+                          <label>
+                            <span>Vencimiento</span>
+                            <input
+                              type="date"
+                              value={lot.expiresOn ?? ''}
+                              onChange={(event) =>
+                                setDraft((current) =>
+                                  updatePurchaseLine(current, product.id, {
+                                    lots: line.lots!.map((entry, i) =>
+                                      i === lotIndex
+                                        ? { ...entry, expiresOn: event.target.value || null }
+                                        : entry,
+                                    ),
+                                  }),
+                                )
+                              }
+                            />
+                          </label>
+                          <label>
+                            <span>
+                              {product.saleUnit === 'KG' ? 'Cantidad (kg)' : 'Cantidad (unidades)'}
+                            </span>
+                            <input
+                              inputMode="decimal"
+                              defaultValue={quantityInput(lot.quantityBase, product.saleUnit)}
+                              key={`${product.id}-${lotIndex}`}
+                              onBlur={(event) => {
+                                try {
+                                  const amount = parseQuantity(
+                                    event.target.value,
+                                    product.saleUnit,
+                                  );
+                                  setDraft((current) =>
+                                    updatePurchaseLine(current, product.id, {
+                                      lots: line.lots!.map((entry, i) =>
+                                        i === lotIndex ? { ...entry, quantityBase: amount } : entry,
+                                      ),
+                                    }),
+                                  );
+                                } catch {
+                                  setError('Ingresá una cantidad válida para cada lote.');
+                                }
+                              }}
+                            />
+                          </label>
+                          {line.lots!.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDraft((current) =>
+                                  updatePurchaseLine(current, product.id, {
+                                    lots: line.lots!.filter((_, i) => i !== lotIndex),
+                                  }),
+                                )
+                              }
+                            >
+                              Quitar lote
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    {line.lots ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft((current) =>
+                              updatePurchaseLine(current, product.id, {
+                                lots: [
+                                  ...line.lots!,
+                                  { code: '', expiresOn: null, quantityBase: 1 },
+                                ],
+                              }),
+                            )
+                          }
+                        >
+                          Agregar lote
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft((current) =>
+                              updatePurchaseLine(current, product.id, { lots: undefined }),
+                            )
+                          }
+                        >
+                          Usar un solo lote
+                        </button>
+                        <small>La suma de los lotes debe coincidir con la cantidad recibida.</small>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
                           setDraft((current) =>
                             updatePurchaseLine(current, product.id, {
-                              lotCode: event.target.value,
+                              lotCode: undefined,
+                              expiresOn: undefined,
+                              lots: [
+                                {
+                                  code: line.lotCode ?? '',
+                                  expiresOn: line.expiresOn ?? null,
+                                  quantityBase: Math.max(1, line.quantityBase - 1),
+                                },
+                                { code: '', expiresOn: null, quantityBase: 1 },
+                              ],
                             }),
                           )
                         }
-                      />
-                    </label>
-                    <label>
-                      <span>Vencimiento</span>
-                      <input
-                        type="date"
-                        value={line.expiresOn ?? ""}
-                        onChange={(event) =>
-                          setDraft((current) =>
-                            updatePurchaseLine(current, product.id, {
-                              expiresOn: event.target.value || null,
-                            }),
-                          )
-                        }
-                      />
-                    </label>
+                      >
+                        Distribuir en varios lotes
+                      </button>
+                    )}
                   </div>
                 )}
                 <button
@@ -580,7 +684,7 @@ export function PurchaseDraft({
             setPickedSupplier(supplier);
             setSupplierOpen(false);
             setDraft((current) => ({ ...current, supplierId: supplier.id }));
-            void client.invalidateQueries({ queryKey: ["suppliers"] });
+            void client.invalidateQueries({ queryKey: ['suppliers'] });
           }}
         />
       )}
@@ -591,7 +695,7 @@ export function PurchaseDraft({
           onClose={() => setProductOpen(false)}
           onSaved={(product) => {
             setProductOpen(false);
-            void client.invalidateQueries({ queryKey: ["products"] });
+            void client.invalidateQueries({ queryKey: ['products'] });
             void add(product);
           }}
         />

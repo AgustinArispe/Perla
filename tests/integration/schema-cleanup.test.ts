@@ -83,13 +83,15 @@ test('migra v30 con respaldo y conserva preferencias, usuarios, sesiones y perfi
       )
       .get() as { value_json: string };
     expect(JSON.parse(archived.value_json)).toEqual(originalProfile);
-    expect(
-      db
-        .prepare(
-          "SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-        )
-        .get(),
-    ).toEqual({ n: 63 });
+    // A historical upgrade must yield the same table set as a fresh installation,
+    // even as later versions add or consolidate tables.
+    const tables = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name";
+    const fresh = openDatabase(':memory:');
+    try {
+      expect(db.prepare(tables).all()).toEqual(fresh.prepare(tables).all());
+    } finally {
+      fresh.close();
+    }
     expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
     expect(db.pragma('foreign_key_check')).toEqual([]);
     const backups = readdirSync(join(directory, 'migration-backups'));

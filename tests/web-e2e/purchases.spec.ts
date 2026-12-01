@@ -103,3 +103,43 @@ test('web real: recibe una compra y conserva su detalle histórico', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('ubicaciones carga traslados solo al abrir su pestaña', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Usuario', { exact: true }).fill('jefe');
+  await page.getByLabel('Contraseña', { exact: true }).fill('Prueba-Web-Bocha-2026!');
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Módulos' })).toBeVisible();
+  await page.evaluate(async () => {
+    const session = (await (await fetch('/api/v1/auth/session')).json()).value;
+    const state = (await (await fetch('/api/v1/settings/features')).json()).value;
+    const result = await (
+      await fetch('/api/v1/settings/features', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'x-csrf-token': session.csrfToken },
+        body: JSON.stringify({
+          expectedRevision: state.revision,
+          enabled: { ...state.enabled, STOCK_CONTROL: true, LOCATIONS_TRANSFERS: true },
+        }),
+      })
+    ).json();
+    if (!result.ok) throw new Error(result.error.message);
+  });
+  await page.reload();
+  let transferRequests = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && /\/api\/v1\/transfers(?:\?|$)/.test(request.url()))
+      transferRequests++;
+  });
+  await openModule(page, 'Ubicaciones');
+  await expect(page.getByRole('tab', { name: 'Existencias' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByRole('heading', { name: 'Locales y depósitos' })).toBeVisible();
+  expect(transferRequests).toBe(0);
+  await page.getByRole('tab', { name: 'Traslados' }).click();
+  await expect.poll(() => transferRequests).toBe(1);
+  await page.getByRole('tab', { name: 'Existencias' }).click();
+  await expect(page.getByRole('heading', { name: 'Locales y depósitos' })).toBeVisible();
+});

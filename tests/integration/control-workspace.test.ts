@@ -3,6 +3,27 @@ import { openDatabase } from '../../src/worker/db/connection';
 import { AuthService } from '../../src/worker/auth/service';
 import { WorkspaceControlService } from '../../src/worker/control/workspace';
 
+test('Inicio no consulta órdenes para caja cuando el agregado está desactivado', () => {
+  const db = openDatabase(':memory:');
+  try {
+    const owner = new AuthService(db).bootstrap({
+      name: 'Jefe',
+      username: 'jefe',
+      password: 'Prueba-Control-2026!',
+    }).user;
+    db.prepare(
+      "UPDATE business_features SET enabled=0, mode='OFF' WHERE feature_key='PREPARED_ORDERS'",
+    ).run();
+    db.prepare('DROP TABLE prepared_orders').run();
+    const home = new WorkspaceControlService(db).execute('home', {}, owner) as {
+      preparedOrders: { enabled: boolean; total: number };
+    };
+    expect(home.preparedOrders).toEqual({ enabled: false, total: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test('vistas privadas validan filtros, revisión y dueño; supervisor no recibe datos financieros', () => {
   const db = openDatabase(':memory:');
   try {

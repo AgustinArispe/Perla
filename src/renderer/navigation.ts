@@ -20,10 +20,12 @@ export const navigation = [
     group: 'Ventas y caja',
     areas: [
       ['Histórico', 'Historial'],
+      ['Histórico', 'Presupuestos'],
+      ['Histórico', 'Pedidos de clientes'],
       ['Comprobantes', 'Comprobantes'],
+      ['Remitos', 'Remitos'],
     ],
   },
-  { title: 'Remitos', icon: 'arrow', group: 'Ventas y caja', areas: [['Remitos', 'Remitos']] },
   {
     title: 'Turnos',
     icon: 'clock',
@@ -50,15 +52,8 @@ export const navigation = [
       ['Stock', 'Existencias'],
       ['Controles', 'Conteos'],
       ['Controles', 'Vencimientos'],
-    ],
-  },
-  {
-    title: 'Reposición',
-    icon: 'stock',
-    group: 'Mercadería',
-    areas: [
       ['Reposición', 'Sugerencias'],
-      ['Reposición', 'Pedidos'],
+      ['Reposición', 'Pedidos a proveedores'],
     ],
   },
   {
@@ -84,6 +79,7 @@ export const navigation = [
     group: 'Gestión',
     areas: [['Agenda', 'Cobros y pagos']],
   },
+  { title: 'Fondos', icon: 'cash', group: 'Gestión', areas: [['Fondos', 'Fondos']] },
   { title: 'Promociones', icon: 'tag', group: 'Gestión', areas: [['Promociones', 'Promociones']] },
   {
     title: 'Resultados',
@@ -99,6 +95,12 @@ export const navigation = [
     icon: 'settings',
     group: 'Administración',
     areas: [['Configuración', 'Configuración']],
+  },
+  {
+    title: 'Plan y agregados',
+    icon: 'settings',
+    group: 'Administración',
+    areas: [['Configuración', 'Plan y agregados']],
   },
   { title: 'Usuarios', icon: 'users', group: 'Administración', areas: [['Usuarios', 'Usuarios']] },
   {

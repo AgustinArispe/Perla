@@ -8,6 +8,7 @@ import type { ReturnConfirmInput } from '../../../shared/returns';
 import { Dialog } from '../../components/Dialog';
 import { api, errorMessage, unwrap } from '../../api';
 import { paymentLabels } from '../checkout/PaymentDialog';
+import { PaymentAccountSelector } from '../funds/PaymentAccountSelector';
 
 export function ReturnDialog({ saleId, onClose }: { saleId: string; onClose: () => void }) {
   const client = useQueryClient();
@@ -17,10 +18,11 @@ export function ReturnDialog({ saleId, onClose }: { saleId: string; onClose: () 
     retry: false,
   });
   const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const [dispositions, setDispositions] = useState<
-    Record<string, 'RESTOCK' | 'WASTE' | 'NONE'>
-  >({});
+  const [dispositions, setDispositions] = useState<Record<string, 'RESTOCK' | 'WASTE' | 'NONE'>>(
+    {},
+  );
   const [refundMethod, setRefundMethod] = useState<ReturnConfirmInput['refundMethod']>('CASH');
+  const [fundAccountId, setFundAccountId] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -66,6 +68,7 @@ export function ReturnDialog({ saleId, onClose }: { saleId: string; onClose: () 
           operationKey: crypto.randomUUID(),
           reason,
           refundMethod,
+          ...(refundMethod !== 'CASH' && fundAccountId ? { fundAccountId } : {}),
           items: selected.map((item) => ({
             saleItemId: item.saleItemId,
             quantityBase: item.quantityBase,
@@ -180,6 +183,12 @@ export function ReturnDialog({ saleId, onClose }: { saleId: string; onClose: () 
                 ))}
               </select>
             </label>
+            <PaymentAccountSelector
+              method={refundMethod}
+              value={fundAccountId}
+              onChange={setFundAccountId}
+              allowHistorical={Boolean(preview.data?.requiresFundAccount)}
+            />
             <label className="field">
               Motivo
               <input

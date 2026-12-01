@@ -6,6 +6,10 @@ import { openModule } from './navigation-helper';
 test('Excel de Perla exporta filas elegidas entre páginas y conserva números y códigos', async ({
   page,
 }, testInfo) => {
+  // Exercise the fallback download in browsers without the file-system picker.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true });
+  });
   await page.goto('/');
   await page.getByLabel('Usuario', { exact: true }).fill('jefe');
   await page.getByLabel('Contraseña', { exact: true }).fill('Prueba-Web-Bocha-2026!');

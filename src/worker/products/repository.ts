@@ -134,9 +134,9 @@ export class CatalogRepository {
     const row = this.identificationAvailable
       ? (this.db
           .prepare(
-            `${this.selectProducts()} WHERE p.barcode=? OR p.internal_barcode=? ORDER BY CASE WHEN p.barcode=? THEN 0 ELSE 1 END LIMIT 1`,
+            `${this.selectProducts()} WHERE p.id=COALESCE((SELECT id FROM products WHERE barcode=?),(SELECT id FROM products WHERE internal_barcode=?))`,
           )
-          .get(value, value, value) as Row | undefined)
+          .get(value, value) as Row | undefined)
       : (this.db.prepare(`${this.selectProducts()} WHERE p.barcode=?`).get(value) as
           Row | undefined);
     if (!row)
@@ -523,8 +523,8 @@ export class CatalogRepository {
     const query = normalizeSearch(input.query);
     const status = input.activeOnly ? 'ACTIVE' : input.status;
     const pattern = `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
-    const where = `(p.search_name LIKE ? ESCAPE '\\' OR bocha_search(p.sku) LIKE ? ESCAPE '\\' OR bocha_search(p.barcode) LIKE ? ESCAPE '\\')${status === 'ALL' ? '' : ' AND p.active=?'}${input.saleUnit ? ' AND p.sale_unit=?' : ''}${input.categoryId ? ' AND p.category_id=?' : ''}${input.brandId ? ' AND p.brand_id=?' : ''}`;
-    const parameters: (string | number)[] = [pattern, pattern, pattern];
+    const where = `${query ? `(p.search_name LIKE ? ESCAPE '\\' OR bocha_search(p.sku) LIKE ? ESCAPE '\\' OR bocha_search(p.barcode) LIKE ? ESCAPE '\\')` : '1=1'}${status === 'ALL' ? '' : ' AND p.active=?'}${input.saleUnit ? ' AND p.sale_unit=?' : ''}${input.categoryId ? ' AND p.category_id=?' : ''}${input.brandId ? ' AND p.brand_id=?' : ''}`;
+    const parameters: (string | number)[] = query ? [pattern, pattern, pattern] : [];
     if (status !== 'ALL') parameters.push(status === 'ACTIVE' ? 1 : 0);
     if (input.saleUnit) parameters.push(input.saleUnit);
     if (input.categoryId) parameters.push(input.categoryId);

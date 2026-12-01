@@ -1,5 +1,87 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { webRequest, webUpload, downloadFile } from '../../src/renderer/web-client';
+import { webRequest, webUpload, downloadFile, downloadExcel } from '../../src/renderer/web-client';
+
+it('descarga productos seleccionados incrementalmente si el navegador permite guardar archivos', async () => {
+  const chunks: number[] = [];
+  const sink = new WritableStream<Uint8Array>({
+    write(chunk) {
+      chunks.push(...chunk);
+    },
+  });
+  const picker = vi.fn().mockResolvedValue({ createWritable: async () => sink });
+  vi.stubGlobal('window', { showSaveFilePicker: picker });
+  const fetcher = vi.fn().mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
+  vi.stubGlobal('fetch', fetcher);
+  await downloadExcel({ dataset: 'products', filters: {}, selectedIds: ['id'] });
+  expect(picker).toHaveBeenCalledOnce();
+  expect(fetcher.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', credentials: 'same-origin' });
+  expect(chunks).toEqual([1, 2, 3]);
+});
+
+it('escribe incrementalmente también otros informes si el navegador lo permite', async () => {
+  const chunks: number[] = [];
+  const sink = new WritableStream<Uint8Array>({
+    write(chunk) {
+      chunks.push(...chunk);
+    },
+  });
+  const picker = vi.fn().mockResolvedValue({ createWritable: async () => sink });
+  vi.stubGlobal('window', { showSaveFilePicker: picker });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new Uint8Array([4, 5]))));
+  await downloadExcel({ dataset: 'sales', filters: {} });
+  expect(picker).toHaveBeenCalledOnce();
+  expect(chunks).toEqual([4, 5]);
+});
+
+it('cancelar guardar no inicia una exportación', async () => {
+  vi.stubGlobal('window', {
+    showSaveFilePicker: vi.fn().mockRejectedValue(new DOMException('Cancelado', 'AbortError')),
+  });
+  const fetcher = vi.fn();
+  vi.stubGlobal('fetch', fetcher);
+  await downloadExcel({ dataset: 'products', filters: {}, selectedIds: ['id'] });
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('no abre el archivo elegido si la exportación es rechazada por el servidor', async () => {
+  const createWritable = vi.fn();
+  vi.stubGlobal('window', { showSaveFilePicker: vi.fn().mockResolvedValue({ createWritable }) });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          error: { code: 'FORBIDDEN', message: 'Acceso denegado', retryable: false },
+        }),
+        { status: 403 },
+      ),
+    ),
+  );
+  await expect(
+    downloadExcel({ dataset: 'products', filters: {}, selectedIds: ['id'] }),
+  ).rejects.toThrow('Acceso denegado');
+  expect(createWritable).not.toHaveBeenCalled();
+});
+
+it('cancela la escritura si se interrumpe la transferencia', async () => {
+  const abort = vi.fn();
+  const sink = new WritableStream<Uint8Array>({ abort });
+  vi.stubGlobal('window', {
+    showSaveFilePicker: vi.fn().mockResolvedValue({ createWritable: async () => sink }),
+  });
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array([1]));
+      controller.error(new Error('Corte de red'));
+    },
+  });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
+  await expect(
+    downloadExcel({ dataset: 'products', filters: {}, selectedIds: ['id'] }),
+  ).rejects.toThrow('Corte de red');
+  expect(abort).toHaveBeenCalledOnce();
+});
 afterEach(() => vi.unstubAllGlobals());
 it('keeps CSRF in memory and sends cookies without retrying writes', async () => {
   const fetcher = vi

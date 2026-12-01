@@ -1,16 +1,21 @@
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeading } from '../../components/PageHeader';
 import { useRememberedState } from '../../components/useRememberedState';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SavedViews } from '../../components/SavedViews';
 import { useQuery } from '@tanstack/react-query';
 import type { AgendaRow, ControlPage } from '../../../shared/operational-control';
-import { formatMoney } from '../../../domain/values';
+import { formatMoney, parseArs } from '../../../domain/values';
+import type { WebSession } from '../../../shared/web';
+import type { RegisterShift } from '../../../shared/frontend-operations';
 import { webValue } from '../../web-client';
 import { Dialog } from '../../components/Dialog';
 import { CustomerAccountDialog } from '../customers/CustomerPage';
 import { SupplierAccountDialog } from '../purchases/SupplierAccountDialog';
 import { downloadControlExcel } from './client';
+import { InstallmentsDialog } from './InstallmentsDialog';
+import type { FeatureStatus } from '../../../shared/features';
+import { PaymentAccountSelector } from '../funds/PaymentAccountSelector';
 
 const request = <T,>(action: string, input: unknown = {}) =>
   webValue<T>('/control', 'POST', { area: 'operations', action, input });
@@ -35,6 +40,80 @@ export function AgendaPanel({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const filters = { kind, bucket };
+  const paymentKey = useRef(crypto.randomUUID());
+  const [installmentsRow, setInstallmentsRow] = useState<AgendaRow | null>(null);
+  const [confirmInstallmentPayment, setConfirmInstallmentPayment] = useState<AgendaRow | null>(
+    null,
+  );
+  const featureStatus = useQuery({
+    queryKey: ['settings', 'features'],
+    queryFn: () => webValue<FeatureStatus>('/settings/features'),
+  });
+  const [expenseAmount, setExpenseAmount] = useState('');
+  const [fundAccountId, setFundAccountId] = useState('');
+  const [expenseMethod, setExpenseMethod] = useState<
+    'CASH' | 'TRANSFER' | 'DEBIT' | 'CREDIT' | 'OTHER'
+  >('TRANSFER');
+  const session = useQuery({
+    queryKey: ['web-session'],
+    queryFn: () => webValue<WebSession>('/auth/session'),
+    enabled:
+      !!featureStatus.data?.enabled.PAYMENT_TERMS ||
+      ((payment?.kind === 'EXPENSE' || payment?.source === 'OPENING') && expenseMethod === 'CASH'),
+  });
+  const shift = useQuery({
+    queryKey: ['cash', 'current', session.data?.terminalId],
+    queryFn: () =>
+      webValue<RegisterShift | null>(`/cash/current?terminalId=${session.data?.terminalId}`),
+    enabled:
+      (payment?.kind === 'EXPENSE' || payment?.source === 'OPENING') &&
+      expenseMethod === 'CASH' &&
+      !!session.data?.terminalId,
+  });
+  async function payExpense() {
+    if (
+      !payment ||
+      (payment.kind !== 'EXPENSE' && payment.source !== 'OPENING') ||
+      (payment.kind === 'EXPENSE' && !payment.expenseRevision)
+    )
+      return;
+    setBusy(true);
+    setError('');
+    try {
+      const cents = parseArs(expenseAmount);
+      if (cents <= 0) throw new Error('Ingresá un importe mayor a cero.');
+      if (expenseMethod === 'CASH' && !shift.data)
+        throw new Error('Abrí tu caja para pagar en efectivo.');
+      const shared = {
+        operationKey: paymentKey.current,
+        businessDate: new Intl.DateTimeFormat('sv-SE', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+        }).format(new Date()),
+        method: expenseMethod,
+        amountCents: cents,
+        ...(expenseMethod === 'CASH' ? { shiftId: shift.data!.id } : {}),
+      };
+      if (payment.source === 'OPENING')
+        await request('agendaSettlement', {
+          openingId: payment.obligationId,
+          ...shared,
+          ...(expenseMethod !== 'CASH' && fundAccountId ? { fundAccountId } : {}),
+        });
+      else
+        await webValue('/expenses/pay', 'POST', {
+          expenseId: payment.obligationId,
+          expectedRevision: payment.expenseRevision,
+          ...shared,
+        });
+      paymentKey.current = crypto.randomUUID();
+      setPayment(null);
+      await agenda.refetch();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo registrar el pago.');
+    } finally {
+      setBusy(false);
+    }
+  }
   const agenda = useQuery({
     queryKey: ['control', 'agenda', filters, page],
     queryFn: () =>
@@ -53,7 +132,11 @@ export function AgendaPanel({
           actorName: string;
           createdAt: string;
         }[]
-      >('agendaHistory', { kind: editing!.kind, obligationId: editing!.obligationId }),
+      >('agendaHistory', {
+        kind: editing!.kind,
+        obligationId: editing!.obligationId,
+        ...(editing!.source ? { source: editing!.source } : {}),
+      }),
     enabled: !!editing,
   });
   async function save() {
@@ -63,6 +146,7 @@ export function AgendaPanel({
     try {
       await request('agendaDate', {
         kind: editing.kind,
+        ...(editing.source ? { source: editing.source } : {}),
         obligationId: editing.obligationId,
         expectedRevision: editing.dueRevision,
         expectedBalanceCents: editing.balanceCents,
@@ -173,30 +257,74 @@ export function AgendaPanel({
         )}
         {agenda.isPending && <PerlaLoading size="compact" label="Cargando compromisos…" />}
         {agenda.data?.items.map((row) => (
-          <article key={`${row.kind}:${row.obligationId}`} className="commerce-agenda-row">
+          <article
+            key={`${row.kind}:${row.obligationId}:${row.installmentId ?? ''}`}
+            className="commerce-agenda-row"
+          >
             <div>
               <strong>{row.name}</strong>
               <p>
                 {row.kind === 'CUSTOMER' ? 'Por cobrar' : 'Por pagar'} ·{' '}
+                {row.source === 'OPENING' ? 'Saldo inicial · ' : ''}
+                {row.installmentPosition ? `Cuota ${row.installmentPosition} · ` : ''}
                 {row.dueOn ? `Fecha acordada ${row.dueOn}` : 'Sin fecha acordada'}
               </p>
+              {row.installmentId && <p>Los pagos se aplican primero a las cuotas más antiguas.</p>}
               <strong>{formatMoney(row.balanceCents)}</strong>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button
-                className="button secondary"
-                onClick={() => {
-                  setEditing(row);
-                  setDueOn(row.dueOn ?? '');
-                  setReason('');
-                  setError('');
-                }}
-              >
-                Acordar fecha
-              </button>
-              <button className="button secondary" onClick={() => setPayment(row)}>
-                {row.kind === 'CUSTOMER' ? 'Registrar cobro' : 'Registrar pago'}
-              </button>
+              {featureStatus.data?.enabled.PAYMENT_TERMS &&
+                ['OWNER', 'ADMIN'].includes(session.data?.user?.role ?? '') &&
+                row.source !== 'OPENING' && (
+                  <button className="button secondary" onClick={() => setInstallmentsRow(row)}>
+                    Cuotas
+                  </button>
+                )}
+              {
+                <button
+                  className="button secondary"
+                  disabled={!!row.installmentId}
+                  title={
+                    row.installmentId ? 'La fecha corresponde a una cuota programada.' : undefined
+                  }
+                  onClick={() => {
+                    setEditing(row);
+                    setDueOn(row.dueOn ?? '');
+                    setReason('');
+                    setError('');
+                  }}
+                >
+                  Acordar fecha
+                </button>
+              }
+              {row.kind !== 'EXPENSE' && row.source !== 'OPENING' && (
+                <button
+                  className="button secondary"
+                  onClick={() =>
+                    row.installmentId ? setConfirmInstallmentPayment(row) : setPayment(row)
+                  }
+                >
+                  {row.kind === 'CUSTOMER' ? 'Registrar cobro' : 'Registrar pago'}
+                </button>
+              )}
+              {(row.kind === 'EXPENSE' || row.source === 'OPENING') && (
+                <button
+                  className="button secondary"
+                  onClick={() => {
+                    if (row.installmentId) {
+                      setConfirmInstallmentPayment(row);
+                      return;
+                    }
+                    setPayment(row);
+                    setExpenseAmount('');
+                    setExpenseMethod('TRANSFER');
+                    setError('');
+                    paymentKey.current = crypto.randomUUID();
+                  }}
+                >
+                  {row.kind === 'CUSTOMER' ? 'Registrar cobro' : 'Registrar pago'}
+                </button>
+              )}
             </div>
           </article>
         ))}
@@ -223,6 +351,37 @@ export function AgendaPanel({
           </div>
         )}
       </section>
+      {installmentsRow && (
+        <InstallmentsDialog row={installmentsRow} onClose={() => setInstallmentsRow(null)} />
+      )}
+      {confirmInstallmentPayment && (
+        <Dialog title="Aplicación del pago" onClose={() => setConfirmInstallmentPayment(null)}>
+          <div className="dialog-body">
+            <p>
+              El pago se aplicará primero a las cuotas más antiguas pendientes de esta obligación,
+              aunque hayas elegido otra cuota.
+            </p>
+          </div>
+          <div className="dialog-footer">
+            <button className="button secondary" onClick={() => setConfirmInstallmentPayment(null)}>
+              Volver
+            </button>
+            <button
+              className="button primary"
+              onClick={() => {
+                setPayment(confirmInstallmentPayment);
+                setConfirmInstallmentPayment(null);
+                setExpenseAmount('');
+                setExpenseMethod('TRANSFER');
+                setError('');
+                paymentKey.current = crypto.randomUUID();
+              }}
+            >
+              Continuar
+            </button>
+          </div>
+        </Dialog>
+      )}
       {editing && (
         <Dialog
           title={`Fecha acordada · ${editing.name}`}
@@ -270,7 +429,7 @@ export function AgendaPanel({
           </div>
         </Dialog>
       )}
-      {payment?.kind === 'CUSTOMER' && (
+      {payment?.kind === 'CUSTOMER' && payment.source !== 'OPENING' && payment.partyId && (
         <CustomerAccountDialog
           customerId={payment.partyId}
           initialObligationId={payment.obligationId}
@@ -281,7 +440,7 @@ export function AgendaPanel({
           }}
         />
       )}
-      {payment?.kind === 'SUPPLIER' && (
+      {payment?.kind === 'SUPPLIER' && payment.source !== 'OPENING' && payment.partyId && (
         <SupplierAccountDialog
           supplierId={payment.partyId}
           initialObligationId={payment.obligationId}
@@ -291,6 +450,51 @@ export function AgendaPanel({
             void agenda.refetch();
           }}
         />
+      )}
+      {(payment?.kind === 'EXPENSE' || payment?.source === 'OPENING') && (
+        <Dialog
+          title={`${payment.kind === 'CUSTOMER' ? 'Registrar cobro' : 'Registrar pago'} · ${payment.name}`}
+          onClose={() => setPayment(null)}
+          busy={busy}
+        >
+          <div className="dialog-body">
+            <p>Pendiente {formatMoney(payment.balanceCents)}</p>
+            <label>
+              Importe{' '}
+              <input
+                inputMode="decimal"
+                value={expenseAmount}
+                onChange={(e) => setExpenseAmount(e.target.value)}
+              />
+            </label>
+            <label>
+              Medio{' '}
+              <select
+                value={expenseMethod}
+                onChange={(e) => setExpenseMethod(e.target.value as typeof expenseMethod)}
+              >
+                <option value="TRANSFER">Transferencia</option>
+                <option value="CASH">Efectivo</option>
+                <option value="DEBIT">Débito</option>
+                <option value="CREDIT">Crédito</option>
+                <option value="OTHER">Otro</option>
+              </select>
+            </label>
+            {payment.source === 'OPENING' && (
+              <PaymentAccountSelector
+                method={expenseMethod}
+                value={fundAccountId}
+                onChange={setFundAccountId}
+              />
+            )}
+            {error && <p role="alert">{error}</p>}
+          </div>
+          <div className="dialog-footer">
+            <button className="button primary" disabled={busy} onClick={() => void payExpense()}>
+              {payment.kind === 'CUSTOMER' ? 'Confirmar cobro' : 'Confirmar pago'}
+            </button>
+          </div>
+        </Dialog>
       )}
     </div>
   );

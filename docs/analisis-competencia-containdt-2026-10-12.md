@@ -2,6 +2,8 @@
 
 Fecha de revisión: 12 de octubre de 2026. Fuente: [sitio comercial de Containdt](https://containdt.com.ar/#capacidades). Alcance: propuesta publicada; no se creó una cuenta, no se probó el sistema ni se verificaron sus integraciones o adopción comercial.
 
+**Actualización del 31 de octubre:** esta página conserva la observación histórica. La [comparación conjunta actualizada](criterio-producto-perla-sys-containdt-2026-10-31.md) registra cambios en los precios publicados y en MercadoPago, incorpora BiEmpresa de Perla y prioriza las funciones según nuestro foco.
+
 ## Evaluación
 
 Containdt es un competidor directo potencial. Su propuesta combina gestión comercial y administración fiscal para negocios argentinos. La amplitud anunciada supera el alcance actual de Perla en facturación fiscal, integración con tiendas online y acceso del contador. Esto acredita una oferta comercial, no superioridad funcional comprobada.

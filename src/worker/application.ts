@@ -1,4 +1,16 @@
 import { captureAuditState, recordMutationAudit } from './control/commercial';
+import { ExpenseService } from './expenses/service';
+import { receiveForSupplierInvoices } from './supplier-invoices/linked-receipt';
+import { InstallmentService } from './accounts/installments';
+import { PresentationService } from './products/presentations';
+import { PriceListService } from './pricing/price-lists';
+import { FundsService } from './funds/service';
+import { PeriodLockService } from './accounts/period-locks';
+import { CommercialOrderService } from './commercial-orders/service';
+import { CommercialOrderQueries } from './commercial-orders/queries';
+import { DraftReservations } from './commercial-orders/reservations';
+import { CommercialDeliveryService } from './commercial-orders/delivery';
+import { ExpensePostSchema, ExpenseReverseSchema, ExpensePaySchema } from '../shared/expenses';
 import { ControlService } from './control/service';
 import { BusinessUnitService } from './business-units/service';
 import { LocationInventorySchema } from '../shared/locations';
@@ -12,6 +24,9 @@ import { StockService } from './stock/service';
 import { DraftRepository } from './drafts';
 import { SalesService } from './sales/service';
 import { validateRequest, RequestSchemas } from '../shared/requests';
+import { AdvanceService } from './accounts/advances';
+import { SupplierReturnsService } from './supplier-returns/service';
+import { traceLot } from './lots/trace';
 import {
   BootstrapSchema,
   LoginSchema,
@@ -30,6 +45,7 @@ import {
   ProductLabelCreateSchema,
   ProductLabelPrintSchema,
   DraftBodySchema,
+  IdSchema,
 } from '../shared/catalog';
 import { CheckoutSchema, VoidSchema, SalesSearchSchema } from '../shared/sales';
 import type { SaleDetail } from '../shared/sales';
@@ -88,6 +104,12 @@ import { PromotionService } from './promotions/service';
 import { PromotionSaveSchema } from '../shared/promotions';
 import { SupplierPaymentInputSchema } from '../shared/supplier-accounts';
 import { SupplierAccountService } from './supplier-accounts/service';
+import { SupplierAccountService as SupplierAccountServiceV45 } from './supplier-accounts/service-v45-draft';
+import { SupplierInvoiceService } from './supplier-invoices/service';
+import {
+  SupplierInvoiceCreateSchema,
+  SupplierInvoiceMatchSchema,
+} from '../shared/supplier-invoices';
 import { CashService } from './operations/cash';
 import {
   CustomerCollectionInputSchema,
@@ -108,6 +130,18 @@ import {
 } from '../shared/locations';
 import { LocationSummaryRequestSchema } from '../shared/location-reports';
 const mutations = new Set([
+  'commercialQuotes.create',
+  'commercialQuotes.newVersion',
+  'commercialQuotes.accept',
+  'commercialOrders.create',
+  'commercialQuotes.transition',
+  'commercialOrders.confirm',
+  'commercialOrders.reduceLine',
+  'commercialOrders.cancel',
+  'commercialOrders.convert',
+  'commercialOrders.reserve',
+  'commercialOrders.release',
+  'commercialOrders.deliver',
   'businessUnits.rename',
   'preparedOrders.create',
   'preparedOrders.cancel',
@@ -137,6 +171,24 @@ const mutations = new Set([
   'purchases.cancelDraft',
   'purchases.receive',
   'purchases.void',
+  'supplierInvoices.create',
+  'supplierReturns.create',
+  'supplierReturns.cancel',
+  'supplierReturns.send',
+  'supplierReturns.credit',
+  'supplierReturns.creditBalance',
+  'supplierReturns.applyCreditBalance',
+  'supplierReturns.reverseCreditApplication',
+  'supplierReturns.replacement',
+  'supplierReturns.nonfinancial',
+  'supplierReturns.returnPhysical',
+  'supplierInvoices.match',
+  'supplierInvoices.costReview',
+  'supplierInvoices.inventoryValuation',
+  'supplierInvoices.inventoryGroup',
+  'supplierInvoices.periodAdjustment',
+  'supplierInvoices.reverse',
+  'supplierInvoices.receive',
   'costs.setReference',
   'lots.enable',
   'lots.reconcile',
@@ -173,7 +225,11 @@ export class Application {
   private readonly pricing: PriceChangeService;
   private readonly promotions: PromotionService;
   private readonly notifications: NotificationService;
-  private readonly supplierAccounts: SupplierAccountService;
+  private readonly supplierAccounts: Pick<
+    SupplierAccountService,
+    'recordPurchase' | 'reversePurchase' | 'detail' | 'pay'
+  >;
+  private readonly supplierInvoices?: SupplierInvoiceService;
   private readonly customers: CustomerService;
   private readonly locations: LocationTransferService;
   constructor(
@@ -189,7 +245,15 @@ export class Application {
     this.pricing = new PriceChangeService(db, this.catalog);
     this.promotions = new PromotionService(db);
     this.notifications = new NotificationService(db);
-    this.supplierAccounts = new SupplierAccountService(db, new CashService(db));
+    const hasInvoiceSchema = Boolean(
+      db
+        .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='supplier_invoices'")
+        .get(),
+    );
+    this.supplierAccounts = hasInvoiceSchema
+      ? new SupplierAccountServiceV45(db, new CashService(db))
+      : new SupplierAccountService(db, new CashService(db));
+    if (hasInvoiceSchema) this.supplierInvoices = new SupplierInvoiceService(db);
     this.customers = new CustomerService(db, new CashService(db));
     this.locations = new LocationTransferService(db, this.catalog);
     this.sales = new SalesService(
@@ -215,6 +279,9 @@ export class Application {
       () => this.features.isEnabled('LOTS'),
       this.supplierAccounts,
       () => this.features.isEnabled('SUPPLIER_ACCOUNTS'),
+      this.supplierInvoices
+        ? (purchaseId) => this.supplierInvoices!.assertReceiptCancelable(purchaseId)
+        : undefined,
     );
     this.costs = new CostService(db);
     this.returns = new ReturnService(
@@ -227,7 +294,12 @@ export class Application {
     );
     this.reports = new MonthlyReports(db);
   }
-  dispatch(operation: string, payload: unknown, token: string | null): unknown {
+  dispatch(
+    operation: string,
+    payload: unknown,
+    token: string | null,
+    trustedTerminalId?: string,
+  ): unknown {
     if (operation === 'internal.authorize') {
       const input = z.strictObject({ operation: z.string() }).parse(payload);
       if (!Object.hasOwn(RequestSchemas, input.operation))
@@ -288,6 +360,582 @@ export class Application {
     };
     const execute = (): unknown => {
       switch (operation) {
+        case 'customerAdvances.receive':
+        case 'supplierAdvances.receive':
+        case 'customerAdvances.apply':
+        case 'supplierAdvances.apply':
+        case 'customerAdvances.refund':
+        case 'supplierAdvances.refund':
+        case 'customerAdvances.reverse':
+        case 'supplierAdvances.reverse':
+        case 'customerAdvances.summary':
+        case 'customerAdvances.history':
+        case 'supplierAdvances.history':
+        case 'customerAdvances.list':
+        case 'supplierAdvances.list':
+        case 'supplierAdvances.summary': {
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM pragma_table_info('account_payments') WHERE name='is_advance'",
+              )
+              .get()
+          )
+            throw new DomainError(
+              'VALIDATION',
+              'El circuito de anticipos todavía no está disponible.',
+            );
+          const customer = operation.startsWith('customerAdvances.');
+          const direction = customer ? 'IN' : 'OUT';
+          const service = new AdvanceService(this.db);
+          if (operation.endsWith('.history')) {
+            const input = RequestSchemas['customerAdvances.history'].parse(payload);
+            return {
+              ...service.history(input.paymentId, direction, input.afterId),
+              refunds: service.refundHistory(input.paymentId, direction, input.refundCursor),
+            };
+          }
+          if (operation.endsWith('.list')) {
+            const input = RequestSchemas['customerAdvances.list'].parse(payload);
+            return service.list(input.partyId, direction, input.cursor);
+          }
+          if (operation.endsWith('.summary')) {
+            const input = RequestSchemas['customerAdvances.summary'].parse(payload);
+            const summary = service.summary(input.partyId);
+            return { availableCents: customer ? summary.customerCents : summary.supplierCents };
+          }
+          if (operation.endsWith('.receive')) {
+            const input = RequestSchemas['customerAdvances.receive'].parse(payload);
+            if (input.direction !== direction)
+              throw new DomainError('VALIDATION', 'El anticipo no corresponde a esta cuenta.');
+            return service.receive(input, actor);
+          }
+          if (operation.endsWith('.apply')) {
+            const input = RequestSchemas['customerAdvances.apply'].parse(payload);
+            if (input.targetKind !== (customer ? 'SALE' : 'INVOICE'))
+              throw new DomainError('VALIDATION', 'La obligación no corresponde a esta cuenta.');
+            return service.apply(input, actor);
+          }
+          if (operation.endsWith('.refund')) {
+            const input = RequestSchemas['customerAdvances.refund'].parse(payload);
+            if (
+              !this.db
+                .prepare(
+                  'SELECT 1 FROM account_payments WHERE id=? AND is_advance=1 AND direction=?',
+                )
+                .get(input.paymentId, direction)
+            )
+              throw new DomainError('VALIDATION', 'El anticipo no corresponde a esta cuenta.');
+            return service.refund(input, actor);
+          }
+          const input = RequestSchemas['customerAdvances.reverse'].parse(payload);
+          if (
+            !this.db
+              .prepare(
+                'SELECT 1 FROM account_payment_allocations a JOIN account_payments p ON p.id=a.payment_id WHERE a.id=? AND p.is_advance=1 AND p.direction=?',
+              )
+              .get(input.allocationId, direction)
+          )
+            throw new DomainError('VALIDATION', 'La aplicación no corresponde a esta cuenta.');
+          return service.reverse(input, actor);
+        }
+        case 'commercialOrders.locations': {
+          RequestSchemas[operation].parse(payload);
+          const locations = this.db
+            .prepare('SELECT id,name FROM locations WHERE active=1 ORDER BY name,id LIMIT 101')
+            .all();
+          if (locations.length > 100)
+            throw new DomainError('VALIDATION', 'Hay más de 100 ubicaciones activas.');
+          return locations;
+        }
+        case 'commercialOrders.deliver': {
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='commercial_documents'",
+              )
+              .get()
+          )
+            throw new DomainError(
+              'VALIDATION',
+              'El circuito comercial todavía no está disponible.',
+            );
+          this.features.assertOperation('deliveryNotes.create', actor.role);
+          const delivery = RequestSchemas[operation].parse(payload);
+          if (delivery.advance) this.features.assertOperation('customerAdvances.apply', actor.role);
+          return new CommercialDeliveryService(
+            this.db,
+            this.sales,
+            new DeliveryNoteService(this.db),
+          ).deliver(delivery, actor, trustedTerminalId);
+        }
+        case 'commercialQuotes.detail':
+        case 'commercialOrders.detail': {
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='commercial_documents'",
+              )
+              .get()
+          )
+            throw new DomainError(
+              'VALIDATION',
+              'El circuito comercial todavía no está disponible.',
+            );
+          const input = RequestSchemas[operation].parse(payload);
+          const kind = operation === 'commercialQuotes.detail' ? 'QUOTE' : 'ORDER';
+          if (
+            !this.db
+              .prepare('SELECT 1 FROM commercial_documents WHERE id=? AND kind=?')
+              .get(input.id, kind)
+          )
+            throw new DomainError('NOT_FOUND', 'El documento no existe.');
+          return new CommercialOrderQueries(this.db).detail(input.id, actor);
+        }
+        case 'commercialQuotes.list':
+        case 'commercialOrders.list': {
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='commercial_documents'",
+              )
+              .get()
+          )
+            throw new DomainError(
+              'VALIDATION',
+              'El circuito comercial todavía no está disponible.',
+            );
+          const input = RequestSchemas[operation].parse(payload);
+          if (input.kind !== (operation === 'commercialQuotes.list' ? 'QUOTE' : 'ORDER'))
+            throw new DomainError('VALIDATION', 'Tipo de documento inválido.');
+          return new CommercialOrderQueries(this.db).list(input, actor);
+        }
+        case 'commercialOrders.reserve':
+        case 'commercialOrders.release': {
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_reservations'",
+              )
+              .get()
+          )
+            throw new DomainError(
+              'VALIDATION',
+              'El circuito comercial todavía no está disponible.',
+            );
+          const reservations = new DraftReservations(this.db);
+          if (operation === 'commercialOrders.reserve') {
+            const input = RequestSchemas[operation].parse(payload);
+            return reservations.reserve(
+              input.lineId,
+              input.locationId,
+              input.quantityBase,
+              input.operationKey,
+              input.expectedRevision,
+              actor,
+              input.lotId,
+            );
+          }
+          const input = RequestSchemas[operation].parse(payload);
+          return reservations.release(
+            input.lineId,
+            input.locationId,
+            input.reason,
+            actor,
+            input.operationKey,
+            input.expectedRevision,
+          );
+        }
+        case 'commercialQuotes.create':
+        case 'commercialQuotes.newVersion':
+        case 'commercialQuotes.accept':
+        case 'commercialQuotes.transition':
+        case 'commercialOrders.confirm':
+        case 'commercialOrders.reduceLine':
+        case 'commercialOrders.cancel':
+        case 'commercialOrders.convert':
+        case 'commercialOrders.create': {
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='commercial_documents'",
+              )
+              .get()
+          )
+            throw new DomainError(
+              'VALIDATION',
+              'El circuito comercial todavía no está disponible.',
+            );
+          const service = new CommercialOrderService(this.db);
+          if (operation === 'commercialQuotes.create')
+            return service.createQuote(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'commercialQuotes.newVersion') {
+            const { sourceId, expectedRevision, ...input } =
+              RequestSchemas[operation].parse(payload);
+            return service.newQuoteVersion(sourceId, expectedRevision, input, actor);
+          }
+          if (operation === 'commercialOrders.create')
+            return service.createOrder(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'commercialOrders.convert') {
+            this.features.assertOperation('commercialQuotes.accept', actor.role);
+            const input = RequestSchemas[operation].parse(payload);
+            return service.convertQuote(input.id, input.operationKey, actor);
+          }
+          if (operation === 'commercialQuotes.transition') {
+            const input = RequestSchemas[operation].parse(payload);
+            return service.transitionQuote(input.id, input.expectedRevision, input.target, actor);
+          }
+          if (operation === 'commercialOrders.confirm') {
+            const input = RequestSchemas[operation].parse(payload);
+            return service.confirmOrder(input.id, input.expectedRevision, actor);
+          }
+          if (operation === 'commercialOrders.reduceLine') {
+            const input = RequestSchemas[operation].parse(payload);
+            return service.reduceLine(
+              input.id,
+              input.lineId,
+              input.quantityBase,
+              input.expectedRevision,
+              input.reason,
+              actor,
+            );
+          }
+          if (operation === 'commercialOrders.cancel') {
+            const input = RequestSchemas[operation].parse(payload);
+            return service.cancelOrder(input.id, input.expectedRevision, input.reason, actor);
+          }
+          const input = RequestSchemas[operation].parse(payload);
+          return service.acceptQuote(input.id, input.expectedRevision, actor);
+        }
+        case 'funds.accounts':
+        case 'funds.paymentAccounts':
+        case 'funds.unlinkedPayments':
+        case 'funds.movements':
+        case 'funds.open':
+        case 'funds.depositFromCash':
+        case 'funds.linkPayment':
+        case 'funds.transfer':
+        case 'funds.record':
+        case 'funds.charge':
+        case 'funds.refundCharge':
+        case 'funds.reconcile':
+        case 'funds.unreconcile': {
+          if (
+            !this.db
+              .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fund_accounts'")
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Fondos todavía no está disponible.');
+          const service = new FundsService(this.db);
+          if (operation === 'funds.accounts')
+            return service.accounts(RequestSchemas[operation].parse(payload).cursor);
+          if (operation === 'funds.paymentAccounts')
+            return service.paymentAccounts(RequestSchemas[operation].parse(payload).cursor);
+          if (operation === 'funds.unlinkedPayments')
+            return service.unlinkedPayments(RequestSchemas[operation].parse(payload).cursor);
+          if (operation === 'funds.movements') {
+            const input = RequestSchemas[operation].parse(payload);
+            return service.movements(input.id, input.cursor);
+          }
+          if (operation === 'funds.open')
+            return service.open(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'funds.linkPayment')
+            return service.linkPayment(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'funds.depositFromCash') {
+            if (!trustedTerminalId)
+              throw new DomainError('FORBIDDEN', 'Seleccioná una caja para esta sesión.');
+            const input = RequestSchemas[operation].parse(payload);
+            const previous = this.db
+              .prepare(
+                `SELECT s.id, s.terminal_id terminalId FROM fund_movements f
+              JOIN register_movements m ON m.id=f.register_movement_id
+              JOIN register_shifts s ON s.id=m.shift_id WHERE f.operation_key=?`,
+              )
+              .get(input.operationKey) as { id: string; terminalId: string } | undefined;
+            if (previous && previous.terminalId !== trustedTerminalId)
+              throw new DomainError('FORBIDDEN', 'La caja no corresponde a esta sesión.');
+            const shiftId =
+              previous?.id ?? new CashService(this.db).requireOpen(trustedTerminalId, actor).id;
+            return service.depositFromCash({ ...input, shiftId }, actor);
+          }
+          if (operation === 'funds.transfer')
+            return service.transfer(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'funds.record')
+            return service.record(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'funds.charge' || operation === 'funds.refundCharge') {
+            this.features.assertOperation('expenses.post', actor.role);
+            if (operation === 'funds.charge')
+              return service.charge(RequestSchemas[operation].parse(payload), actor);
+            return service.refundCharge(RequestSchemas[operation].parse(payload), actor);
+          }
+          if (operation === 'funds.reconcile')
+            return service.reconcile(RequestSchemas[operation].parse(payload), actor);
+          return service.unreconcile(RequestSchemas[operation].parse(payload), actor);
+        }
+        case 'periodLocks.status':
+          return new PeriodLockService(this.db).status();
+        case 'periodLocks.close':
+          return new PeriodLockService(this.db).close(
+            RequestSchemas[operation].parse(payload),
+            actor,
+          );
+        case 'periodLocks.reopen':
+          return new PeriodLockService(this.db).reopen(
+            RequestSchemas[operation].parse(payload),
+            actor,
+          );
+        case 'supplierReturns.list':
+        case 'supplierReturns.locations':
+        case 'supplierReturns.detail':
+        case 'supplierReturns.create':
+        case 'supplierReturns.cancel':
+        case 'supplierReturns.send':
+        case 'supplierReturns.credit':
+        case 'supplierReturns.creditBalance':
+        case 'supplierReturns.applyCreditBalance':
+        case 'supplierReturns.reverseCreditApplication':
+        case 'supplierReturns.creditHistory':
+        case 'supplierReturns.replacement':
+        case 'supplierReturns.nonfinancial':
+        case 'supplierReturns.returnPhysical': {
+          const configured = this.db
+            .prepare("SELECT 1 FROM business_features WHERE feature_key='SUPPLIER_RETURNS'")
+            .get();
+          if (
+            !configured || !this.db
+              .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='supplier_returns'")
+              .get()
+          )
+            throw new DomainError(
+              'VALIDATION',
+              'Devoluciones a proveedores todavía no está disponible.',
+            );
+          const service = new SupplierReturnsService(this.db);
+          if (operation === 'supplierReturns.locations') {
+            RequestSchemas[operation].parse(payload);
+            return this.locations.listLocations();
+          }
+          if (operation === 'supplierReturns.list')
+            return service.list(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.detail')
+            return service.detail(RequestSchemas[operation].parse(payload).returnId, actor);
+          if (operation === 'supplierReturns.create')
+            return service.createDraft(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.cancel')
+            return service.cancelDraft(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.send')
+            return service.send(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.credit')
+            return service.resolveCredit(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.creditBalance')
+            return service.resolveCreditBalance(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.applyCreditBalance')
+            return service.applyCreditBalance(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.creditHistory')
+            return service.creditHistory(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.reverseCreditApplication')
+            return service.reverseCreditApplication(
+              RequestSchemas[operation].parse(payload),
+              actor,
+            );
+          if (operation === 'supplierReturns.replacement')
+            return service.resolveReplacement(RequestSchemas[operation].parse(payload), actor);
+          if (operation === 'supplierReturns.returnPhysical')
+            return service.returnPhysical(RequestSchemas[operation].parse(payload), actor);
+          return service.resolveNonfinancial(RequestSchemas[operation].parse(payload), actor);
+        }
+        case 'supplierInvoices.create':
+        case 'supplierInvoices.list':
+        case 'supplierInvoices.detail':
+        case 'supplierInvoices.match':
+        case 'supplierInvoices.costReview':
+        case 'supplierInvoices.inventoryValuation':
+        case 'supplierInvoices.inventoryGroup':
+        case 'supplierInvoices.periodAdjustment':
+        case 'supplierInvoices.pendingInventoryGroup':
+        case 'supplierInvoices.reverse': {
+          if (!this.supplierInvoices)
+            throw new DomainError('VALIDATION', 'Facturas de proveedores aún no está disponible.');
+          if (operation === 'supplierInvoices.create')
+            return this.supplierInvoices.create(SupplierInvoiceCreateSchema.parse(payload), actor);
+          if (operation === 'supplierInvoices.list')
+            return this.supplierInvoices.list(
+              RequestSchemas['supplierInvoices.list'].parse(payload),
+            );
+          if (operation === 'supplierInvoices.detail') {
+            const input = RequestSchemas['supplierInvoices.detail'].parse(payload);
+            return this.supplierInvoices.detail(input.invoiceId, input.afterPosition);
+          }
+          if (operation === 'supplierInvoices.match')
+            return this.supplierInvoices.match(SupplierInvoiceMatchSchema.parse(payload), actor);
+          if (operation === 'supplierInvoices.costReview')
+            return this.supplierInvoices.recordCostReview(
+              RequestSchemas['supplierInvoices.costReview'].parse(payload),
+              actor,
+            );
+          if (operation === 'supplierInvoices.inventoryValuation')
+            return this.supplierInvoices.settleInventoryValue(
+              RequestSchemas['supplierInvoices.inventoryValuation'].parse(payload),
+              actor,
+            );
+          if (operation === 'supplierInvoices.inventoryGroup')
+            return this.supplierInvoices.settleInventoryGroup(
+              RequestSchemas['supplierInvoices.inventoryGroup'].parse(payload),
+              actor,
+            );
+          if (operation === 'supplierInvoices.periodAdjustment')
+            return this.supplierInvoices.recognizePeriodAdjustment(
+              RequestSchemas['supplierInvoices.periodAdjustment'].parse(payload),
+              actor,
+            );
+          if (operation === 'supplierInvoices.pendingInventoryGroup')
+            return this.supplierInvoices.pendingInventoryGroup(
+              RequestSchemas['supplierInvoices.pendingInventoryGroup'].parse(payload).productId,
+            );
+          return this.supplierInvoices.reverse(
+            RequestSchemas['supplierInvoices.reverse'].parse(payload),
+            actor,
+          );
+        }
+        case 'supplierInvoices.receive':
+          if (!this.supplierInvoices)
+            throw new DomainError('VALIDATION', 'Facturas de proveedores aún no está disponible.');
+          if ('allocations' in RequestSchemas['supplierInvoices.receive'].parse(payload))
+            return receiveForSupplierInvoices(this.db, this.purchases, this.supplierInvoices, payload, actor);
+          if (this.features.status().features.find(feature => feature.key === 'PURCHASE_INVOICING')?.mode === 'CLOSING')
+            throw new DomainError('VALIDATION', 'En cierre vinculá la recepción con facturas pendientes.');
+          return this.purchases.receive(
+            PurchaseReceiveSchema.parse(payload),
+            actor,
+            'RECEIPT_ONLY',
+          );
+        case 'expenses.post':
+          return new ExpenseService(this.db).post(ExpensePostSchema.parse(payload), actor);
+        case 'presentations.list': {
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='product_presentations'",
+              )
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Las presentaciones todavía no están disponibles.');
+          const p = RequestSchemas['presentations.list'].parse(payload);
+          return new PresentationService(this.db).list(p.productId, p.after);
+        }
+        case 'presentations.save':
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='product_presentations'",
+              )
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Las presentaciones todavía no están disponibles.');
+          return new PresentationService(this.db).save(
+            RequestSchemas['presentations.save'].parse(payload),
+            actor,
+          );
+        case 'priceLists.list':
+          if (
+            !this.db
+              .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='price_lists'")
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Las listas todavía no están disponibles.');
+          {
+            const p = RequestSchemas['priceLists.list'].parse(payload);
+            return new PriceListService(this.db).list(
+              { limit: p.limit, ...(p.after ? { after: p.after } : {}) },
+              actor,
+            );
+          }
+        case 'priceLists.detail': {
+          if (
+            !this.db
+              .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='price_lists'")
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Las listas todavía no están disponibles.');
+          const p = RequestSchemas['priceLists.detail'].parse(payload);
+          return new PriceListService(this.db).detail(p.id, actor, p.afterId);
+        }
+        case 'priceLists.save': {
+          if (
+            !this.db
+              .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='price_lists'")
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Las listas todavía no están disponibles.');
+          const p = RequestSchemas['priceLists.save'].parse(payload);
+          const service = new PriceListService(this.db);
+          return 'mode' in p ? service.patch(p, actor) : service.save(p, actor);
+        }
+        case 'priceLists.assign': {
+          if (
+            !this.db
+              .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='price_lists'")
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Las listas todavía no están disponibles.');
+          const p = RequestSchemas['priceLists.assign'].parse(payload);
+          return new PriceListService(this.db).assignToCustomer(
+            p.customerId,
+            p.listId,
+            p.expectedRevision,
+            actor,
+          );
+        }
+        case 'installments.schedule':
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='obligation_installments'",
+              )
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Las cuotas todavía no están disponibles.');
+          return new InstallmentService(this.db).schedule(
+            RequestSchemas['installments.schedule'].parse(payload),
+            actor,
+          );
+        case 'installments.list':
+          if (
+            !this.db
+              .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='obligation_installments'",
+              )
+              .get()
+          )
+            throw new DomainError('VALIDATION', 'Las cuotas todavía no están disponibles.');
+          return new InstallmentService(this.db).list(payload, actor);
+        case 'expenses.reverse':
+          return new ExpenseService(this.db).reverse(ExpenseReverseSchema.parse(payload), actor);
+        case 'expenses.pay':
+          return new ExpenseService(this.db).pay(ExpensePaySchema.parse(payload), actor);
+        case 'expenses.refundPayment':
+          return new ExpenseService(this.db).refundPayment(payload, actor);
+        case 'expenses.payments': {
+          const input = z
+            .object({
+              expenseId: z.uuid(),
+              cursorAt: z.iso.datetime().optional(),
+              cursorId: z.uuid().optional(),
+            })
+            .parse(payload);
+          return new ExpenseService(this.db).payments(
+            input.expenseId,
+            input.cursorAt && input.cursorId
+              ? { cursorAt: input.cursorAt, cursorId: input.cursorId }
+              : undefined,
+          );
+        }
+        case 'expenses.categories':
+          return new ExpenseService(this.db).categories();
+        case 'expenses.saveCategories':
+          return new ExpenseService(this.db).saveCategories(payload, actor);
+        case 'expenses.list':
+          return new ExpenseService(this.db).list(payload);
         case 'businessUnits.status':
           return new BusinessUnitService(this.db).status(actor);
         case 'businessUnits.rename':
@@ -316,7 +964,7 @@ export class Application {
             actor,
           );
         case 'control.execute':
-          return new ControlService(this.db).execute(payload, actor);
+          return new ControlService(this.db, this.supplierInvoices).execute(payload, actor);
         case 'deliveryNotes.list':
           return new DeliveryNoteService(this.db).list(
             DeliveryNoteListSchema.parse(payload),
@@ -371,15 +1019,19 @@ export class Application {
         }
         case 'products.save': {
           const input = ProductSaveSchema.parse(payload);
-          const previous = input.id ? this.catalog.get(input.id) : null;
-          if (previous)
-            this.costs.invalidateForUnitChange(
-              previous.id,
-              previous.saleUnit,
-              input.saleUnit,
-              actor,
-            );
-          return this.catalog.save(input);
+          return this.db
+            .transaction(() => {
+              const previous = input.id ? this.catalog.get(input.id) : null;
+              if (previous)
+                this.costs.invalidateForUnitChange(
+                  previous.id,
+                  previous.saleUnit,
+                  input.saleUnit,
+                  actor,
+                );
+              return this.catalog.save(input);
+            })
+            .immediate();
         }
         case 'products.setActive':
           return this.catalog.setActive(SetActiveSchema.parse(payload));
@@ -459,6 +1111,8 @@ export class Application {
           return this.stock.movements(StockMovementsSchema.parse(payload));
         case 'lots.status':
           return this.lots.status(productIdSchema.parse(payload).productId);
+        case 'lots.trace':
+          return traceLot(this.db, RequestSchemas['lots.trace'].parse(payload));
         case 'lots.enable': {
           const productId = productIdSchema.parse(payload).productId;
           this.lots.enable(productId, actor);
@@ -473,8 +1127,14 @@ export class Application {
           const input = LotSetBlockedSchema.parse(payload);
           return this.lots.setBlocked(input.lotId, input.blocked, actor);
         }
-        case 'sales.quote':
-          return this.sales.quote(DraftBodySchema.parse(payload));
+        case 'sales.quote': {
+          const { customerId, ...body } = DraftBodySchema.extend({
+            customerId: IdSchema.optional(),
+          }).parse(payload);
+          return customerId
+            ? this.sales.quoteForCustomer(body, customerId)
+            : this.sales.quote(body);
+        }
         case 'sales.complete': {
           const input = CheckoutSchema.parse(payload);
           ownSale(this.sales.findByCheckoutKey(input.checkoutKey));

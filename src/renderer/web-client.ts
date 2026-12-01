@@ -209,6 +209,14 @@ export const webApi: BochaApi = {
   },
   lots: {
     status: (id) => get('/products/' + encodeURIComponent(id) + '/lots'),
+    trace: (input) =>
+      get('/lots/' + encodeURIComponent(input.lotId) + '/trace', {
+        limit: input.limit,
+        ...(input.before ? { before: input.before } : {}),
+        ...(input.fromDate ? { fromDate: input.fromDate } : {}),
+        ...(input.toDate ? { toDate: input.toDate } : {}),
+        ...(input.locationId ? { locationId: input.locationId } : {}),
+      }),
     enable: (id) => post('/products/' + encodeURIComponent(id) + '/lots/enable'),
     reconcile: (input) =>
       post('/products/' + encodeURIComponent(input.productId) + '/lots/reconcile', input),
@@ -297,6 +305,35 @@ export async function downloadExcel(input: {
   selection?: string[];
   selectedIds?: string[];
 }) {
+  // Ask while the click still has user activation, before the asynchronous request.
+  // Browsers without this API continue using the existing download path.
+  const picker = (
+    window as Window & {
+      showSaveFilePicker?: (options: {
+        suggestedName: string;
+        types: { description: string; accept: Record<string, string[]> }[];
+      }) => Promise<{ createWritable(): Promise<WritableStream<Uint8Array>> }>;
+    }
+  ).showSaveFilePicker;
+  let target: { createWritable(): Promise<WritableStream<Uint8Array>> } | undefined;
+  if (picker) {
+    try {
+      target = await picker.call(window, {
+        suggestedName: `perla-negra-${input.dataset}.xlsx`,
+        types: [
+          {
+            description: 'Excel',
+            accept: {
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
+            },
+          },
+        ],
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return false;
+      throw error;
+    }
+  }
   const response = await fetch('/api/v1/exports/excel', {
     method: 'POST',
     credentials: 'same-origin',
@@ -306,6 +343,10 @@ export async function downloadExcel(input: {
   if (!response.ok) {
     const result = await readResult<never>(response);
     if (!result.ok) throw new Error(result.error.message);
+  }
+  if (target && response.body) {
+    await response.body.pipeTo(await target.createWritable());
+    return true;
   }
   const filename =
     response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ??
@@ -318,4 +359,5 @@ export async function downloadExcel(input: {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return true;
 }

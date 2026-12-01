@@ -1,7 +1,7 @@
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeading } from '../../components/PageHeader';
 import { PageHeader } from '../../components/PageHeader';
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { OperationSchemas } from '../../../shared/operations';
 import { api, errorMessage, unwrap } from '../../api';
@@ -11,6 +11,19 @@ import { downloadFile, webValue } from '../../web-client';
 import { FeaturesPanel } from './FeaturesPanel';
 import { ScannerTest } from './ScannerTest';
 import { BusinessUnitsPanel } from './BusinessUnitsPanel';
+import { OpeningImport } from './OpeningImport';
+import { PartyImport } from './PartyImport';
+import type { FeatureStatus } from '../../../shared/features';
+
+const FundsPanel = lazy(() =>
+  import('../funds/FundsPanel').then((m) => ({ default: m.FundsPanel })),
+);
+const FundsHistory = lazy(() =>
+  import('../funds/FundsHistory').then((m) => ({ default: m.FundsHistory })),
+);
+const PeriodLockPanel = lazy(() =>
+  import('../funds/PeriodLockPanel').then((m) => ({ default: m.PeriodLockPanel })),
+);
 
 type Method = 'CASH' | 'DEBIT' | 'CREDIT' | 'TRANSFER' | 'OTHER';
 interface Settings {
@@ -34,21 +47,49 @@ const methods: Record<Method, string> = {
   TRANSFER: 'Transferencia',
   OTHER: 'Otro',
 };
-const baseSettingsTabs = ['Negocio', 'Funciones', 'Terminales', 'Lector', 'Exportar'];
+const baseSettingsTabs = ['Negocio', 'Agregados', 'Terminales', 'Lector', 'Exportar'];
 
 export function SettingsPage({
   onOpenPurchaseHistory,
+  canReopen = false,
 }: {
   onOpenPurchaseHistory?: (() => void) | undefined;
+  canReopen?: boolean;
 }) {
   const [tab, setTab] = useState('Negocio');
+  const features = useQuery({
+    queryKey: ['business-features'],
+    queryFn: () => webValue<FeatureStatus>('/settings/features'),
+    retry: false,
+  });
   const businessUnits = useQuery({
     queryKey: ['business-units'],
     queryFn: () => api().businessUnits.status().then(unwrap),
   });
-  const settingsTabs = businessUnits.data?.enabled
-    ? [...baseSettingsTabs, 'BiEmpresa']
-    : baseSettingsTabs;
+  const openingImport = useQuery({
+    queryKey: ['opening-import-status'],
+    queryFn: () =>
+      webValue<{ available: boolean }>('/control', 'POST', {
+        area: 'operations',
+        action: 'openingImportStatus',
+        input: {},
+      }),
+    retry: false,
+  });
+  const settingsTabs = [
+    ...baseSettingsTabs,
+    ...(businessUnits.data?.enabled ? ['BiEmpresa'] : []),
+    ...(openingImport.data?.available ? ['Importar saldos'] : []),
+    ...(openingImport.data?.available ? ['Importar terceros'] : []),
+    ...(features.data?.enabled.MANUAL_TREASURY ||
+    features.data?.features.some((f) => f.key === 'MANUAL_TREASURY' && f.previouslyConfigured)
+      ? ['Fondos']
+      : []),
+    ...(features.data?.enabled.PERIOD_LOCKS ||
+    features.data?.features.some((f) => f.key === 'PERIOD_LOCKS' && f.previouslyConfigured)
+      ? ['Cierre administrativo']
+      : []),
+  ];
   const client = useQueryClient();
   const settings = useQuery({
     queryKey: ['settings'],
@@ -57,11 +98,13 @@ export function SettingsPage({
   const terminals = useQuery({
     queryKey: ['terminals'],
     queryFn: () => webValue<Terminal[]>('/terminals'),
+    enabled: tab === 'Terminales',
   });
   const locations = useQuery({
     queryKey: ['locations'],
     queryFn: async () => unwrap(await api().locations.list()),
     retry: false,
+    enabled: tab === 'Terminales',
   });
   const [editing, setEditing] = useState<Terminal | null | undefined>();
   const [notice, setNotice] = useState('');
@@ -76,7 +119,10 @@ export function SettingsPage({
             disabled={settings.isFetching || terminals.isFetching}
             onClick={() => {
               void settings.refetch();
-              void terminals.refetch();
+              if (tab === 'Terminales') {
+                void terminals.refetch();
+                void locations.refetch();
+              }
             }}
           >
             Actualizar
@@ -147,7 +193,7 @@ export function SettingsPage({
             }}
           />
         )}
-        {tab === 'Funciones' && <FeaturesPanel onOpenPurchaseHistory={onOpenPurchaseHistory} />}
+        {tab === 'Agregados' && <FeaturesPanel onOpenPurchaseHistory={onOpenPurchaseHistory} />}
         {tab === 'BiEmpresa' && businessUnits.data?.enabled && <BusinessUnitsPanel />}
         {tab === 'Terminales' && (
           <section
@@ -214,6 +260,34 @@ export function SettingsPage({
           </section>
         )}
         {tab === 'Exportar' && <Exports />}
+        {tab === 'Importar saldos' && openingImport.data?.available && <OpeningImport />}
+        {tab === 'Importar terceros' && openingImport.data?.available && <PartyImport />}
+        {tab === 'Fondos' && features.data?.enabled.MANUAL_TREASURY && (
+          <Suspense fallback={<PerlaLoading />}>
+            <FundsPanel expensesEnabled={Boolean(features.data?.enabled.EXPENSES)} />
+          </Suspense>
+        )}
+        {tab === 'Fondos' &&
+          !features.data?.enabled.MANUAL_TREASURY &&
+          features.data?.features.some(
+            (f) => f.key === 'MANUAL_TREASURY' && f.previouslyConfigured,
+          ) && (
+            <Suspense fallback={<PerlaLoading />}>
+              <FundsHistory />
+            </Suspense>
+          )}
+        {tab === 'Cierre administrativo' &&
+          (features.data?.enabled.PERIOD_LOCKS ||
+            features.data?.features.some(
+              (f) => f.key === 'PERIOD_LOCKS' && f.previouslyConfigured,
+            )) && (
+            <Suspense fallback={<PerlaLoading />}>
+              <PeriodLockPanel
+                canReopen={canReopen}
+                canClose={Boolean(features.data?.enabled.PERIOD_LOCKS)}
+              />
+            </Suspense>
+          )}
         {tab === 'Lector' && <ScannerTest autoFocusInput={false} />}
       </div>
       {editing !== undefined && (

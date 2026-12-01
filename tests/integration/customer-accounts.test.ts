@@ -5,6 +5,7 @@ import { AuthService } from '../../src/worker/auth/service';
 import { Application } from '../../src/worker/application';
 import { FeatureService } from '../../src/worker/features/service';
 import { CashService } from '../../src/worker/operations/cash';
+import { InstallmentService } from '../../src/worker/accounts/installments';
 
 const password = 'Prueba-Clientes-2026!';
 
@@ -38,6 +39,188 @@ function fixture() {
 }
 
 describe('clientes y cuenta corriente', () => {
+  test('con fondos activo el cobro por transferencia se registra atómicamente en la cuenta elegida', () => {
+    const f = fixture();
+    try {
+      f.db
+        .prepare(
+          "INSERT INTO business_features(feature_key,enabled,updated_at_utc,mode) VALUES ('MANUAL_TREASURY',1,'2026-01-01','ACTIVE') ON CONFLICT(feature_key) DO UPDATE SET enabled=1,mode='ACTIVE'",
+        )
+        .run();
+      const customer = f.app.dispatch('customers.save', { name: 'Cliente fondos' }, f.token) as {
+        id: string;
+        revision: number;
+      };
+      f.app.dispatch(
+        'customers.setCredit',
+        {
+          customerId: customer.id,
+          expectedRevision: customer.revision,
+          creditEnabled: true,
+          creditLimitCents: 20000,
+        },
+        f.token,
+      );
+      f.app.dispatch(
+        'sales.complete',
+        {
+          checkoutKey: randomUUID(),
+          lines: [
+            {
+              lineId: randomUUID(),
+              productId: f.product.id,
+              quantityBase: 1,
+              expectedProductRevision: f.product.revision,
+              expectedPriceCents: f.product.priceCents,
+            },
+          ],
+          discount: { type: 'NONE' },
+          customerId: customer.id,
+          onAccountCents: 12000,
+          payments: [],
+        },
+        f.token,
+      );
+      const fund = f.app.dispatch(
+        'funds.open',
+        {
+          name: 'Banco prueba',
+          openingCents: 0,
+          businessDate: '2026-01-01',
+          operationKey: randomUUID(),
+        },
+        f.token,
+      ) as { id: string };
+      const input = {
+        operationKey: randomUUID(),
+        customerId: customer.id,
+        amountCents: 5000,
+        businessDate: '2026-10-05',
+        method: 'TRANSFER',
+        fundAccountId: fund.id,
+      };
+      const result = f.app.dispatch('customerAccounts.collect', input, f.token) as { id: string };
+      expect(f.app.dispatch('customerAccounts.collect', input, f.token)).toEqual(result);
+      expect(
+        f.db
+          .prepare('SELECT amount_cents FROM fund_movements WHERE account_payment_id=?')
+          .get(result.id),
+      ).toEqual({ amount_cents: 5000 });
+      expect(() =>
+        f.app.dispatch(
+          'customerAccounts.collect',
+          { ...input, operationKey: randomUUID(), fundAccountId: randomUUID() },
+          f.token,
+        ),
+      ).toThrow();
+      expect(
+        f.db.prepare('SELECT count(*) n FROM account_payments WHERE party_id=?').get(customer.id),
+      ).toEqual({ n: 1 });
+    } finally {
+      f.db.close();
+    }
+  });
+  test('cobrar una venta con cuotas distribuye el pago FIFO sin duplicar deuda', () => {
+    const f = fixture();
+    try {
+      const customer = f.app.dispatch('customers.save', { name: 'Cliente cuotas' }, f.token) as {
+        id: string;
+        revision: number;
+      };
+      f.app.dispatch(
+        'customers.setCredit',
+        {
+          customerId: customer.id,
+          expectedRevision: customer.revision,
+          creditEnabled: true,
+          creditLimitCents: 20000,
+        },
+        f.token,
+      );
+      const sale = f.app.dispatch(
+        'sales.complete',
+        {
+          checkoutKey: randomUUID(),
+          lines: [
+            {
+              lineId: randomUUID(),
+              productId: f.product.id,
+              quantityBase: 1,
+              expectedProductRevision: f.product.revision,
+              expectedPriceCents: f.product.priceCents,
+            },
+          ],
+          discount: { type: 'NONE' },
+          customerId: customer.id,
+          onAccountCents: 12000,
+          payments: [],
+        },
+        f.token,
+      ) as { id: string };
+      new InstallmentService(f.db).schedule(
+        {
+          kind: 'SALE',
+          obligationId: sale.id,
+          dueDates: ['2026-11-10', '2026-12-10', '2027-01-10'],
+        },
+        f.owner,
+      );
+      const input = {
+        operationKey: randomUUID(),
+        customerId: customer.id,
+        amountCents: 5000,
+        businessDate: '2026-10-05',
+        method: 'TRANSFER' as const,
+      };
+      const first = f.app.dispatch('customerAccounts.collect', input, f.token);
+      expect(f.app.dispatch('customerAccounts.collect', input, f.token)).toEqual(first);
+      expect(
+        f.db
+          .prepare(
+            'SELECT balance_cents AS balance FROM obligation_installments WHERE sale_id=? ORDER BY position',
+          )
+          .all(sale.id),
+      ).toEqual([{ balance: 0 }, { balance: 3000 }, { balance: 4000 }]);
+      expect(
+        f.db.prepare('SELECT debt_balance_cents AS balance FROM sales WHERE id=?').get(sale.id),
+      ).toEqual({ balance: 7000 });
+    } finally {
+      f.db.close();
+    }
+  });
+  test('búsqueda permite recorrer nombres repetidos sin perder clientes', () => {
+    const f = fixture();
+    try {
+      for (let i = 0; i < 5; i++)
+        f.app.dispatch('customers.save', { name: 'Cliente igual' }, f.token);
+      const first = f.app.dispatch(
+        'customers.search',
+        { query: 'Cliente igual', activeOnly: false, limit: 2 },
+        f.token,
+      ) as { items: { id: string }[]; nextCursor: string };
+      const second = f.app.dispatch(
+        'customers.search',
+        { query: 'Cliente igual', activeOnly: false, limit: 2, cursor: first.nextCursor },
+        f.token,
+      ) as { items: { id: string }[]; nextCursor: string };
+      const third = f.app.dispatch(
+        'customers.search',
+        { query: 'Cliente igual', activeOnly: false, limit: 2, cursor: second.nextCursor },
+        f.token,
+      ) as { items: { id: string }[]; nextCursor: string | null };
+      expect(new Set([...first.items, ...second.items, ...third.items].map((x) => x.id)).size).toBe(
+        5,
+      );
+      expect(third.nextCursor).toBeNull();
+      for (const item of [...first.items, ...second.items, ...third.items]) {
+        expect(f.app.dispatch('customers.get', { customerId: item.id }, f.token)).toMatchObject(
+          item,
+        );
+      }
+    } finally {
+      f.db.close();
+    }
+  });
   test('caja permite al vendedor crear un cliente, pero no editarlo ni habilitar crédito', () => {
     const f = fixture();
     try {

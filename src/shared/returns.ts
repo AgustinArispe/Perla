@@ -14,17 +14,22 @@ export const ReturnConfirmSchema = z
     operationKey: IdSchema,
     reason: z.string().trim().min(3).max(240),
     refundMethod: z.enum(['CASH', 'DEBIT', 'CREDIT', 'TRANSFER', 'OTHER']),
+    fundAccountId: IdSchema.optional(),
     items: z.array(ReturnItemSchema).min(1).max(100),
   })
-  .refine((value) => new Set(value.items.map((item) => item.saleItemId)).size === value.items.length, {
-    message: 'Cada producto puede aparecer una sola vez en la devolución.',
-  });
+  .refine(
+    (value) => new Set(value.items.map((item) => item.saleItemId)).size === value.items.length,
+    {
+      message: 'Cada producto puede aparecer una sola vez en la devolución.',
+    },
+  );
 
 export type ReturnConfirmInput = z.infer<typeof ReturnConfirmSchema>;
 
 export interface ReturnPreview {
   saleId: string;
   saleNumber: number;
+  requiresFundAccount: boolean;
   items: {
     saleItemId: string;
     productId: string;

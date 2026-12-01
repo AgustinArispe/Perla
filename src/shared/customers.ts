@@ -18,6 +18,7 @@ export const CustomerSearchSchema = z.strictObject({
   query: z.string().trim().max(120).default(''),
   activeOnly: z.boolean().default(true),
   limit: z.number().int().min(1).max(100).default(30),
+  cursor: z.string().max(1200).optional(),
 });
 export const CustomerCreditSchema = z.strictObject({
   customerId: IdSchema,
@@ -44,6 +45,7 @@ export const CustomerCollectionInputSchema = z
     amountCents: z.number().int().min(1).max(MAX_MONEY),
     businessDate: z.iso.date(),
     method: CustomerCollectionMethodSchema,
+    fundAccountId: IdSchema.optional(),
     shiftId: IdSchema.nullable().optional(),
     note: z.string().trim().min(1).max(240).nullable().optional(),
     allocations: z
@@ -92,6 +94,7 @@ export interface Customer {
 export interface CustomerPage {
   items: Customer[];
   total: number;
+  nextCursor?: string | null;
 }
 export interface CustomerCollection {
   id: string;
@@ -104,6 +107,7 @@ export interface CustomerCollection {
   shiftId: string | null;
   createdAt: string;
   allocations: { saleId: string; saleNumber: number; amountCents: number }[];
+  openingAllocations: { openingId: string; amountCents: number }[];
 }
 export interface CustomerAccount {
   customer: Customer;
@@ -118,6 +122,8 @@ export interface CustomerAccount {
     balanceCents: number;
     status: 'OPEN' | 'PAID' | 'VOIDED';
   }[];
+  openingReceivables: { id: string; businessDate: string; originalCents: number; balanceCents: number; dueOn: string | null }[];
+  openingCredits?: { id: string; businessDate: string; originalCents: number; balanceCents: number }[];
   collections: CustomerCollection[];
   credits: {
     id: string;

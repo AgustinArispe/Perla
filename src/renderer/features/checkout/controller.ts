@@ -80,6 +80,7 @@ export class CheckoutController {
   private weightResolve: ((grams: number | null) => void) | null = null;
   private quoteTimer: ReturnType<typeof setTimeout> | null = null;
   private quoteGeneration = 0;
+  private quoteCustomerId: string | undefined;
   private disposed = false;
   private readonly storageKey: string;
   constructor(
@@ -151,13 +152,25 @@ export class CheckoutController {
     }
     this.quoteTimer = setTimeout(() => void this.refreshQuote(true).catch(() => {}), 90);
   }
+  setQuoteCustomer(customerId: string | undefined): void {
+    if (this.quoteCustomerId === customerId) return;
+    this.quoteCustomerId = customerId;
+    this.quoteGeneration++;
+    this.patch({ quote: null, quoteLoading: Boolean(this.state.body.lines.length) });
+    this.scheduleQuote();
+  }
   async refreshQuote(silent = false): Promise<SaleQuote> {
     const generation = ++this.quoteGeneration;
     const body = this.state.body;
     this.patch({ quoteLoading: true });
     try {
       const quoteMethod = this.backend.sales?.quote;
-      const response = quoteMethod ? await quoteMethod(body) : null;
+      const response = quoteMethod
+        ? await quoteMethod({
+            ...body,
+            ...(this.quoteCustomerId ? { customerId: this.quoteCustomerId } : {}),
+          })
+        : null;
       if (
         response &&
         !response.ok &&

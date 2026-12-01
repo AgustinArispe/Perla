@@ -386,7 +386,9 @@ it('exports authenticated ciphertext and restores a verified online snapshot, re
       ('collection','collection-key','hash','customer','2026-10-02','DEBIT',500,'owner','Owner','now','IN'),
       ('payment','payment-key','hash','supplier','2026-10-02','TRANSFER',300,'owner','Owner','now','OUT');
     INSERT INTO account_payment_allocations(payment_id,sale_id,amount_cents) VALUES('collection','sale',500);
-    INSERT INTO account_payment_allocations(payment_id,purchase_id,amount_cents) VALUES('payment','purchase',300);
+    INSERT INTO supplier_invoices(id,number,supplier_id,business_date,total_cents,balance_cents,status,legacy_purchase_id,operation_key,payload_hash,actor_user_id,created_at_utc)
+      VALUES('purchase',1,'supplier','2026-10-02',2500,2200,'POSTED','purchase','invoice-op','hash','owner','now');
+    INSERT INTO account_payment_allocations(payment_id,invoice_id,amount_cents) VALUES('payment','purchase',300);
     INSERT INTO account_credits(id,party_id,sale_id,amount_cents,reason,created_at_utc) VALUES('customer-credit','customer','sale',100,'Ajuste cliente','now');
     INSERT INTO account_credits(id,party_id,purchase_id,amount_cents,reason,created_at_utc) VALUES('supplier-credit','supplier','purchase',100,'Ajuste proveedor','now');
     INSERT INTO audit_events(id,operation,entity_id,actor_user_id,actor_name,created_at_utc) VALUES('audit','sales.return','return','owner','Owner','now');
@@ -476,12 +478,12 @@ it('exports authenticated ciphertext and restores a verified online snapshot, re
     f
       .db()
       .prepare(
-        'SELECT payment_id,sale_id,purchase_id,amount_cents FROM account_payment_allocations ORDER BY payment_id',
+        'SELECT payment_id,sale_id,invoice_id,amount_cents FROM account_payment_allocations ORDER BY payment_id',
       )
       .all(),
   ).toEqual([
-    { payment_id: 'collection', sale_id: 'sale', purchase_id: null, amount_cents: 500 },
-    { payment_id: 'payment', sale_id: null, purchase_id: 'purchase', amount_cents: 300 },
+    { payment_id: 'collection', sale_id: 'sale', invoice_id: null, amount_cents: 500 },
+    { payment_id: 'payment', sale_id: null, invoice_id: 'purchase', amount_cents: 300 },
   ]);
   expect(
     f.db().prepare('SELECT id,party_id,amount_cents FROM account_credits ORDER BY id').all(),

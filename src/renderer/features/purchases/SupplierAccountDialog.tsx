@@ -11,6 +11,10 @@ import { api, errorMessage, unwrap } from '../../api';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { webValue } from '../../web-client';
+import { AdvancesPanel } from '../accounts/AdvancesPanel';
+import { OpeningCreditsPanel } from '../accounts/OpeningCreditsPanel';
+import { SupplierReturnCreditsPanel } from './SupplierReturnCreditsPanel';
+import { PaymentAccountSelector } from '../funds/PaymentAccountSelector';
 
 const methodLabel: Record<SupplierPaymentMethod, string> = {
   CASH: 'Efectivo',
@@ -45,6 +49,7 @@ export function SupplierAccountDialog({
   );
   const [businessDate, setBusinessDate] = useState(today);
   const [method, setMethod] = useState<SupplierPaymentMethod>('TRANSFER');
+  const [fundAccountId, setFundAccountId] = useState('');
   const [note, setNote] = useState('');
   const [manual, setManual] = useState(false);
   const [allocationInputs, setAllocationInputs] = useState<Record<string, string>>({});
@@ -145,6 +150,7 @@ export function SupplierAccountDialog({
           amountCents,
           businessDate,
           method,
+          ...(method !== 'CASH' && fundAccountId ? { fundAccountId } : {}),
           ...(method === 'CASH' ? { shiftId: shift.data!.id } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
           ...(initialObligationId
@@ -201,13 +207,43 @@ export function SupplierAccountDialog({
         )}
         {data && (
           <>
+            {['OWNER', 'ADMIN'].includes(session.data?.user?.role ?? '') && (
+              <OpeningCreditsPanel
+                credits={data.openingCredits ?? []}
+                targets={[
+                  ...(data.openingPayables ?? []).map((opening) => ({
+                    id: opening.id,
+                    kind: 'OPENING' as const,
+                    label: 'Saldo inicial por pagar',
+                    balanceCents: opening.balanceCents,
+                  })),
+                  ...data.payables
+                    .filter((invoice) => invoice.status === 'OPEN')
+                    .map((invoice) => ({
+                      id: invoice.purchaseId,
+                      kind: 'INVOICE' as const,
+                      label: `Factura N.º ${invoice.purchaseNumber}`,
+                      balanceCents: invoice.balanceCents,
+                    })),
+                ]}
+              />
+            )}
+            <AdvancesPanel
+              partyId={supplierId}
+              kind="supplier"
+              obligations={data.payables.map((p) => ({
+                id: p.purchaseId,
+                label: `Factura N.º ${p.purchaseNumber}`,
+                balanceCents: p.balanceCents,
+              }))}
+            />
             <div className="supplier-account-hero">
               <div>
                 <small>Por pagar</small>
                 <strong>{formatMoney(data.balanceCents)}</strong>
               </div>
               <div className={data.creditCents ? 'has-credit' : ''}>
-                <small>A nuestro favor</small>
+                <small>Crédito por operaciones</small>
                 <strong>{formatMoney(data.creditCents)}</strong>
               </div>
               {!paying && (
@@ -277,6 +313,11 @@ export function SupplierAccountDialog({
                     <input value={note} onChange={(event) => setNote(event.target.value)} />
                   </label>
                 </div>
+                <PaymentAccountSelector
+                  method={method}
+                  value={fundAccountId}
+                  onChange={setFundAccountId}
+                />
                 {method === 'CASH' && !shift.isPending && !shift.data && (
                   <div className="alert info">Abrí una caja para pagar en efectivo.</div>
                 )}
@@ -343,6 +384,31 @@ export function SupplierAccountDialog({
               </section>
             )}
             <section className="supplier-account-section">
+              {Boolean(data.openingPayables?.length) && (
+                <>
+                  <h3>Saldos iniciales</h3>
+                  <div className="supplier-account-list">
+                    {data.openingPayables?.map((opening) => (
+                      <article key={opening.id}>
+                        <span>
+                          <strong>Saldo inicial</strong>
+                          <small>
+                            {new Date(`${opening.businessDate}T12:00:00`).toLocaleDateString(
+                              'es-AR',
+                            )}
+                          </small>
+                        </span>
+                        <span
+                          className={`status-pill ${opening.balanceCents === 0 ? 'success' : ''}`}
+                        >
+                          {opening.balanceCents === 0 ? 'Pagado' : 'Pendiente'}
+                        </span>
+                        <strong>{formatMoney(opening.balanceCents)}</strong>
+                      </article>
+                    ))}
+                  </div>
+                </>
+              )}
               <h3>Compras</h3>
               <div className="supplier-account-list">
                 {data.payables.map((payable) => (
@@ -370,7 +436,24 @@ export function SupplierAccountDialog({
             </section>
             <section className="supplier-account-section">
               <h3>Movimientos</h3>
+              {['OWNER', 'ADMIN'].includes(session.data?.user?.role ?? '') && (
+                <SupplierReturnCreditsPanel
+                  credits={data.returnCreditBalances ?? []}
+                  payables={data.payables}
+                />
+              )}
               <div className="supplier-account-list movements">
+                {data.openingCredits?.map((credit) => (
+                  <article key={credit.id} className="credit">
+                    <span>
+                      <strong>Saldo inicial a favor</strong>
+                      <small>
+                        {new Date(`${credit.businessDate}T12:00:00`).toLocaleDateString('es-AR')}
+                      </small>
+                    </span>
+                    <strong>{formatMoney(credit.balanceCents)}</strong>
+                  </article>
+                ))}
                 {data.payments.map((payment) => (
                   <article key={payment.id}>
                     <span>
@@ -392,9 +475,31 @@ export function SupplierAccountDialog({
                     <strong>{formatMoney(credit.amountCents)}</strong>
                   </article>
                 ))}
-                {!data.payments.length && !data.credits.length && (
-                  <div className="empty-state">Todavía no hay movimientos.</div>
-                )}
+                {data.returnCredits?.map((credit) => (
+                  <article key={credit.id} className="credit">
+                    <span>
+                      <strong>Devolución aplicada · Factura N.º {credit.invoiceNumber}</strong>
+                      <small>{credit.reason}</small>
+                    </span>
+                    <strong>{formatMoney(credit.amountCents)}</strong>
+                  </article>
+                ))}
+                {data.returnCreditBalances?.map((credit) => (
+                  <article key={credit.id} className="credit">
+                    <span>
+                      <strong>Saldo a favor · Devolución</strong>
+                      <small>{credit.reason}</small>
+                    </span>
+                    <strong>{formatMoney(credit.balanceCents)}</strong>
+                  </article>
+                ))}
+                {!data.payments.length &&
+                  !data.credits.length &&
+                  !data.openingCredits?.length &&
+                  !data.returnCreditBalances?.length &&
+                  !data.returnCredits?.length && (
+                    <div className="empty-state">Todavía no hay movimientos.</div>
+                  )}
               </div>
             </section>
           </>

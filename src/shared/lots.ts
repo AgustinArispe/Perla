@@ -2,6 +2,25 @@ import { z } from 'zod';
 import { IdSchema } from './catalog';
 import { MAX_QUANTITY } from '../domain/values';
 
+export interface LotTraceInput {
+  lotId: string;
+  limit: number;
+  before?: string | undefined;
+  fromDate?: string | undefined;
+  toDate?: string | undefined;
+  locationId?: string | undefined;
+}
+export interface LotTraceEntry {
+  id: string;
+  kind: string;
+  quantityBase: number;
+  actorName: string;
+  createdAt: string;
+  documentId: string | null;
+  locationId: string | null;
+  locationName: string | null;
+}
+
 export const LotReconcileSchema = z.strictObject({
   productId: IdSchema,
   operationKey: IdSchema,

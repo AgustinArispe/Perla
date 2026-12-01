@@ -6,7 +6,7 @@ export class WebWorkerClient implements Executor {
   private worker: Worker;
   private pending = new Map<
     string,
-    { resolve: (r: Result<unknown>) => void; timer: ReturnType<typeof setTimeout> }
+    { resolve: (r: Result<unknown>) => void; timer: ReturnType<typeof setTimeout>; sessionKey: string }
   >();
   private healthy = false;
   private resolveFailure!: () => void;
@@ -63,7 +63,10 @@ export class WebWorkerClient implements Executor {
     this.pending.clear();
   }
   request(operation: string, payload: unknown, token: string | null): Promise<Result<unknown>> {
-    if (!this.healthy || this.pending.size >= 64)
+    const internal = operation === 'internal.shutdown';
+    const sessionKey = token ?? 'anonymous';
+    const sessionPending = [...this.pending.values()].filter(entry => entry.sessionKey === sessionKey).length;
+    if (!this.healthy || (!internal && (this.pending.size >= 64 || sessionPending >= 16)))
       return Promise.resolve({
         ok: false,
         error: {
@@ -86,7 +89,7 @@ export class WebWorkerClient implements Executor {
           },
         });
       }, 60000);
-      this.pending.set(id, { resolve, timer });
+      this.pending.set(id, { resolve, timer, sessionKey });
       this.worker.postMessage({
         id,
         operation,

@@ -5,6 +5,7 @@ import type { User } from '../../shared/auth';
 import { CostReferenceSchema, type CostReferenceInput, type ProductCost } from '../../shared/costs';
 import { DomainError } from '../../shared/errors';
 import { costRateFromUnitCost, unitCostFromRate, weightedAverageCost } from '../../domain/costs';
+import { PeriodLockService } from '../accounts/period-locks';
 
 type CostRow = {
   product_id: string;
@@ -53,28 +54,40 @@ export class CostService {
 
   setReference(raw: CostReferenceInput, actor: User): ProductCost {
     const input = CostReferenceSchema.parse(raw);
-    const product = this.db
-      .prepare('SELECT sale_unit unit,track_stock trackStock FROM products WHERE id=?')
-      .get(input.productId) as { unit: 'UNIT' | 'KG'; trackStock: number } | undefined;
-    if (!product) throw new DomainError('NOT_FOUND', 'El producto no existe.');
-    if (product.trackStock)
-      throw new DomainError(
-        'VALIDATION',
-        'El costo de un producto con stock se calcula desde sus compras.',
-      );
-    const before = this.get(input.productId);
-    if ((before?.revision ?? 0) !== input.expectedRevision)
-      throw new DomainError('REVISION_CONFLICT', 'El costo cambió. Actualizalo antes de guardar.');
-    return this.write({
-      productId: input.productId,
-      method: 'REFERENCE',
-      rate: costRateFromUnitCost(product.unit, input.unitCostCents),
-      covered: 0,
-      before,
-      kind: 'REFERENCE',
-      reason: 'Costo de referencia actualizado',
-      actor,
-    });
+    return this.db
+      .transaction(() => {
+        new PeriodLockService(this.db).assertOpen(
+          new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+            new Date(),
+          ),
+        );
+        const product = this.db
+          .prepare('SELECT sale_unit unit,track_stock trackStock FROM products WHERE id=?')
+          .get(input.productId) as { unit: 'UNIT' | 'KG'; trackStock: number } | undefined;
+        if (!product) throw new DomainError('NOT_FOUND', 'El producto no existe.');
+        if (product.trackStock)
+          throw new DomainError(
+            'VALIDATION',
+            'El costo de un producto con stock se calcula desde sus compras.',
+          );
+        const before = this.get(input.productId);
+        if ((before?.revision ?? 0) !== input.expectedRevision)
+          throw new DomainError(
+            'REVISION_CONFLICT',
+            'El costo cambió. Actualizalo antes de guardar.',
+          );
+        return this.write({
+          productId: input.productId,
+          method: 'REFERENCE',
+          rate: costRateFromUnitCost(product.unit, input.unitCostCents),
+          covered: 0,
+          before,
+          kind: 'REFERENCE',
+          reason: 'Costo de referencia actualizado',
+          actor,
+        });
+      })
+      .immediate();
   }
 
   invalidateForUnitChange(
@@ -86,6 +99,11 @@ export class CostService {
     if (previousUnit === nextUnit) return;
     const before = this.get(productId);
     if (!before) return;
+    new PeriodLockService(this.db).assertOpen(
+      new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+        new Date(),
+      ),
+    );
     const now = new Date().toISOString();
     this.clear(productId);
     this.insertEvent({
@@ -97,6 +115,26 @@ export class CostService {
       afterCovered: null,
       afterRevision: null,
       reason: `Unidad cambiada de ${previousUnit} a ${nextUnit}`,
+      actor,
+      now,
+    });
+  }
+
+  invalidateForSupplierInvoiceDifference(productId: string, actor: User): void {
+    if (!this.db.inTransaction) throw new Error('La corrección requiere una transacción.');
+    const before = this.get(productId);
+    if (!before || before.method !== 'WEIGHTED_AVERAGE') return;
+    const now = new Date().toISOString();
+    this.clear(productId);
+    this.insertEvent({
+      productId,
+      kind: 'INVALIDATED',
+      before,
+      afterMethod: null,
+      afterRate: null,
+      afterCovered: null,
+      afterRevision: null,
+      reason: 'Diferencia de factura pendiente de valoración',
       actor,
       now,
     });

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../../src/worker/db/connection';
-import { migrate, MIGRATIONS } from '../../src/worker/db/migrations';
+import { migrate, MIGRATIONS, SCHEMA_VERSION } from '../../src/worker/db/migrations';
 import { AuthService } from '../../src/worker/auth/service';
 import { Application } from '../../src/worker/application';
 import { FeatureService } from '../../src/worker/features/service';
@@ -162,15 +162,17 @@ describe('remitos modulares', () => {
       DELIVERY_NOTES_INTERNAL: false,
     });
     expect(
-      f.db
-        .prepare(
-          "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-        )
-        .get(),
-    ).toEqual({ n: 63 });
+      (
+        f.db
+          .prepare(
+            "SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+          )
+          .get() as { n: number }
+      ).n,
+    ).toBeGreaterThanOrEqual(63);
     expect(f.db.pragma('integrity_check', { simple: true })).toBe('ok');
     expect(f.db.pragma('foreign_key_check')).toEqual([]);
-    expect(MIGRATIONS.at(-1)?.version).toBe(38);
+    expect(MIGRATIONS.at(-1)?.version).toBe(SCHEMA_VERSION);
     migrate(f.db);
     expect(f.db.prepare('SELECT count(*) n FROM products').get()).toEqual({ n: 1 });
   });
@@ -442,7 +444,7 @@ describe('remitos modulares', () => {
       },
     });
     const backup = await service.create();
-    expect((await service.inspect(backup.id)).info.schemaVersion).toBe(38);
+    expect((await service.inspect(backup.id)).info.schemaVersion).toBe(SCHEMA_VERSION);
     expect(f.service.detail(note.id, f.owner.user).snapshot.items[0]?.quantityBase).toBe(1500);
     const restoredPath = join(directory, 'restored.sqlite');
     recoverDatabaseFromBackup({

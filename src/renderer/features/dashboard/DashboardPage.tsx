@@ -1,7 +1,7 @@
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeader } from '../../components/PageHeader';
 import { ExportButton } from '../../components/ExportButton';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useRememberedState } from '../../components/useRememberedState';
 import { DailySalesChart } from './DailySalesChart';
 import { useQuery } from '@tanstack/react-query';
@@ -14,6 +14,9 @@ import { MonthlyReportPrint } from './MonthlyReportPrint';
 import { Icon } from '../../components/Icon';
 import { PeriodComparison } from './PeriodComparison';
 import { AnimatedValue } from './AnimatedValue';
+const ExpensesPanel = lazy(() =>
+  import('../expenses/ExpensesPanel').then((m) => ({ default: m.ExpensesPanel })),
+);
 const dayFormat = new Intl.DateTimeFormat('es-AR', {
   day: 'numeric',
   month: 'short',
@@ -27,12 +30,15 @@ export function DashboardPage({
   onOpenDay,
   profitabilityEnabled = false,
   locationsEnabled = false,
+  expensesEnabled = false,
 }: {
   onOpenStock?: () => void;
   onOpenDay?: (date: string) => void;
   profitabilityEnabled?: boolean;
   locationsEnabled?: boolean;
+  expensesEnabled?: boolean;
 }) {
+  const [showExpenseHistory, setShowExpenseHistory] = useState(false);
   const [month, setMonth] = useRememberedState(
     'results',
     'month',
@@ -224,6 +230,45 @@ export function DashboardPage({
             Explorar períodos
           </button>
           {exploring && <PeriodComparison key={month} monthlyReport={data} />}
+          {expensesEnabled && (
+            <Suspense fallback={<PerlaLoading label="Cargando gastos…" />}>
+              <ExpensesPanel />
+            </Suspense>
+          )}
+          {!expensesEnabled && data.operatingResult && (
+            <details onToggle={(event) => setShowExpenseHistory(event.currentTarget.open)}>
+              <summary>Consultar gastos anteriores</summary>
+              {showExpenseHistory && (
+                <Suspense fallback={<PerlaLoading label="Cargando gastos…" />}>
+                  <ExpensesPanel historyOnly />
+                </Suspense>
+              )}
+            </details>
+          )}
+
+          {profitabilityEnabled && data.operatingResult && (
+            <section className="dashboard-panel" aria-label="Resultado operativo estimado">
+              <h2>Resultado operativo estimado</h2>
+              <strong>{formatMoney(data.operatingResult.estimatedCents)}</strong>
+              <p>
+                Margen conocido menos {formatMoney(data.operatingResult.expensesCents)} de gastos
+                registrados y {formatMoney(data.operatingResult.supplierCostAdjustmentsCents ?? 0)}{' '}
+                de ajustes de proveedores.
+              </p>
+              <small>
+                {data.operatingResult.partial
+                  ? 'Resultado parcial: hay costos sin registrar o ajustes de facturas pendientes. '
+                  : ''}
+                No es ganancia neta; depende de los gastos registrados.
+              </small>
+            </section>
+          )}
+          {profitabilityEnabled && Boolean(data.profitability.pendingSupplierCostAdjustments) && (
+            <p role="status">
+              Hay {data.profitability.pendingSupplierCostAdjustments} diferencias de facturas de
+              proveedor sin aplicar al costo. El margen y el resultado son parciales.
+            </p>
+          )}
 
           <DailySalesChart key={month} report={data} {...(onOpenDay ? { onOpenDay } : {})} />
           <div className="results-analysis-grid">

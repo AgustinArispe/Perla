@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { featureAllowedByPlan } from '../plans/service';
+import { PeriodLockService } from '../accounts/period-locks';
+import { recordPresentationSnapshot } from '../products/presentation-snapshot';
+import { toBaseQuantity } from '../../domain/wholesale-rules';
 import type Database from 'better-sqlite3';
 import { purchaseLineSubtotal, purchaseTotal } from '../../domain/purchases';
 import { DomainError } from '../../shared/errors';
@@ -82,8 +86,9 @@ export class PurchaseService {
     private readonly stockEnabled: () => boolean,
     private readonly lots?: LotService,
     private readonly lotsEnabled: () => boolean = () => false,
-    private readonly accounts?: SupplierAccountService,
+    private readonly accounts?: Pick<SupplierAccountService, 'recordPurchase' | 'reversePurchase'>,
     private readonly accountsEnabled: () => boolean = () => false,
+    private readonly assertReceiptCancelable?: (purchaseId: string) => void,
   ) {
     this.repository = new PurchaseRepository(db);
     this.costs = new CostService(db);
@@ -155,9 +160,13 @@ export class PurchaseService {
       .immediate();
   }
 
-  receive(raw: PurchaseReceiveInput, actor: User): PurchaseDetail {
+  receive(
+    raw: PurchaseReceiveInput,
+    actor: User,
+    mode: 'QUICK' | 'RECEIPT_ONLY' = 'QUICK',
+  ): PurchaseDetail {
     const input = PurchaseReceiveSchema.parse(raw);
-    const hash = purchasePayloadHash(input);
+    const hash = purchasePayloadHash(mode === 'QUICK' ? input : { mode, input });
     return this.db
       .transaction(() => {
         const previous = this.db
@@ -171,6 +180,7 @@ export class PurchaseService {
             );
           return this.detail(previous.id);
         }
+        new PeriodLockService(this.db).assertOpen(input.businessDate);
         if (input.expectedDraftRevision !== undefined) {
           const draft = this.getDraft(actor.id);
           if (!draft || draft.revision !== input.expectedDraftRevision)
@@ -184,6 +194,56 @@ export class PurchaseService {
         const stockApplied = this.stockEnabled();
         const items = input.lines.map((line, position) => {
           const product = this.catalog.get(line.productId);
+          if (line.presentation) {
+            const enabled = this.db
+              .prepare(
+                "SELECT enabled FROM business_features WHERE feature_key='PRODUCT_PRESENTATIONS'",
+              )
+              .get() as { enabled: number } | undefined;
+            if (!enabled?.enabled || !featureAllowedByPlan(this.db, 'PRODUCT_PRESENTATIONS'))
+              throw new DomainError('FORBIDDEN', 'Las presentaciones están desactivadas.');
+            const presentation = this.db
+              .prepare(
+                'SELECT product_id,factor_base,revision,active FROM product_presentations WHERE id=?',
+              )
+              .get(line.presentation.id) as
+              | { product_id: string; factor_base: number; revision: number; active: number }
+              | undefined;
+            if (
+              !presentation ||
+              !presentation.active ||
+              presentation.product_id !== product.id ||
+              presentation.revision !== line.presentation.expectedRevision ||
+              toBaseQuantity(line.presentation.count, presentation.factor_base) !==
+                line.quantityBase
+            )
+              throw new DomainError(
+                'REVISION_CONFLICT',
+                'La presentación cambió o no coincide con la cantidad recibida.',
+              );
+            const divisor = product.saleUnit === 'KG' ? 1000n : 1n;
+            if (
+              BigInt(line.presentation.costCents) * divisor !==
+              BigInt(line.unitCostCents) * BigInt(presentation.factor_base)
+            )
+              throw new DomainError(
+                'VALIDATION',
+                'El costo por presentación debe coincidir exactamente con el costo por unidad base.',
+              );
+          }
+          if (
+            line.lots &&
+            !(
+              stockApplied &&
+              product.trackStock &&
+              this.lotsEnabled() &&
+              this.lots?.enabled(product.id)
+            )
+          )
+            throw new DomainError(
+              'VALIDATION',
+              `${product.name} no tiene control de lotes activo.`,
+            );
           if (!product.active) throw new DomainError('INACTIVE', `${product.name} está inactivo.`);
           if (product.revision !== line.expectedProductRevision)
             throw new DomainError(
@@ -236,6 +296,8 @@ export class PurchaseService {
             actor.id,
             actor.name,
           );
+        if (mode === 'RECEIPT_ONLY')
+          this.db.prepare('UPDATE purchases SET receipt_only=1 WHERE id=?').run(id);
         const insertItem = this.db.prepare(
           'INSERT INTO purchase_items (id,purchase_id,position,line_id,product_id,sku,barcode,name,unit,quantity_base,unit_cost_cents,subtotal_cents,product_revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
         );
@@ -255,6 +317,18 @@ export class PurchaseService {
             item.subtotalCents,
             item.product.revision,
           );
+          const presentation = input.lines[item.position]!.presentation;
+          if (presentation)
+            recordPresentationSnapshot(
+              this.db,
+              'PURCHASE',
+              item.id,
+              item.product.id,
+              presentation.id,
+              presentation.expectedRevision,
+              presentation.count,
+              presentation.costCents,
+            );
           if (stockApplied && item.product.trackStock) {
             const current = this.stock.get(item.product.id);
             this.costs.receive({
@@ -282,25 +356,34 @@ export class PurchaseService {
               .run(id, item.id, item.id);
             if (this.lotsEnabled() && this.lots?.enabled(item.product.id)) {
               const line = input.lines[item.position]!;
-              if (!line.lotCode)
+              if (!line.lotCode && !line.lots)
                 throw new DomainError(
                   'VALIDATION',
                   `${item.product.name} requiere un código de lote.`,
                 );
-              this.lots.receive({
-                productId: item.product.id,
-                code: line.lotCode,
-                expiresOn: line.expiresOn ?? null,
-                quantityBase: item.quantityBase,
-                operationKey: item.id,
-                actor,
-                purchaseItemId: item.id,
-              });
+              const splits = line.lots ?? [
+                {
+                  code: line.lotCode!,
+                  expiresOn: line.expiresOn ?? null,
+                  quantityBase: item.quantityBase,
+                },
+              ];
+              for (const split of splits) {
+                this.lots.receive({
+                  productId: item.product.id,
+                  code: split.code,
+                  expiresOn: split.expiresOn,
+                  quantityBase: split.quantityBase,
+                  operationKey: line.lots ? randomUUID() : item.id,
+                  actor,
+                  purchaseItemId: item.id,
+                });
+              }
             }
           }
         }
         const result = this.detail(id);
-        if (this.accountsEnabled())
+        if (mode === 'QUICK' && this.accountsEnabled())
           this.accounts?.recordPurchase({ id, supplierId: supplier.id, totalCents });
         this.db
           .prepare(
@@ -505,6 +588,12 @@ export class PurchaseService {
         conflicts: [{ productId: '', name: '', reason: 'La compra ya está anulada.' }],
       };
     const conflicts: PurchaseVoidPreview['conflicts'] = [];
+    try {
+      this.assertReceiptCancelable?.(purchase.id);
+    } catch (error) {
+      if (!(error instanceof DomainError)) throw error;
+      conflicts.push({ productId: '', name: '', reason: error.message });
+    }
     if (purchase.stockApplied) {
       for (const item of purchase.items) {
         const cost = this.costs.canReversePurchaseItem(item.id);
@@ -567,8 +656,10 @@ export class PurchaseService {
           return this.detail(replay.purchase_id);
         }
         const purchase = this.detail(input.purchaseId);
+        new PeriodLockService(this.db).assertOpen(purchase.businessDate);
         if (purchase.status === 'VOIDED')
           throw new DomainError('VALIDATION', 'La compra ya está anulada.');
+        this.assertReceiptCancelable?.(purchase.id);
         const preview = this.previewVoid(input.purchaseId);
         if (!preview.reversible)
           throw new DomainError(

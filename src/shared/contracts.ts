@@ -152,7 +152,7 @@ export interface BochaApi {
     unlockUser(input: UnlockUserInput): Promise<Result<null>>;
   };
   sales: {
-    quote(input: DraftRecord['body']): Promise<Result<SaleQuote>>;
+    quote(input: DraftRecord['body'] & { customerId?: string }): Promise<Result<SaleQuote>>;
     complete(input: CheckoutInput): Promise<Result<SaleDetail>>;
     findByCheckoutKey(checkoutKey: string): Promise<Result<SaleDetail | null>>;
     detail(saleId: string): Promise<Result<SaleDetail>>;
@@ -209,6 +209,9 @@ export interface BochaApi {
   };
   lots: {
     status(productId: string): Promise<Result<LotProductStatus>>;
+    trace(
+      input: import('./lots').LotTraceInput,
+    ): Promise<Result<{ items: import('./lots').LotTraceEntry[]; nextCursor: string | null }>>;
     enable(productId: string): Promise<Result<LotProductStatus>>;
     reconcile(input: LotReconcileInput): Promise<Result<LotProductStatus>>;
     setBlocked(input: LotSetBlockedInput): Promise<Result<InventoryLot>>;

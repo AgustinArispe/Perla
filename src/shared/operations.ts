@@ -22,6 +22,7 @@ const exportSchema = z
 export const OperationSchemas = {
   'settings.get': empty,
   'settings.features.get': empty,
+  'settings.features.preview': FeatureChangeInputSchema,
   'settings.features.save': FeatureChangeInputSchema,
   'settings.save': z
     .strictObject({

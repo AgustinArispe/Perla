@@ -5,6 +5,7 @@ import type { SaleDetail } from '../../shared/sales';
 import type { SaleReturnDetail } from '../../shared/returns';
 import { DomainError } from '../../shared/errors';
 import { recordAudit } from '../auth/audit';
+import { PeriodLockService } from '../accounts/period-locks';
 export interface RegisterShift {
   id: string;
   terminalId: string;
@@ -114,6 +115,11 @@ export class CashService {
         const h = operationHash({ ...input, actorId: a.id });
         const old = this.replay(input.operationKey, h, 'open', a);
         if (old) return old;
+        new PeriodLockService(this.db).assertOpen(
+          new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+            new Date(),
+          ),
+        );
         this.active(input.terminalId);
         if (this.current(input.terminalId, a))
           throw new DomainError('VALIDATION', 'La terminal tiene una caja abierta.');
@@ -162,6 +168,11 @@ export class CashService {
         const h = operationHash({ ...input, actorId: a.id }),
           old = this.replay(input.operationKey, h, 'close', a);
         if (old) return old;
+        new PeriodLockService(this.db).assertOpen(
+          new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+            new Date(),
+          ),
+        );
         const s = this.openShift(input.shiftId, a);
         const draft = this.db
           .prepare('SELECT body_json FROM checkout_drafts WHERE id=?')
@@ -203,6 +214,11 @@ export class CashService {
         const h = operationHash({ ...input, actorId: a.id }),
           old = this.replay(input.operationKey, h, 'movement', a);
         if (old) return old;
+        new PeriodLockService(this.db).assertOpen(
+          new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+            new Date(),
+          ),
+        );
         this.openShift(input.shiftId, a);
         const id = randomUUID();
         this.db
@@ -238,9 +254,7 @@ export class CashService {
     if (!this.db.inTransaction)
       throw new Error('El pago a proveedor requiere una transacción activa.');
     const existing = this.db
-      .prepare(
-        'SELECT id,shift_id AS shiftId FROM register_movements WHERE supplier_payment_id=?',
-      )
+      .prepare('SELECT id,shift_id AS shiftId FROM register_movements WHERE supplier_payment_id=?')
       .get(input.supplierPaymentId) as { id: string; shiftId: string } | undefined;
     if (existing) return existing;
     const shift = this.openShift(input.shiftId, a);
@@ -263,13 +277,42 @@ export class CashService {
     recordAudit(this.db, a, 'cash.supplierPayment', id);
     return { id, shiftId: shift.id };
   }
-  customerCollection(input:{customerCollectionId:string;shiftId:string;amountCents:number;customerName:string;operationKey:string},a:User):{id:string;shiftId:string}{
-    if(!this.db.inTransaction)throw new Error('El cobro requiere una transacción activa.');
-    const existing=this.db.prepare('SELECT id,shift_id AS shiftId FROM register_movements WHERE customer_collection_id=?').get(input.customerCollectionId) as {id:string;shiftId:string}|undefined;
-    if(existing)return existing;
-    const shift=this.openShift(input.shiftId,a),id=randomUUID();
-    this.db.prepare("INSERT INTO register_movements(id,shift_id,kind,amount_cents,reason,actor_user_id,created_at_utc,operation_key,payload_hash,customer_collection_id) VALUES (?,?,'IN',?,?,?,?,?,?,?)").run(id,shift.id,input.amountCents,`Cobro de ${input.customerName}`,a.id,new Date().toISOString(),input.operationKey,operationHash(input),input.customerCollectionId);
-    recordAudit(this.db,a,'cash.customerCollection',id);return {id,shiftId:shift.id};
+  customerCollection(
+    input: {
+      customerCollectionId: string;
+      shiftId: string;
+      amountCents: number;
+      customerName: string;
+      operationKey: string;
+    },
+    a: User,
+  ): { id: string; shiftId: string } {
+    if (!this.db.inTransaction) throw new Error('El cobro requiere una transacción activa.');
+    const existing = this.db
+      .prepare(
+        'SELECT id,shift_id AS shiftId FROM register_movements WHERE customer_collection_id=?',
+      )
+      .get(input.customerCollectionId) as { id: string; shiftId: string } | undefined;
+    if (existing) return existing;
+    const shift = this.openShift(input.shiftId, a),
+      id = randomUUID();
+    this.db
+      .prepare(
+        "INSERT INTO register_movements(id,shift_id,kind,amount_cents,reason,actor_user_id,created_at_utc,operation_key,payload_hash,customer_collection_id) VALUES (?,?,'IN',?,?,?,?,?,?,?)",
+      )
+      .run(
+        id,
+        shift.id,
+        input.amountCents,
+        `Cobro de ${input.customerName}`,
+        a.id,
+        new Date().toISOString(),
+        input.operationKey,
+        operationHash(input),
+        input.customerCollectionId,
+      );
+    recordAudit(this.db, a, 'cash.customerCollection', id);
+    return { id, shiftId: shift.id };
   }
   refund(sale: SaleDetail, refundShiftId: string, a: User) {
     if (!this.db.inTransaction)
@@ -331,7 +374,11 @@ export class CashService {
         a.id,
         new Date().toISOString(),
         saleReturn.input.operationKey,
-        operationHash({ returnId: saleReturn.id, shiftId: shift.id, amount: saleReturn.refundCents }),
+        operationHash({
+          returnId: saleReturn.id,
+          shiftId: shift.id,
+          amount: saleReturn.refundCents,
+        }),
         saleReturn.id,
       );
     this.db

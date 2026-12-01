@@ -36,18 +36,33 @@ export function selectExportRows<T extends ExportSheet>(
   source: string,
   selection?: string[],
 ): T[] {
-  const rows = keyed(sheets, source);
-  if (!selection) return sheets;
+  if (!selection) {
+    if (sheets.reduce((sum, sheet) => sum + sheet.rows.length, 0) > 50000)
+      throw new DomainError('VALIDATION', 'Acotá los filtros a menos de 50.000 filas.');
+    return sheets;
+  }
+  const total = sheets.reduce((sum, sheet) => sum + sheet.rows.length, 0);
+  if (total > 50000)
+    throw new DomainError('VALIDATION', 'Acotá los filtros a menos de 50.000 filas.');
   const wanted = new Set(selection);
   const found = new Set<string>();
-  const result = sheets.map((sheet, index) => ({
-    ...sheet,
-    rows: rows[index]!.filter((item) => {
-      if (!wanted.has(item.key)) return false;
-      found.add(item.key);
-      return true;
-    }).map((item) => item.row),
-  }));
+  const result = sheets.map((sheet) => {
+    const occurrences = new Map<string, number>();
+    const selected: ExportSheet['rows'] = [];
+    for (const row of sheet.rows) {
+      const values = cells(sheet, row);
+      const identity = Array.isArray(row) ? null : [row.id, row.productId, row.locationId];
+      const content = JSON.stringify([source, sheet.name, identity, values]);
+      const occurrence = occurrences.get(content) ?? 0;
+      occurrences.set(content, occurrence + 1);
+      const key = createHash('sha256').update(content).update(String(occurrence)).digest('hex');
+      if (wanted.has(key)) {
+        found.add(key);
+        selected.push(row);
+      }
+    }
+    return { ...sheet, rows: selected };
+  });
   if (found.size !== wanted.size)
     throw new DomainError(
       'VALIDATION',

@@ -1,0 +1,54 @@
+import { test, expect } from '@playwright/test';
+import { openModule } from './navigation-helper';
+
+test('recepción multilot y trazabilidad por lote', async ({ page }) => {
+  await page.goto('/');
+  const setup = await page.evaluate(async () => {
+    const login = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'jefe', password: 'Prueba-Web-Bocha-2026!' }) }).then(r => r.json());
+    const csrf = login.value.csrfToken;
+    const request = async (url: string, body?: unknown, method = 'POST') => {
+      const response = await fetch('/api/v1' + url, { method, headers: { 'content-type': 'application/json', 'x-csrf-token': csrf }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const result = await response.json();
+      if (!result.ok) throw new Error(url + ' ' + JSON.stringify(result));
+      return result.value;
+    };
+    const flags = await fetch('/api/v1/settings/features').then(r => r.json());
+    await request('/settings/features', { expectedRevision: flags.value.revision, enabled: { STOCK_CONTROL: true, SUPPLIERS_PURCHASES: true, LOTS: true } }, 'PUT');
+    const product = await request('/products', { sku: 'MULTILOTE', barcode: '7799999012345', name: 'Producto multilot', category: null, saleUnit: 'UNIT', priceCents: 10000, active: true, trackStock: true, minStockBase: 0 });
+    await request('/stock/opening', { productId: product.id, countedBase: 0, reason: 'Inicio de prueba', operationKey: crypto.randomUUID(), expectedRevision: 0, expectedProductRevision: product.revision });
+    await request(`/products/${product.id}/lots/enable`, {});
+    await request('/suppliers', { name: 'Proveedor lotes' });
+    return product.id;
+  });
+  expect(setup).toBeTruthy();
+  await page.reload();
+  await openModule(page, 'Compras');
+  await page.getByRole('button', { name: 'Recibir', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Proveedor', exact: true }).fill('Proveedor lotes');
+  await page.getByRole('listbox', { name: 'Proveedor', exact: true }).getByRole('option').first().click();
+  const scanner = page.getByPlaceholder('Escanear código + Enter');
+  await scanner.fill('7799999012345');
+  await scanner.press('Enter');
+  const row = page.locator('.purchase-line').filter({ hasText: 'Producto multilot' });
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'Distribuir en varios lotes' }).click();
+  await row.getByLabel('Lote 1').fill('LOTE-A');
+  await row.getByLabel('Lote 2').fill('LOTE-B');
+  await row.getByLabel('Cantidad (unidades)').first().fill('1');
+  await row.getByLabel('Cantidad (unidades)').first().blur();
+  await row.getByLabel('Cantidad (unidades)').last().fill('1');
+  await row.getByLabel('Cantidad (unidades)').last().blur();
+  await row.getByLabel('Cantidad', { exact: true }).fill('2');
+  await row.getByLabel('Cantidad', { exact: true }).blur();
+  await row.getByLabel('Costo unitario').fill('50');
+  await row.getByLabel('Costo unitario').blur();
+  await page.getByRole('button', { name: 'Recibir compra' }).click();
+  await expect(page.locator('.notice')).toContainText('recibida');
+  await openModule(page, 'Stock');
+  const stockRow = page.locator('tr').filter({ hasText: 'Producto multilot' });
+  await stockRow.getByRole('button', { name: 'Lotes' }).click();
+  const lotRow = page.locator('.lot-row').filter({ hasText: 'LOTE-A' });
+  await lotRow.getByRole('button', { name: 'Ver movimientos' }).click();
+  await expect(lotRow.getByLabel('Movimientos del lote')).toContainText('Ingreso');
+  await expect(lotRow.getByRole('button', { name: 'Exportar Excel' })).toBeVisible();
+});

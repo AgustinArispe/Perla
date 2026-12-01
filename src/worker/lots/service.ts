@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import type { User } from '../../shared/auth';
 import { DomainError } from '../../shared/errors';
 import type { InventoryLot, LotProductStatus } from '../../shared/lots';
+import { PeriodLockService } from '../accounts/period-locks';
 
 export interface LotAllocation {
   lotId: string;
@@ -12,12 +13,106 @@ export interface LotAllocation {
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 export class LotService {
-  constructor(private readonly db: Database.Database) {}
+  /** Reingreso físico del mismo lote, incluso si está bloqueado. */
+  receiveSupplierReturn(input: {
+    lotId: string;
+    purchaseItemId: string;
+    quantityBase: number;
+    locationId: string;
+    operationKey: string;
+    reason: string;
+    actor: User;
+  }): void {
+    if (!this.db.inTransaction) throw new Error('El reingreso requiere una transacción activa.');
+    const lot = this.get(input.lotId);
+    const next = lot.quantityBase + input.quantityBase;
+    const now = new Date().toISOString();
+    this.operation(input.operationKey, digest(input), 'ALLOCATION', null, now);
+    this.changeLocal(lot.id, input.quantityBase, input.locationId);
+    this.db
+      .prepare(
+        'UPDATE inventory_lots SET quantity_base=?,revision=revision+1,updated_at_utc=? WHERE id=?',
+      )
+      .run(next, now, lot.id);
+    this.movement({
+      lotId: lot.id,
+      delta: input.quantityBase,
+      next,
+      kind: 'ADJUSTMENT',
+      reason: input.reason,
+      operationKey: input.operationKey,
+      actor: input.actor,
+      now,
+      locationId: input.locationId,
+      purchaseItemId: input.purchaseItemId,
+    });
+  }
+  /** Salida trazable; el bloqueo del lote no impide devolverlo al proveedor. */
+  returnToSupplier(input: {
+    lotId: string;
+    purchaseItemId: string;
+    quantityBase: number;
+    locationId: string;
+    operationKey: string;
+    reason: string;
+    actor: User;
+  }): void {
+    if (!this.db.inTransaction) throw new Error('La devolución requiere una transacción activa.');
+    const received = this.db
+      .prepare(
+        "SELECT COALESCE(SUM(delta_base),0) n FROM lot_movements WHERE purchase_item_id=? AND lot_id=? AND kind='RECEIPT'",
+      )
+      .get(input.purchaseItemId, input.lotId) as { n: number };
+    const sent = this.db
+      .prepare(
+        "SELECT COALESCE(SUM(l.quantity_base-COALESCE((SELECT SUM(s.quantity_base) FROM supplier_return_settlements s WHERE s.return_line_id=l.id AND s.kind='RETURNED'),0)),0) n FROM supplier_return_lines l JOIN supplier_returns r ON r.id=l.return_id WHERE l.purchase_item_id=? AND l.lot_id=? AND r.status IN ('SENT','CLOSED')",
+      )
+      .get(input.purchaseItemId, input.lotId) as { n: number };
+    if (input.quantityBase <= 0 || sent.n + input.quantityBase > received.n)
+      throw new DomainError('VALIDATION', 'La cantidad supera lo recibido de este lote.');
+    const lot = this.get(input.lotId);
+    const next = lot.quantityBase - input.quantityBase;
+    if (next < 0)
+      throw new DomainError('INSUFFICIENT_STOCK', 'El lote no tiene existencia suficiente.');
+    const now = new Date().toISOString();
+    this.operation(input.operationKey, digest(input), 'ALLOCATION', null, now);
+    this.changeLocal(lot.id, -input.quantityBase, input.locationId);
+    this.db
+      .prepare(
+        'UPDATE inventory_lots SET quantity_base=?,revision=revision+1,updated_at_utc=? WHERE id=?',
+      )
+      .run(next, now, lot.id);
+    this.movement({
+      lotId: lot.id,
+      delta: -input.quantityBase,
+      next,
+      kind: 'ADJUSTMENT',
+      reason: input.reason,
+      operationKey: input.operationKey,
+      actor: input.actor,
+      now,
+      locationId: input.locationId,
+      purchaseItemId: input.purchaseItemId,
+    });
+  }
+  private readonly hasReservations: boolean;
+  constructor(private readonly db: Database.Database) {
+    this.hasReservations = Boolean(
+      db
+        .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stock_reservations'")
+        .get(),
+    );
+  }
   private defaultLocationId(): string {
     return (this.db.prepare('SELECT id FROM locations WHERE is_default=1').get() as { id: string })
       .id;
   }
-  private changeLocal(lotId: string, delta: number, locationId?: string) {
+  private changeLocal(
+    lotId: string,
+    delta: number,
+    locationId?: string,
+    reservationsChecked = false,
+  ) {
     const id = locationId ?? this.defaultLocationId();
     const row = this.db
       .prepare(
@@ -25,6 +120,15 @@ export class LotService {
       )
       .get(id, lotId) as { quantity_base: number; revision: number } | undefined;
     const next = (row?.quantity_base ?? 0) + delta;
+    if (this.hasReservations && delta < 0 && !reservationsChecked) {
+      const reserved = this.db
+        .prepare(
+          'SELECT COALESCE(SUM(quantity_base),0) n FROM stock_reservations WHERE location_id=? AND lot_id=?',
+        )
+        .get(id, lotId) as { n: number };
+      if (reserved.n > 0 && next < reserved.n)
+        throw new DomainError('INSUFFICIENT_STOCK', 'El lote tiene mercadería reservada.');
+    }
     if (next < 0)
       throw new DomainError(
         'INSUFFICIENT_STOCK',
@@ -117,6 +221,11 @@ export class LotService {
       .transaction(() => {
         const replay = this.replay<InventoryLot[]>(input.operationKey, payloadHash);
         if (replay) return replay;
+        new PeriodLockService(this.db).assertOpen(
+          new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+            new Date(),
+          ),
+        );
         const settings = this.db
           .prepare('SELECT enabled,reconciled FROM lot_product_settings WHERE product_id=?')
           .get(input.productId) as { enabled: number; reconciled: number } | undefined;
@@ -168,6 +277,7 @@ export class LotService {
             operationKey: input.operationKey,
             actor: input.actor,
             now,
+            locationId: this.defaultLocationId(),
           });
           result.push(this.get(id));
           this.changeLocal(id, lot.quantityBase);
@@ -257,6 +367,7 @@ export class LotService {
           operationKey: input.operationKey,
           actor: input.actor,
           now,
+          locationId: input.locationId ?? this.defaultLocationId(),
           ...(input.purchaseItemId ? { purchaseItemId: input.purchaseItemId } : {}),
         });
         return result;
@@ -272,6 +383,7 @@ export class LotService {
     actor: User;
     saleItemId?: string;
     locationId?: string;
+    preferredLots?: { lotId: string; quantityBase: number }[];
   }): LotAllocation[] {
     const payloadHash = digest({ ...input, actor: input.actor.id });
     return this.db
@@ -282,7 +394,7 @@ export class LotService {
         const locationId = input.locationId ?? this.defaultLocationId();
         const lots = this.db
           .prepare(
-            `SELECT l.id,l.code,lb.quantity_base FROM inventory_lots l JOIN location_lot_balances lb ON lb.lot_id=l.id AND lb.location_id=?
+            `SELECT l.id,l.code,lb.quantity_base ${this.hasReservations ? '- COALESCE((SELECT SUM(r.quantity_base) FROM stock_reservations r WHERE r.location_id=lb.location_id AND r.lot_id=l.id),0)' : ''} AS quantity_base FROM inventory_lots l JOIN location_lot_balances lb ON lb.lot_id=l.id AND lb.location_id=?
              WHERE l.product_id=? AND l.status='ACTIVE' AND lb.quantity_base>0 AND (l.expires_on IS NULL OR l.expires_on>=?)
              ORDER BY l.expires_on IS NULL,l.expires_on,l.created_at_utc,l.id`,
           )
@@ -291,25 +403,51 @@ export class LotService {
           code: string;
           quantity_base: number;
         }[];
-        if (lots.reduce((sum, lot) => sum + lot.quantity_base, 0) < input.quantityBase)
+        if (lots.reduce((sum, lot) => sum + Math.max(0, lot.quantity_base), 0) < input.quantityBase)
           throw new DomainError(
             'INSUFFICIENT_STOCK',
             'No hay cantidad suficiente en lotes disponibles.',
           );
+        const required = new Map<string, number>();
+        for (const preferred of input.preferredLots ?? []) {
+          if (!Number.isSafeInteger(preferred.quantityBase) || preferred.quantityBase <= 0)
+            throw new DomainError('VALIDATION', 'Cantidad de lote inválida.');
+          required.set(
+            preferred.lotId,
+            (required.get(preferred.lotId) ?? 0) + preferred.quantityBase,
+          );
+        }
+        if ([...required.values()].reduce((a, b) => a + b, 0) > input.quantityBase)
+          throw new DomainError('VALIDATION', 'La reserva supera la entrega.');
+        for (const [id, quantity] of required) {
+          if ((lots.find((lot) => lot.id === id)?.quantity_base ?? 0) < quantity)
+            throw new DomainError('INSUFFICIENT_STOCK', 'Un lote reservado no está disponible.');
+        }
+        const quantities = new Map(required);
+        let unassigned = input.quantityBase - [...required.values()].reduce((a, b) => a + b, 0);
+        for (const lot of lots) {
+          const amount = Math.min(
+            unassigned,
+            Math.max(0, lot.quantity_base - (quantities.get(lot.id) ?? 0)),
+          );
+          if (amount) quantities.set(lot.id, (quantities.get(lot.id) ?? 0) + amount);
+          unassigned -= amount;
+        }
         let remaining = input.quantityBase;
         const result: LotAllocation[] = [];
         const now = new Date().toISOString();
         this.operation(input.operationKey, payloadHash, 'ALLOCATION', result, now);
         for (const lot of lots) {
           if (!remaining) break;
-          const quantity = Math.min(remaining, lot.quantity_base);
+          const quantity = quantities.get(lot.id) ?? 0;
+          if (!quantity) continue;
           const globalNext = this.get(lot.id).quantityBase - quantity;
           this.db
             .prepare(
               'UPDATE inventory_lots SET quantity_base=?,revision=revision+1,updated_at_utc=? WHERE id=?',
             )
             .run(globalNext, now, lot.id);
-          this.changeLocal(lot.id, -quantity, locationId);
+          this.changeLocal(lot.id, -quantity, locationId, true);
           this.movement({
             lotId: lot.id,
             delta: -quantity,
@@ -319,6 +457,7 @@ export class LotService {
             operationKey: input.operationKey,
             actor: input.actor,
             now,
+            locationId,
             ...(input.saleItemId ? { saleItemId: input.saleItemId } : {}),
           });
           if (input.saleItemId)
@@ -405,6 +544,7 @@ export class LotService {
             operationKey: input.operationKey,
             actor: input.actor,
             now,
+            locationId: location ?? this.defaultLocationId(),
             saleItemId: input.saleItemId,
             ...(input.returnItemId ? { returnItemId: input.returnItemId } : {}),
           });
@@ -492,6 +632,7 @@ export class LotService {
             operationKey,
             actor,
             now,
+            locationId: this.defaultLocationId(),
             purchaseItemId,
           });
         }
@@ -538,10 +679,11 @@ export class LotService {
     saleItemId?: string;
     purchaseItemId?: string;
     returnItemId?: string;
+    locationId?: string;
   }) {
     this.db
       .prepare(
-        'INSERT INTO lot_movements(id,lot_id,delta_base,balance_after_base,kind,reason,operation_key,sale_item_id,purchase_item_id,return_item_id,actor_user_id,actor_name,created_at_utc) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO lot_movements(id,lot_id,delta_base,balance_after_base,kind,reason,operation_key,sale_item_id,purchase_item_id,return_item_id,actor_user_id,actor_name,created_at_utc,location_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       )
       .run(
         randomUUID(),
@@ -557,6 +699,7 @@ export class LotService {
         input.actor.id,
         input.actor.name,
         input.now,
+        input.locationId ?? null,
       );
   }
 }

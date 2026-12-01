@@ -11,6 +11,7 @@ export const SupplierPaymentInputSchema = z
     amountCents: z.number().int().min(1).max(MAX_MONEY),
     businessDate: z.iso.date(),
     method: SupplierPaymentMethodSchema,
+    fundAccountId: IdSchema.optional(),
     shiftId: IdSchema.nullable().optional(),
     note: z.string().trim().min(1).max(240).nullable().optional(),
     allocations: z
@@ -62,6 +63,7 @@ export interface SupplierPayment {
   createdAt: string;
   shiftId: string | null;
   allocations: { purchaseId: string; purchaseNumber: number; amountCents: number }[];
+  openingAllocations?: { openingId: string; amountCents: number }[];
 }
 
 export interface SupplierCredit {
@@ -81,4 +83,34 @@ export interface SupplierAccount {
   payables: SupplierPayable[];
   payments: SupplierPayment[];
   credits: SupplierCredit[];
+  returnCredits?: {
+    id: string;
+    returnId: string;
+    invoiceId: string;
+    invoiceNumber: number;
+    amountCents: number;
+    reason: string;
+    createdAt: string;
+  }[];
+  returnCreditBalances?: {
+    id: string;
+    returnId: string;
+    originalCents: number;
+    balanceCents: number;
+    reason: string;
+    createdAt: string;
+  }[];
+  openingPayables?: {
+    id: string;
+    businessDate: string;
+    originalCents: number;
+    balanceCents: number;
+    dueOn: string | null;
+  }[];
+  openingCredits?: {
+    id: string;
+    businessDate: string;
+    originalCents: number;
+    balanceCents: number;
+  }[];
 }

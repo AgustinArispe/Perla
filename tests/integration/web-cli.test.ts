@@ -5,6 +5,24 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { expect, it } from 'vitest';
+it('CLI privada consulta y asigna un plan con revisión y conserva restricciones', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'perla-plan-cli-'));
+  const env = { ...process.env, NODE_ENV: 'test', BOCHA_PUBLIC_ORIGIN: 'http://pos.test',
+    BOCHA_BACKUP_KEY: randomBytes(32).toString('hex'), BOCHA_DATABASE_PATH: join(directory, 'db.sqlite'),
+    BOCHA_BACKUP_DIRECTORY: join(directory, 'backups') };
+  const run = (...args: string[]) => spawnSync(process.execPath, [resolve('dist/api/cli.cjs'), ...args], { env, encoding: 'utf8' });
+  try {
+    expect(JSON.parse(run('plan:status').stdout)).toMatchObject({ plan: 'LEGACY', revision: 1 });
+    expect(run('plan:set', '--plan', 'DORADA', '--revision', '1').status).toBe(0);
+    expect(run('plan:set', '--plan', 'NACAR', '--revision', '1').status).not.toBe(0);
+    expect(run('plan:set', '--plan', 'INVALIDO', '--revision', '2').status).not.toBe(0);
+    const db = new Database(env.BOCHA_DATABASE_PATH);
+    db.prepare("INSERT INTO business_features(feature_key,enabled,mode,updated_at_utc) VALUES ('QUOTATIONS',1,'ACTIVE','2026-01-01') ON CONFLICT(feature_key) DO UPDATE SET enabled=1,mode='ACTIVE'").run();
+    db.close();
+    expect(run('plan:set', '--plan', 'NEGRA', '--revision', '2').status).not.toBe(0);
+    expect(JSON.parse(run('plan:status').stdout)).toMatchObject({ plan: 'DORADA', revision: 2 });
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+}, 15000);
 it('CLI privada rechaza alta incompleta sin crear una cuenta con el nombre de una opción', () => {
   const directory = mkdtempSync(join(tmpdir(), 'bocha-cli-')),
     databasePath = join(directory, 'db.sqlite');

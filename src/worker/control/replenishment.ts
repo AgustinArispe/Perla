@@ -25,9 +25,12 @@ import { StockRepository } from '../stock/repository';
 import { PurchaseService } from '../purchases/service';
 import { LotService } from '../lots/service';
 import { SupplierAccountService } from '../supplier-accounts/service';
+import { SupplierAccountService as SupplierAccountServiceV45 } from '../supplier-accounts/service-v45-draft';
 import { CashService, operationHash } from '../operations/cash';
 import type { StockRecordInput } from '../../shared/stock';
 import { nextBalance, stockState } from '../../domain/inventory';
+import { FeatureService } from '../features/service';
+import { FeatureKeySchema } from '../../shared/features';
 
 const today = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
@@ -96,12 +99,7 @@ class DestinationLots extends LotService {
 export class ReplenishmentService {
   constructor(private readonly db: Database.Database) {}
   private enabled(key: string) {
-    return Boolean(
-      (
-        this.db.prepare('SELECT enabled FROM business_features WHERE feature_key=?').get(key) as
-          { enabled: number } | undefined
-      )?.enabled,
-    );
+    return new FeatureService(this.db).isEnabled(FeatureKeySchema.parse(key));
   }
   execute(action: string, input: unknown, actor: User): unknown {
     if (!actor.active || !['OWNER', 'ADMIN', 'SUPERVISOR'].includes(actor.role))
@@ -454,7 +452,11 @@ export class ReplenishmentService {
       () => true,
       new DestinationLots(this.db, order.locationId),
       () => this.enabled('LOTS'),
-      new SupplierAccountService(this.db, new CashService(this.db)),
+      this.db
+        .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='supplier_invoices'")
+        .get()
+        ? new SupplierAccountServiceV45(this.db, new CashService(this.db))
+        : new SupplierAccountService(this.db, new CashService(this.db)),
       () => this.enabled('SUPPLIER_ACCOUNTS'),
     );
     const lines = v.lines.map((line) => {
@@ -543,13 +545,78 @@ export class ReplenishmentService {
         .prepare(`SELECT COUNT(*) AS n FROM replenishment_orders WHERE ${where}`)
         .get(...params) as { n: number }
     ).n;
-    const items = (
-      this.db
-        .prepare(
-          `SELECT id FROM replenishment_orders WHERE ${where} ORDER BY number DESC LIMIT ? OFFSET ?`,
-        )
-        .all(...params, all ? 50000 : v.limit, all ? 0 : v.offset) as { id: string }[]
-    ).map((r) => this.detail(r.id));
+    const rows = this.db
+      .prepare(
+        `
+      WITH selected AS (
+        SELECT id FROM replenishment_orders WHERE ${where}
+        ORDER BY number DESC LIMIT ? OFFSET ?
+      )
+      SELECT o.id,o.number,o.supplier_id AS supplierId,s.name AS supplierName,
+        o.location_id AS locationId,loc.name AS locationName,o.status,
+        o.expected_date AS expectedDate,o.revision,o.created_at_utc AS createdAt,
+        l.id AS lineId,l.product_id AS productId,l.name AS lineName,l.unit,
+        l.product_revision AS productRevision,p.revision AS currentProductRevision,
+        l.ordered_base AS orderedBase,l.received_base AS receivedBase,
+        l.cancelled_base AS cancelledBase,
+        l.ordered_base-l.received_base-l.cancelled_base AS pendingBase,
+        l.estimated_cost_cents AS estimatedCostCents
+      FROM selected x JOIN replenishment_orders o ON o.id=x.id
+      JOIN suppliers s ON s.id=o.supplier_id JOIN locations loc ON loc.id=o.location_id
+      LEFT JOIN replenishment_order_lines l ON l.order_id=o.id
+      LEFT JOIN products p ON p.id=l.product_id
+      ORDER BY o.number DESC,l.rowid
+    `,
+      )
+      .all(...params, all ? 50000 : v.limit, all ? 0 : v.offset) as Array<
+      Omit<ReplenishmentOrder, 'lines'> & {
+        lineId: string | null;
+        productId: string;
+        lineName: string;
+        unit: ReplenishmentOrder['lines'][number]['unit'];
+        productRevision: number;
+        currentProductRevision: number;
+        orderedBase: number;
+        receivedBase: number;
+        cancelledBase: number;
+        pendingBase: number;
+        estimatedCostCents: number | null;
+      }
+    >;
+    const items: ReplenishmentOrder[] = [];
+    for (const row of rows) {
+      let order = items[items.length - 1];
+      if (!order || order.id !== row.id) {
+        order = {
+          id: row.id,
+          number: row.number,
+          supplierId: row.supplierId,
+          supplierName: row.supplierName,
+          locationId: row.locationId,
+          locationName: row.locationName,
+          status: row.status,
+          expectedDate: row.expectedDate,
+          revision: row.revision,
+          createdAt: row.createdAt,
+          lines: [],
+        };
+        items.push(order);
+      }
+      if (row.lineId !== null)
+        order.lines.push({
+          id: row.lineId,
+          productId: row.productId,
+          name: row.lineName,
+          unit: row.unit,
+          productRevision: row.productRevision,
+          currentProductRevision: row.currentProductRevision,
+          orderedBase: row.orderedBase,
+          receivedBase: row.receivedBase,
+          cancelledBase: row.cancelledBase,
+          pendingBase: row.pendingBase,
+          estimatedCostCents: row.estimatedCostCents,
+        });
+    }
     return {
       items,
       total,
@@ -639,13 +706,29 @@ export class ReplenishmentService {
           .all(v.locationId, asOf) as { id: string; qty: number }[]
       ).map((r) => [r.id, r.qty]),
     );
+    // Restrict the purchase history to matching products for narrowed searches.
+    // Materializing the selection avoids SQLite starting with every purchase.
+    const narrowedProducts = v.query.length > 0 || v.productIds.length > 0;
+    const purchaseHistorySql = narrowedProducts
+      ? `WITH selected AS MATERIALIZED (
+          SELECT id FROM products WHERE active=1 AND track_stock=1
+            AND (name LIKE ? OR sku LIKE ?)
+            ${v.productIds.length ? `AND id IN (${v.productIds.map(() => '?').join(',')})` : ''}
+        )
+        SELECT i.product_id AS id,p.supplier_id AS supplierId,i.unit_cost_cents AS cost
+        FROM selected CROSS JOIN purchase_items i ON i.product_id=selected.id
+        CROSS JOIN purchases p ON p.id=i.purchase_id
+        CROSS JOIN suppliers s ON s.id=p.supplier_id
+        WHERE p.status='RECEIVED' AND s.active=1 ORDER BY p.number`
+      : "SELECT i.product_id AS id,p.supplier_id AS supplierId,i.unit_cost_cents AS cost FROM purchase_items i JOIN purchases p ON p.id=i.purchase_id JOIN suppliers s ON s.id=p.supplier_id WHERE p.status='RECEIVED' AND s.active=1 ORDER BY p.number";
+    const purchaseHistoryParams = narrowedProducts
+      ? [`%${v.query}%`, `%${v.query}%`, ...v.productIds]
+      : [];
     const lastPurchases = new Map(
       (
         this.db
-          .prepare(
-            "SELECT i.product_id AS id,p.supplier_id AS supplierId,i.unit_cost_cents AS cost FROM purchase_items i JOIN purchases p ON p.id=i.purchase_id JOIN suppliers s ON s.id=p.supplier_id WHERE p.status='RECEIVED' AND s.active=1 ORDER BY p.number",
-          )
-          .all() as { id: string; supplierId: string; cost: number }[]
+          .prepare(purchaseHistorySql)
+          .all(...purchaseHistoryParams) as { id: string; supplierId: string; cost: number }[]
       ).map((r) => [r.id, r]),
     );
     const rules = new Map(

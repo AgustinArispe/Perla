@@ -194,6 +194,25 @@ export class WorkspaceControlService {
   }
   private home(actor: User): ControlHome {
     const flags = new FeatureService(this.db).status().enabled;
+    const now = new Date();
+    const day = comparisonPeriods({ preset: 'TODAY' }, now).from;
+    const accountTotals = (table: string, enabled: boolean) =>
+      enabled
+        ? (this.db
+            .prepare(
+              `SELECT COUNT(*) count, COALESCE(SUM(balance_cents),0) total,
+            COALESCE(SUM(CASE WHEN due_on<? THEN balance_cents ELSE 0 END),0) overdue
+            FROM ${table} WHERE status='OPEN' AND balance_cents>0`,
+            )
+            .get(day) as {
+            count: number;
+            total: number;
+            overdue: number;
+          })
+        : { count: 0, total: 0, overdue: 0 };
+    const canSeeAccounts = ['OWNER', 'ADMIN'].includes(actor.role);
+    const receivable = accountTotals('customer_receivables', canSeeAccounts && flags.CUSTOMERS);
+    const payable = accountTotals('supplier_payables', canSeeAccounts && flags.SUPPLIER_ACCOUNTS);
     const groups: ControlPending[] = [];
     const add = (
       key: string,
@@ -237,29 +256,11 @@ export class WorkspaceControlService {
         "SELECT s.id,t.name,'Diferencia pendiente' detail FROM register_shifts s JOIN terminals t ON t.id=s.terminal_id WHERE s.status='CLOSED' AND s.difference_cents!=0 AND NOT EXISTS(SELECT 1 FROM control_cash_reviews r WHERE r.shift_id=s.id) ORDER BY s.closed_at_utc DESC",
       );
       if (flags.CUSTOMERS || flags.SUPPLIER_ACCOUNTS) {
-        const received = flags.CUSTOMERS
-          ? (
-              this.db
-                .prepare(
-                  "SELECT COUNT(*) n FROM customer_receivables WHERE status='OPEN' AND balance_cents>0",
-                )
-                .get() as { n: number }
-            ).n
-          : 0;
-        const payable = flags.SUPPLIER_ACCOUNTS
-          ? (
-              this.db
-                .prepare(
-                  "SELECT COUNT(*) n FROM supplier_payables WHERE status='OPEN' AND balance_cents>0",
-                )
-                .get() as { n: number }
-            ).n
-          : 0;
-        if (received + payable > 0)
+        if (receivable.count + payable.count > 0)
           groups.push({
             key: 'accounts',
             title: 'Cobros y pagos pendientes',
-            total: received + payable,
+            total: receivable.count + payable.count,
             area: 'operations',
             action: 'agenda',
             sample: [],
@@ -282,8 +283,6 @@ export class WorkspaceControlService {
           });
       }
     }
-    const now = new Date();
-    const day = comparisonPeriods({ preset: 'TODAY' }, now).from;
     const reports = new MonthlyReports(this.db);
     const week = comparisonPeriods({ preset: 'WEEK' }, now);
     const overview =
@@ -307,20 +306,8 @@ export class WorkspaceControlService {
       LEFT JOIN users u ON u.id=s.opened_by WHERE t.active=1 ORDER BY t.name,t.id`,
       )
       .all() as ControlHome['registers'];
-    const balance = (table: string, enabled: boolean) =>
-      enabled
-        ? (this.db
-            .prepare(
-              `SELECT COALESCE(SUM(balance_cents),0) total,
-          COALESCE(SUM(CASE WHEN due_on<? THEN balance_cents ELSE 0 END),0) overdue
-          FROM ${table} WHERE status='OPEN' AND balance_cents>0`,
-            )
-            .get(day) as { total: number; overdue: number })
-        : { total: 0, overdue: 0 };
     let accounts: ControlHome['accounts'] = null;
     if (['OWNER', 'ADMIN'].includes(actor.role) && (flags.CUSTOMERS || flags.SUPPLIER_ACCOUNTS)) {
-      const receivable = balance('customer_receivables', flags.CUSTOMERS);
-      const payable = balance('supplier_payables', flags.SUPPLIER_ACCOUNTS);
       accounts = {
         receivableCents: receivable.total,
         payableCents: payable.total,
@@ -332,11 +319,15 @@ export class WorkspaceControlService {
       groups: groups.slice(0, 5),
       preparedOrders: {
         enabled: flags.PREPARED_ORDERS,
-        total: (
-          this.db.prepare("SELECT COUNT(*) n FROM prepared_orders WHERE status='READY'").get() as {
-            n: number;
-          }
-        ).n,
+        total: flags.PREPARED_ORDERS
+          ? (
+              this.db
+                .prepare("SELECT COUNT(*) n FROM prepared_orders WHERE status='READY'")
+                .get() as {
+                n: number;
+              }
+            ).n
+          : 0,
       },
       generatedAt: now.toISOString(),
       overview,

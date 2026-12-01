@@ -1,0 +1,2 @@
+ALTER TABLE business_features ADD COLUMN mode TEXT NOT NULL DEFAULT 'OFF' CHECK(mode IN ('ACTIVE','CLOSING','OFF'));
+UPDATE business_features SET mode=CASE WHEN enabled=1 THEN 'ACTIVE' ELSE 'OFF' END;

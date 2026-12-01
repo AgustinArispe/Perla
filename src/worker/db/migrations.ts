@@ -37,6 +37,21 @@ import sharedRecords35 from './migrations/035_shared_records.sql?raw';
 import deliveryNotes36 from './migrations/036_delivery_notes.sql?raw';
 import preparedOrders37 from './migrations/037_prepared_orders.sql?raw';
 import businessUnits38 from './migrations/038_business_units.sql?raw';
+import featureModes40 from './migrations/040_feature_modes.sql?raw';
+import expenses39 from './migrations/039_expenses.sql?raw';
+import expensePayments41 from './migrations/041_expense_payments.sql?raw';
+import lotTrace42 from './migrations/042_lot_trace.sql?raw';
+import expenseRefunds43 from './migrations/043_expense_refunds.sql?raw';
+import expenseDueDates44 from './migrations/044_expense_due_dates.sql?raw';
+import supplierInvoices45 from './migrations/045_supplier_invoices.sql?raw';
+import openingBalances47 from './migrations/047_opening_balances.sql?raw';
+import consultantRole48 from './migrations/048_consultant_role.sql?raw';
+import commercialDocuments49 from './migrations/049_commercial_documents_draft.sql?raw';
+import advances50 from './migrations/050_advances_draft.sql?raw';
+import supplierReturns51 from './migrations/051_supplier_returns_draft.sql?raw';
+import wholesale52 from './migrations/052_wholesale_draft.sql?raw';
+import funds53 from './migrations/053_funds_draft.sql?raw';
+import commercialPlans54 from './migrations/054_commercial_plans_draft.sql?raw';
 import { DomainError } from '../../shared/errors';
 
 export interface Migration {
@@ -89,6 +104,21 @@ export const MIGRATIONS: Migration[] = [
   { version: 36, sql: deliveryNotes36 },
   { version: 37, sql: preparedOrders37 },
   { version: 38, sql: businessUnits38 },
+  { version: 39, sql: expenses39 },
+  { version: 40, sql: featureModes40 },
+  { version: 41, sql: expensePayments41, rebuild: true },
+  { version: 42, sql: lotTrace42 },
+  { version: 43, sql: expenseRefunds43 },
+  { version: 44, sql: expenseDueDates44 },
+  { version: 45, sql: supplierInvoices45, rebuild: true },
+  { version: 47, sql: openingBalances47 },
+  { version: 48, sql: consultantRole48, rebuild: true },
+  { version: 49, sql: commercialDocuments49 },
+  { version: 50, sql: advances50, rebuild: true },
+  { version: 51, sql: supplierReturns51 },
+  { version: 52, sql: wholesale52 },
+  { version: 53, sql: funds53 },
+  { version: 54, sql: commercialPlans54 },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
 const rawChecksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

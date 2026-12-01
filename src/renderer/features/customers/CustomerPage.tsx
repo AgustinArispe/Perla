@@ -13,6 +13,9 @@ import type { WebSession } from '../../../shared/web';
 import type { RegisterShift } from '../../../shared/frontend-operations';
 import { webValue } from '../../web-client';
 import { SavedViews } from '../../components/SavedViews';
+import { AdvancesPanel } from '../accounts/AdvancesPanel';
+import { OpeningCreditsPanel } from '../accounts/OpeningCreditsPanel';
+import { PaymentAccountSelector } from '../funds/PaymentAccountSelector';
 
 export function CustomerPage({ canManageCredit }: { canManageCredit: boolean }) {
   const client = useQueryClient(),
@@ -273,6 +276,7 @@ export function CustomerAccountDialog({
       queryFn: async () => unwrap(await api().customerAccounts.detail(customerId)),
     });
   const collectionKey = useRef(crypto.randomUUID());
+  const [fundAccountId, setFundAccountId] = useState('');
   const [amount, setAmount] = useState(
       initialAmountCents === undefined ? '' : moneyInput(initialAmountCents),
     ),
@@ -313,6 +317,7 @@ export function CustomerAccountDialog({
             timeZone: 'America/Argentina/Buenos_Aires',
           }).format(new Date()),
           method,
+          ...(method !== 'CASH' && fundAccountId ? { fundAccountId } : {}),
           ...(method === 'CASH' ? { shiftId: shift.data!.id } : {}),
           ...(initialObligationId
             ? {
@@ -359,6 +364,15 @@ export function CustomerAccountDialog({
         <ExportButton dataset="customerAccount" filters={{ customerId }} />
         {data && (
           <>
+            <AdvancesPanel
+              partyId={customerId}
+              kind="customer"
+              obligations={data.receivables.map((r) => ({
+                id: r.saleId,
+                label: `Venta N.º ${r.saleNumber}`,
+                balanceCents: r.balanceCents,
+              }))}
+            />
             <div className="customer-account-hero">
               <div>
                 <small>Por cobrar</small>
@@ -370,7 +384,7 @@ export function CustomerAccountDialog({
               </div>
               {data.creditCents > 0 && (
                 <div>
-                  <small>A favor del cliente</small>
+                  <small>Crédito por operaciones</small>
                   <strong>{formatMoney(data.creditCents)}</strong>
                 </div>
               )}
@@ -412,6 +426,11 @@ export function CustomerAccountDialog({
                     </select>
                   </label>
                 </div>
+                <PaymentAccountSelector
+                  method={method}
+                  value={fundAccountId}
+                  onChange={setFundAccountId}
+                />
                 {error && <div className="alert error">{error}</div>}
                 <button
                   className="button primary"
@@ -431,6 +450,60 @@ export function CustomerAccountDialog({
               </section>
             )}
             <section>
+              {['OWNER', 'ADMIN'].includes(session.data?.user?.role ?? '') && (
+                <OpeningCreditsPanel
+                  credits={data.openingCredits ?? []}
+                  targets={[
+                    ...data.openingReceivables.map((opening) => ({
+                      id: opening.id,
+                      kind: 'OPENING' as const,
+                      label: 'Saldo inicial por cobrar',
+                      balanceCents: opening.balanceCents,
+                    })),
+                    ...data.receivables
+                      .filter((sale) => sale.status === 'OPEN')
+                      .map((sale) => ({
+                        id: sale.saleId,
+                        kind: 'SALE' as const,
+                        label: `Venta N.º ${sale.saleNumber}`,
+                        balanceCents: sale.balanceCents,
+                      })),
+                  ]}
+                />
+              )}
+              {Boolean(data.openingReceivables.length || data.openingCredits?.length) && (
+                <>
+                  <h3>Saldos iniciales</h3>
+                  <div className="supplier-account-list">
+                    {data.openingReceivables.map((opening) => (
+                      <article key={opening.id}>
+                        <span>
+                          <strong>Saldo inicial por cobrar</strong>
+                          <small>
+                            {new Date(opening.businessDate + 'T12:00:00').toLocaleDateString(
+                              'es-AR',
+                            )}
+                          </small>
+                        </span>
+                        <span
+                          className={`status-pill ${opening.balanceCents === 0 ? 'success' : ''}`}
+                        >
+                          {opening.balanceCents === 0 ? 'Saldado' : 'Pendiente'}
+                        </span>
+                        <strong>{formatMoney(opening.balanceCents)}</strong>
+                      </article>
+                    ))}
+                    {data.openingCredits?.map((credit) => (
+                      <article key={credit.id}>
+                        <span>
+                          <strong>Saldo inicial a favor del cliente</strong>
+                        </span>
+                        <strong>{formatMoney(credit.balanceCents)}</strong>
+                      </article>
+                    ))}
+                  </div>
+                </>
+              )}
               <h3>Ventas a cuenta</h3>
               <div className="supplier-account-list">
                 {data.receivables.map((r) => (

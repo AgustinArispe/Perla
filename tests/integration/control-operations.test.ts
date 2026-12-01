@@ -11,6 +11,7 @@ import { Application } from '../../src/worker/application';
 import { FeatureService } from '../../src/worker/features/service';
 import { LotService } from '../../src/worker/lots/service';
 import { CashService } from '../../src/worker/operations/cash';
+import { PeriodLockService } from '../../src/worker/accounts/period-locks';
 
 function fixture() {
   const db = openDatabase(':memory:');
@@ -46,6 +47,39 @@ function fixture() {
   ).id;
   return { db, owner, product, stock, service, locationId };
 }
+
+test('conteo guiado respeta cierre de período sin impedir reintentos confirmados', () => {
+  const f = fixture();
+  try {
+    const s = f.service.execute(
+      'countStart',
+      { locationId: f.locationId },
+      f.owner,
+    ) as CountSession;
+    const counted = f.service.execute(
+      'countLine',
+      { sessionId: s.id, expectedRevision: s.revision, productId: f.product.id, countedBase: 10 },
+      f.owner,
+    ) as CountSession;
+    const input = {
+      sessionId: counted.id,
+      expectedRevision: counted.revision,
+      productIds: [f.product.id],
+      reason: 'Conteo físico',
+      operationKey: randomUUID(),
+    };
+    const locks = new PeriodLockService(f.db);
+    locks.close({ through: '9999-12-31', expectedRevision: 0 }, f.owner);
+    expect(() => f.service.execute('countApply', input, f.owner)).toThrow('cerrado');
+    expect(f.stock.get(f.product.id).quantityBase).toBe(12);
+    locks.reopen({ expectedRevision: 1, reason: 'Corrección necesaria' }, f.owner);
+    const result = f.service.execute('countApply', input, f.owner);
+    locks.close({ through: '9999-12-31', expectedRevision: 2 }, f.owner);
+    expect(f.service.execute('countApply', input, f.owner)).toEqual(result);
+  } finally {
+    f.db.close();
+  }
+});
 
 test('recupera borrador, distingue vacío de cero, rechaza stock cambiado y aplica una sola vez', () => {
   const f = fixture();
@@ -266,6 +300,43 @@ test('fecha nullable no inventa vencimiento; cobro se imputa a obligación elegi
         grant.sessionToken,
       ),
     ).toThrow(/cambió/);
+    // La fecha pactada organiza la cobranza; no reescribe la venta ni su saldo.
+    const before = db
+      .prepare('SELECT business_date,debt_balance_cents FROM sales WHERE id=?')
+      .get(second.id);
+    new PeriodLockService(db).close({ through: '2099-12-31', expectedRevision: 0 }, grant.user);
+    service.execute(
+      'agendaDate',
+      {
+        ...due,
+        expectedRevision: 2,
+        expectedBalanceCents: 7000,
+        dueOn: '2026-11-30',
+        reason: 'Nueva fecha acordada',
+      },
+      grant.user,
+    );
+    expect(
+      db.prepare('SELECT business_date,debt_balance_cents FROM sales WHERE id=?').get(second.id),
+    ).toEqual(before);
+    expect(
+      db
+        .prepare(
+          "SELECT count(*) n FROM control_due_history WHERE obligation_id=? AND reason='Nueva fecha acordada'",
+        )
+        .get(second.id),
+    ).toEqual({ n: 1 });
+    expect(() =>
+      app.dispatch(
+        'customerAccounts.collect',
+        {
+          ...payment,
+          operationKey: randomUUID(),
+          allocations: [{ saleId: second.id, amountCents: 3000, expectedBalanceCents: 7000 }],
+        },
+        grant.sessionToken,
+      ),
+    ).toThrow(/cerrado/i);
   } finally {
     db.close();
   }
@@ -366,7 +437,11 @@ test('caja conserva faltantes/sobrantes al revisar y supervisor no obtiene agreg
       f.owner,
     ) as { id: string };
     cash.close({ shiftId: b.id, countedCashCents: 10000, operationKey: randomUUID() }, f.owner);
-    const before = f.db.prepare('SELECT id,status,opening_cash_cents,counted_cash_cents,expected_cash_cents,difference_cents,revision FROM register_shifts ORDER BY id').all();
+    const before = f.db
+      .prepare(
+        'SELECT id,status,opening_cash_cents,counted_cash_cents,expected_cash_cents,difference_cents,revision FROM register_shifts ORDER BY id',
+      )
+      .all();
     const list = f.service.execute('cashDifferences', { status: 'ALL' }, f.owner) as {
       summary: { shortagesCents: number; surplusesCents: number };
     };
@@ -376,7 +451,13 @@ test('caja conserva faltantes/sobrantes al revisar y supervisor no obtiene agreg
       { shiftId: a.id, expectedRevision: 0, note: 'Revisado con operador' },
       f.owner,
     );
-    expect(f.db.prepare('SELECT id,status,opening_cash_cents,counted_cash_cents,expected_cash_cents,difference_cents,revision FROM register_shifts ORDER BY id').all()).toEqual(before);
+    expect(
+      f.db
+        .prepare(
+          'SELECT id,status,opening_cash_cents,counted_cash_cents,expected_cash_cents,difference_cents,revision FROM register_shifts ORDER BY id',
+        )
+        .all(),
+    ).toEqual(before);
     expect(() =>
       f.service.execute(
         'cashReview',

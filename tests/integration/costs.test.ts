@@ -8,6 +8,7 @@ import { StockService } from '../../src/worker/stock/service';
 import { PurchaseService } from '../../src/worker/purchases/service';
 import { DraftRepository } from '../../src/worker/drafts';
 import { SalesService } from '../../src/worker/sales/service';
+import { PeriodLockService } from '../../src/worker/accounts/period-locks';
 
 function fixture() {
   const db = openDatabase(':memory:');
@@ -22,6 +23,38 @@ function fixture() {
 }
 
 describe('costos vigentes', () => {
+  test('costo manual respeta cierre administrativo y conserva estado al fallar', () => {
+    const f = fixture();
+    try {
+      const p = f.catalog.save({
+        sku: 'SERV-1',
+        barcode: null,
+        name: 'Servicio',
+        category: null,
+        saleUnit: 'UNIT',
+        priceCents: 2500,
+        active: true,
+        trackStock: false,
+        minStockBase: 0,
+      });
+      const locks = new PeriodLockService(f.db);
+      locks.close({ through: '9999-12-31', expectedRevision: 0 }, f.owner);
+      expect(() =>
+        f.costs.setReference(
+          { productId: p.id, unitCostCents: 1200, expectedRevision: 0 },
+          f.owner,
+        ),
+      ).toThrow(/cerrado/);
+      expect(f.costs.get(p.id)).toBeNull();
+      locks.reopen({ expectedRevision: 1, reason: 'Corrección necesaria' }, f.owner);
+      expect(
+        f.costs.setReference({ productId: p.id, unitCostCents: 1200, expectedRevision: 0 }, f.owner)
+          .unitCostCents,
+      ).toBe(1200);
+    } finally {
+      f.db.close();
+    }
+  });
   test('guarda una referencia manual con historial y revisión optimista', () => {
     const f = fixture();
     try {
@@ -88,7 +121,9 @@ describe('costos vigentes', () => {
       const addPurchase = (purchaseId: string, itemId: string, number: number) => {
         const key = randomUUID();
         f.db
-          .prepare("INSERT INTO purchases(id,number,receipt_key,payload_hash,supplier_id,supplier_name,supplier_phone,status,received_at_utc,business_date,total_cents,stock_applied,actor_user_id,actor_name) VALUES (?,?,?,?,?,?,NULL,'RECEIVED',?,?,?,?,?,?)")
+          .prepare(
+            "INSERT INTO purchases(id,number,receipt_key,payload_hash,supplier_id,supplier_name,supplier_phone,status,received_at_utc,business_date,total_cents,stock_applied,actor_user_id,actor_name) VALUES (?,?,?,?,?,?,NULL,'RECEIVED',?,?,?,?,?,?)",
+          )
           .run(
             purchaseId,
             number,
@@ -104,7 +139,9 @@ describe('costos vigentes', () => {
             f.owner.name,
           );
         f.db
-          .prepare('INSERT INTO purchase_items(id,purchase_id,position,line_id,product_id,sku,barcode,name,unit,quantity_base,unit_cost_cents,subtotal_cents,product_revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+          .prepare(
+            'INSERT INTO purchase_items(id,purchase_id,position,line_id,product_id,sku,barcode,name,unit,quantity_base,unit_cost_cents,subtotal_cents,product_revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          )
           .run(
             itemId,
             purchaseId,

@@ -10,6 +10,8 @@ import { formatMoney } from '../../../domain/values';
 import { api, errorMessage, unwrap } from '../../api';
 import { Icon } from '../../components/Icon';
 import { ProductForm } from './ProductForm';
+import { PresentationsManager } from './PresentationsManager';
+import { PriceListsManager } from './PriceListsManager';
 import { ImportPreview } from './ImportPreview';
 import { TaxonomyManager } from './TaxonomyManager';
 import { Dialog } from '../../components/Dialog';
@@ -32,11 +34,13 @@ export function ProductList({ canChangePrices = false }: { canChangePrices?: boo
   const [categoryId, setCategoryId] = useRememberedState('products', 'categoryId', '');
   const [brandId, setBrandId] = useRememberedState('products', 'brandId', '');
   const [taxonomyOpen, setTaxonomyOpen] = useState(false);
+  const [priceListsOpen, setPriceListsOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [pages, setPages] = useRememberedState<(string | undefined)[]>('products', 'pages', [
     undefined,
   ]);
   const [editor, setEditor] = useState<Product | null | undefined>(undefined);
+  const [presentationProduct, setPresentationProduct] = useState<Product | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -127,7 +131,7 @@ export function ProductList({ canChangePrices = false }: { canChangePrices?: boo
     onError: (failure) => setError(errorMessage(failure)),
   });
   const modalOpen =
-    editor !== undefined || Boolean(preview) || taxonomyOpen || labelsOpen || priceEditorOpen;
+    editor !== undefined || Boolean(preview) || taxonomyOpen || labelsOpen || priceEditorOpen || Boolean(presentationProduct);
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
       if (modalOpen) return;
@@ -170,6 +174,9 @@ export function ProductList({ canChangePrices = false }: { canChangePrices?: boo
               <button className="button secondary" onClick={() => setTaxonomyOpen(true)}>
                 Categorías y marcas
               </button>
+              {canChangePrices && features.data?.enabled.CUSTOMER_PRICE_LISTS && (
+                <button className="button secondary" onClick={() => setPriceListsOpen(true)}>Listas de precios</button>
+              )}
               {labelsEnabled && (
                 <button className="button secondary" onClick={() => setLabelsOpen(true)}>
                   Etiquetas{labels.data?.total ? ` (${labels.data.total})` : ''}
@@ -434,6 +441,9 @@ export function ProductList({ canChangePrices = false }: { canChangePrices?: boo
                   </td>
                   <td>
                     <div className="product-row-actions">
+                      {canChangePrices && features.data?.enabled.PRODUCT_PRESENTATIONS && (
+                        <button className="button secondary small" onClick={() => setPresentationProduct(product)} aria-label={`Presentaciones de ${product.name}`}>Presentaciones</button>
+                      )}
                       {labelsEnabled && product.internalBarcode && (
                         <button
                           className="icon-button"
@@ -594,6 +604,8 @@ export function ProductList({ canChangePrices = false }: { canChangePrices?: boo
           }}
         />
       )}
+      {presentationProduct && <PresentationsManager product={presentationProduct} onClose={() => { setPresentationProduct(null); restoreFocus(); }} />}
+      {priceListsOpen && <PriceListsManager presentationsEnabled={Boolean(features.data?.enabled.PRODUCT_PRESENTATIONS)} onClose={() => { setPriceListsOpen(false); restoreFocus(); }} />}
       {taxonomyOpen && (
         <TaxonomyManager
           onClose={() => {

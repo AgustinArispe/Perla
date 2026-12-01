@@ -53,6 +53,9 @@ Vendedor sólo Caja; supervisor gestiona Productos/Stock/Histórico sin dashboar
 jefe administra todos los módulos y usuarios. Cancelar un carrito no anula una
 venta cobrada. Responsables y cambios se conservan sin credenciales ni tokens.
 Revocar cuentas/roles invalida sesiones; debe permanecer un jefe activo.
+El contador tiene acceso de consulta mediante una lista cerrada de operaciones,
+sin gestión de usuarios, copias ni escritura financiera. Su activación requiere
+verificación de permisos HTTP, exportaciones y revocación de sesiones.
 
 ### VII. Seguridad web verificable
 
@@ -87,4 +90,4 @@ dinero, stock o esquema requieren adaptar contratos, pruebas y migraciones.
 Versionar esta constitución: major para reglas incompatibles, minor para nuevas
 reglas, patch para aclaraciones. Revisar cumplimiento en cada entrega.
 
-**Version**: 2.2.0 | **Ratified**: 2026-09-17 | **Last Amended**: 2026-10-05
+**Version**: 2.3.0 | **Ratified**: 2026-09-17 | **Last Amended**: 2026-10-31

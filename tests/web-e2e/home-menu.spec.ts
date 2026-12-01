@@ -1,0 +1,27 @@
+import { test, expect } from '@playwright/test';
+test('Inicio es un menú autorizado, buscable y adaptable', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Usuario', { exact: true }).fill('jefe');
+  await page.getByLabel('Contraseña', { exact: true }).fill('Prueba-Web-Bocha-2026!');
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '¿Qué necesitás hacer?' })).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Menú de inicio' });
+  await expect(menu.getByRole('button', { name: /Caja Registrá/ })).toBeVisible();
+  await expect(page.getByText('Vendido hoy', { exact: true })).toHaveCount(0);
+  await menu.getByText('Más opciones de Ventas', { exact: true }).click();
+  await expect(menu.getByRole('button', { name: 'Historial', exact: true }).first()).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Buscar en el menú' }).fill('vender');
+  await expect(menu.getByRole('button', { name: /Caja Registrá/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Limpiar búsqueda' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Buscar en el menú' })).toHaveValue('');
+  await page.screenshot({ path: 'output/qa/home-menu-desktop.png', fullPage: true });
+  await page.getByRole('searchbox', { name: 'Buscar en el menú' }).fill('productos');
+  await expect(menu.getByRole('button', { name: /Productos Organizá/ })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /Caja Registrá/ })).toHaveCount(0);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.getByRole('searchbox', { name: 'Buscar en el menú' }).fill('');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'output/qa/home-menu-tablet.png', fullPage: true });
+  await menu.getByRole('button', { name: /Productos Organizá/ }).click();
+  await expect(page.getByRole('heading', { name: 'Productos', exact: true })).toBeVisible();
+});

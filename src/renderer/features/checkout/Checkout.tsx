@@ -58,6 +58,7 @@ export function Checkout({
   const pendingOrders = useQuery({
     queryKey: ['prepared-orders-ready'],
     queryFn: () => api().preparedOrders.list({ status: 'READY', limit: 1 }).then(unwrap),
+    enabled: preparedOrdersEnabled,
     refetchInterval: 30000,
   });
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -83,8 +84,9 @@ export function Checkout({
     if (customerSaleKey.current !== state.body.checkoutKey) {
       customerSaleKey.current = state.body.checkoutKey;
       setCustomer(null);
+      controller.setQuoteCustomer(undefined);
     }
-  }, [state.body.checkoutKey]);
+  }, [state.body.checkoutKey, controller]);
   const [code, setCode] = useState(''),
     [error, setError] = useState(''),
     [weightOnly, setWeightOnly] = useState(false),
@@ -584,6 +586,7 @@ export function Checkout({
               value={customer}
               onChange={(item) => {
                 setCustomer(item);
+                controller.setQuoteCustomer(item?.id);
                 setCustomerOpen(false);
               }}
               load={async (query) =>
@@ -606,6 +609,7 @@ export function Checkout({
               className="button quiet"
               onClick={() => {
                 setCustomer(null);
+                controller.setQuoteCustomer(undefined);
                 setCustomerOpen(false);
               }}
             >
@@ -623,6 +627,7 @@ export function Checkout({
           onClose={() => setCreateCustomerOpen(false)}
           onSaved={async (item) => {
             setCustomer(item);
+            controller.setQuoteCustomer(item.id);
             setCreateCustomerOpen(false);
             setCustomerOpen(false);
             await client.invalidateQueries({ queryKey: ['customers'] });
@@ -676,12 +681,15 @@ export function Checkout({
           paymentMethods={paymentMethods}
           totalCents={totals.totalCents}
           role={user.role}
-          busy={state.mode === 'BUSY'}
+          busy={state.mode === 'BUSY' || state.quoteLoading}
           backendError={state.error}
           customersEnabled={customersEnabled}
           customerCreditEnabled={customerCreditEnabled}
           initialCustomer={customer}
-          onCustomerChange={setCustomer}
+          onCustomerChange={(selected) => {
+            setCustomer(selected);
+            controller.setQuoteCustomer(selected?.id);
+          }}
           onClose={() => controller.closeModal()}
           onConfirm={(payments, override, customer) => controller.pay(payments, override, customer)}
         />

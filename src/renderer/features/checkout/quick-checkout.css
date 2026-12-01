@@ -54,3 +54,43 @@
   padding: 12px;
   flex-wrap: wrap;
 }
+
+/* Touch targets stay usable without changing the desktop keyboard workflow. */
+@media (pointer: coarse) and (max-width: 1366px) {
+  .checkout-scan button,
+  .checkout-lines button,
+  .checkout-totals button,
+  .payment-dialog button,
+  .payment-dialog .payment-cash-shortcuts .button,
+  .checkout-search-results button {
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  .checkout-scan input,
+  .cart-quantity input,
+  .cart-inline-quantity input,
+  .payment-dialog input,
+  .payment-dialog select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .checkout-layout,
+  .checkout-cart,
+  .checkout-totals,
+  .checkout-lines {
+    min-width: 0;
+  }
+
+  .checkout-lines {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .checkout-lines td:first-child {
+    overflow-wrap: anywhere;
+  }
+}

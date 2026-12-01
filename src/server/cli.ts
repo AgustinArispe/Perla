@@ -8,6 +8,7 @@ import { recordAudit } from '../worker/auth/audit';
 import { recoverDatabaseFromBackup } from './backups/service';
 import { AdminPasswordSchema, BootstrapSchema } from '../shared/auth';
 import { acquireDatabaseLease } from './lease';
+import { CommercialPlanSchema, CommercialPlanService } from '../worker/plans/service';
 async function main() {
   const config = readServerConfig(),
     [command, ...args] = process.argv.slice(2);
@@ -35,7 +36,17 @@ async function main() {
   }
   const runtime = new ServerRuntime(config);
   try {
-    if (command === 'owner:create') {
+    if (command === 'plan:status') {
+      console.log(JSON.stringify(new CommercialPlanService(runtime.database).status()));
+    } else if (command === 'plan:set') {
+      const plan = CommercialPlanSchema.parse(arg('--plan'));
+      const revision = arg('--revision');
+      if (!revision || !/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision)))
+        throw new Error('Indicá la revisión actual con --revision.');
+      console.log(JSON.stringify(new CommercialPlanService(runtime.database).changeTrusted({
+        plan, expectedRevision: Number(revision),
+      })));
+    } else if (command === 'owner:create') {
       if (!args.includes('--password-stdin'))
         throw new Error('Ingresá la contraseña por entrada estándar.');
       const password = readFileSync(0, 'utf8').trim();

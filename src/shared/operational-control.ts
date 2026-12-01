@@ -44,14 +44,18 @@ export interface ControlPage<T> {
   limit: number;
 }
 export interface AgendaRow {
-  kind: 'CUSTOMER' | 'SUPPLIER';
+  installmentId?: string | null;
+  installmentPosition?: number | null;
+  kind: 'CUSTOMER' | 'SUPPLIER' | 'EXPENSE';
+  source?: 'OPENING' | null;
   obligationId: string;
-  partyId: string;
+  partyId: string | null;
   name: string;
   balanceCents: number;
   dueOn: string | null;
   dueRevision: number;
   createdAt: string;
+  expenseRevision?: number | null;
 }
 export interface CashDifference {
   shiftId: string;

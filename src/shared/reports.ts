@@ -41,6 +41,12 @@ export interface ProfitabilityBreakdown {
   coverageBasisPoints: number;
 }
 export interface MonthlyReport {
+  operatingResult?: {
+    expensesCents: number;
+    supplierCostAdjustmentsCents?: number;
+    estimatedCents: number;
+    partial: boolean;
+  };
   categorySales?: { name: string; netCents: number }[];
   month: string;
   /** 2: sales and returns by movement date; absent on legacy saved reports. */
@@ -72,6 +78,8 @@ export interface MonthlyReport {
     /** Coverage of absolute movement revenue, including returns, with recorded costs. */
     coverageBasis?: 'ABSOLUTE_MOVEMENT_NET';
     missingLineCount: number;
+    /** Diferencias de factura aún no aplicadas; su revisión no implica liquidación. */
+    pendingSupplierCostAdjustments?: number;
     products: ProfitabilityBreakdown[];
     categories: ProfitabilityBreakdown[];
   };

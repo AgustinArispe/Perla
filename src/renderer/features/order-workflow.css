@@ -1,0 +1,148 @@
+.order-workflow-intro {
+  margin-block: 16px;
+}
+.order-workflow-intro h2,
+.order-workflow-commercial h2 {
+  margin: 0 0 8px;
+}
+.order-workflow-intro p,
+.order-workflow-commercial > p {
+  color: var(--ink-soft);
+  margin: 0 0 16px;
+}
+.order-workflow-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.order-workflow-table {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.order-workflow-table td,
+.order-workflow-table th {
+  padding: 12px 16px;
+}
+.order-workflow-status {
+  display: inline-block;
+  width: fit-content;
+  border-radius: 8px;
+  background: #edf2f3;
+  color: #304e59;
+  padding: 4px 9px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.order-workflow-status[data-state='RECEIVED'],
+.order-workflow-status[data-state='FULFILLED'],
+.order-workflow-status[data-state='ACCEPTED'] {
+  background: #e5efe7;
+  color: #28543c;
+}
+.order-workflow-status[data-state='PARTIAL'],
+.order-workflow-status[data-state='ORDERED'],
+.order-workflow-status[data-state='CONFIRMED'] {
+  background: #f5ebd7;
+  color: #6b4a19;
+}
+.order-workflow-empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  padding: 20px;
+  color: var(--ink-soft);
+}
+.order-workflow-detail {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.order-workflow-context,
+.order-workflow-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+}
+.order-workflow-next {
+  padding: 12px 16px;
+  background: var(--surface-subtle);
+  border-radius: 10px;
+}
+.order-workflow-commercial {
+  padding: clamp(14px, 2vw, 24px);
+}
+.order-workflow-editor {
+  margin-block: 18px 24px;
+  padding: clamp(12px, 2vw, 20px);
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+}
+.order-workflow-editor h3 {
+  margin: 0 0 12px;
+}
+.order-workflow-fields,
+.order-workflow-line {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.order-workflow-line label,
+.order-workflow-fields > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.order-workflow-line input,
+.order-workflow-fields input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.order-workflow-switch button,
+.order-workflow-line button,
+.order-workflow-detail button,
+.order-workflow-record button {
+  min-height: 44px;
+}
+.order-workflow-switch button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 14px;
+  background: var(--surface);
+  color: inherit;
+}
+.order-workflow-switch button[aria-pressed='true'] {
+  background: #173540;
+  color: white;
+}
+.order-workflow-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.order-workflow-record small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-soft);
+}
+@media (max-width: 560px) {
+  .order-workflow-record {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .order-workflow-record button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

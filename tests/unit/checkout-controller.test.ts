@@ -20,6 +20,49 @@ const unitProduct = (): Product => ({
   createdAt: 'now',
   updatedAt: 'now',
 });
+it('recotiza al seleccionar y quitar el cliente', async () => {
+  const product = unitProduct();
+  const customerId = randomUUID();
+  const received: unknown[] = [];
+  const backend = {
+    products: { findByBarcode: async () => ({ ok: true, value: product }) },
+    checkout: { getDraft: async () => ({ ok: true, value: null }) },
+    sales: {
+      quote: async (input: unknown) => {
+        received.push(input);
+        return {
+          ok: true,
+          value: {
+            quoteHash: 'q',
+            subtotalCents: 1000,
+            discountCents: 0,
+            totalCents: 1000,
+            lines: [],
+            promotions: [],
+          },
+        };
+      },
+    },
+  } as unknown as BochaApi;
+  const controller = new CheckoutController(backend, randomUUID(), {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+  });
+  try {
+    await controller.initialize();
+    controller.scan(product.barcode!);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    controller.setQuoteCustomer(customerId);
+    await controller.refreshQuote();
+    expect(received.at(-1)).toMatchObject({ customerId });
+    controller.setQuoteCustomer(undefined);
+    await controller.refreshQuote();
+    expect(received.at(-1)).not.toHaveProperty('customerId');
+  } finally {
+    controller.dispose();
+  }
+});
 it('deshace una eliminación sin duplicar y descarta deshacer al cambiar el carrito', async () => {
   const product = unitProduct();
   const backend = {

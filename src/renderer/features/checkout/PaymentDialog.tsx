@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CustomerForm } from '../customers/CustomerPage';
 import { EntityPicker } from '../../components/EntityPicker';
@@ -12,6 +12,7 @@ import { api, errorMessage, unwrap } from '../../api';
 import type { Customer } from '../../../shared/customers';
 import { cashSuggestions } from './quick-payment';
 import './quick-checkout.css';
+import { PaymentAccountSelector } from '../funds/PaymentAccountSelector';
 export const paymentLabels: Record<PaymentInput['method'], string> = {
   CASH: 'Efectivo',
   DEBIT: 'Débito',
@@ -58,6 +59,7 @@ export function PaymentDialog({
               method: paymentMethods[0]!,
               amount: moneyInput(totalCents),
               received: moneyInput(totalCents),
+              fundAccountId: '',
             },
           ]
         : [],
@@ -71,12 +73,30 @@ export function PaymentDialog({
   const [createCustomerOpen, setCreateCustomerOpen] = useState(false);
   const client = useQueryClient();
   const cashInputs = useRef(new Map<string, HTMLInputElement>());
+  const previousTotal = useRef(totalCents);
+  useEffect(() => {
+    const previous = previousTotal.current;
+    previousTotal.current = totalCents;
+    if (previous === totalCents) return;
+    setRows((current) => {
+      if (current.length !== 1 || current[0]!.amount !== moneyInput(previous)) return current;
+      const row = current[0]!;
+      return [
+        {
+          ...row,
+          amount: moneyInput(totalCents),
+          received: row.received === moneyInput(previous) ? moneyInput(totalCents) : row.received,
+        },
+      ];
+    });
+  }, [totalCents]);
   const customerId = selectedCustomer?.id ?? '';
   function payments(): PaymentInput[] {
     if (onAccount) return [];
     return rows.map((row) => ({
       method: row.method,
       amountCents: parseArs(row.amount),
+      ...(row.method !== 'CASH' && row.fundAccountId ? { fundAccountId: row.fundAccountId } : {}),
       ...(row.method === 'CASH'
         ? {
             tenderedCents: row.received.trim() ? parseArs(row.received) : parseArs(row.amount),
@@ -167,6 +187,7 @@ export function PaymentDialog({
         method: nextMethod,
         amount: moneyInput(newCents),
         received: nextMethod === 'CASH' ? moneyInput(newCents) : '',
+        fundAccountId: '',
       });
       setError('');
       setRows(next);
@@ -365,6 +386,11 @@ export function PaymentDialog({
                         </select>
                       </label>
                     )}
+                    <PaymentAccountSelector
+                      method={row.method}
+                      value={row.fundAccountId}
+                      onChange={(fundAccountId) => update(row.id, { fundAccountId })}
+                    />
                     {rows.length > 1 && (
                       <>
                         <label className="field">

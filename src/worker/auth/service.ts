@@ -239,6 +239,11 @@ export class AuthService {
           throw new DomainError('VALIDATION', 'La unidad seleccionada no existe.');
         if (input.role === 'ADMIN' && actor.role !== 'ADMIN')
           throw new DomainError('FORBIDDEN', 'Solo el administrador puede asignar ese perfil.');
+        if (input.role === 'CONSULTANT') {
+          const definition = this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get() as { sql: string } | undefined;
+          if (!definition?.sql.includes("'CONSULTANT'"))
+            throw new DomainError('VALIDATION', 'El perfil de consulta todavía no está disponible.');
+        }
         if (current && this.isSystemAdmin(current.id) && actor.role !== 'ADMIN')
           throw new DomainError('FORBIDDEN', 'Solo el administrador puede modificar ese perfil.');
         if (current && current.revision !== input.expectedRevision)

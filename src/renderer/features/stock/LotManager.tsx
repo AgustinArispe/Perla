@@ -7,12 +7,14 @@ import { parseQuantity, quantityInput } from '../../../domain/values';
 import { api, errorMessage, unwrap } from '../../api';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
+import { LotTracePanel } from './LotTracePanel';
 
 type InitialLot = { id: string; code: string; expiresOn: string; quantity: string };
 
 export function LotManager({ balance, onClose }: { balance: StockBalance; onClose: () => void }) {
   const client = useQueryClient();
   const [error, setError] = useState('');
+  const [traceLotId, setTraceLotId] = useState<string | null>(null);
   const [initialLots, setInitialLots] = useState<InitialLot[]>([
     {
       id: crypto.randomUUID(),
@@ -175,6 +177,10 @@ export function LotManager({ balance, onClose }: { balance: StockBalance; onClos
                   >
                     {lot.status === 'BLOCKED' ? 'Habilitar' : 'Bloquear'}
                   </button>
+                  <button type="button" className="button secondary small" onClick={() => setTraceLotId(traceLotId === lot.id ? null : lot.id)}>
+                    {traceLotId === lot.id ? 'Ocultar movimientos' : 'Ver movimientos'}
+                  </button>
+                  {traceLotId === lot.id && <LotTracePanel lotId={lot.id} unit={balance.unit} />}
                 </article>
               );
             })}

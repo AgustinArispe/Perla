@@ -15,6 +15,7 @@ import { MonthlyReports } from '../worker/reports/queries';
 import { FeatureService } from '../worker/features/service';
 import { previewExportRows, selectExportRows } from './export-selection';
 import { brandWorkbook, styleExcelSheet } from './excel-brand';
+import { snapshotSales } from './sales-export-snapshot';
 
 type Row = Record<string, unknown>;
 type Call = (operation: string, payload: unknown) => unknown;
@@ -88,6 +89,80 @@ const monthNow = () =>
   }).format(new Date());
 function records(value: unknown): Row[] {
   return value as Row[];
+}
+function accountAdvances(
+  db: Database.Database,
+  call: Call,
+  partyId: string,
+  kind: 'customer' | 'supplier',
+): { ids: Set<string>; sheets: Sheet[] } {
+  const ids = new Set<string>();
+  if (
+    !db.prepare("SELECT 1 FROM pragma_table_info('account_payments') WHERE name='is_advance'").get()
+  )
+    return { ids, sheets: [] };
+  const direction = kind === 'customer' ? 'IN' : 'OUT';
+  const allIds = db
+    .prepare(
+      'SELECT id FROM account_payments WHERE party_id=? AND direction=? AND is_advance=1 LIMIT 10001',
+    )
+    .all(partyId, direction) as { id: string }[];
+  if (allIds.length > 10000)
+    throw new DomainError('VALIDATION', 'Hay más de 10.000 anticipos para exportar.');
+  for (const row of allIds) ids.add(row.id);
+  const items: Row[] = [];
+  let cursor: { createdAt: string; id: string } | null = null;
+  try {
+    do {
+      const page = call(`${kind}Advances.list`, { partyId, ...(cursor ? { cursor } : {}) }) as {
+        items: Row[];
+        nextCursor: { createdAt: string; id: string } | null;
+      };
+      items.push(...page.items);
+      if (items.length > 10000)
+        throw new DomainError('VALIDATION', 'Hay más de 10.000 anticipos para exportar.');
+      cursor = page.nextCursor;
+    } while (cursor);
+  } catch (error) {
+    if (error instanceof DomainError && error.code === 'FORBIDDEN') return { ids, sheets: [] };
+    throw error;
+  }
+  for (const item of items) ids.add(String(item.id));
+  const refunds = db
+    .prepare(
+      `SELECT p.id advanceId,r.business_date businessDate,r.method,r.amount_cents amountCents,r.note reason,r.actor_name actorName
+    FROM account_payments p JOIN account_payments r ON r.advance_parent_id=p.id
+    WHERE p.party_id=? AND p.direction=? AND p.is_advance=1 ORDER BY r.created_at_utc DESC,r.id DESC LIMIT 10001`,
+    )
+    .all(partyId, direction) as Row[];
+  if (refunds.length > 10000)
+    throw new DomainError('VALIDATION', 'Hay más de 10.000 reintegros para exportar.');
+  return {
+    ids,
+    sheets: [
+      {
+        name: 'Anticipos',
+        columns: [
+          'businessDate|Fecha|date',
+          'method|Medio',
+          'amountCents|Importe (ARS)|money',
+          'availableCents|Disponible (ARS)|money',
+        ],
+        rows: items,
+      },
+      {
+        name: 'Reintegros',
+        columns: [
+          'businessDate|Fecha|date',
+          'method|Medio',
+          'amountCents|Importe (ARS)|money',
+          'reason|Motivo',
+          'actorName|Registrado por',
+        ],
+        rows: refunds,
+      },
+    ],
+  };
 }
 function pageAll(call: Call, op: string, filters: Row) {
   let cursor: string | null = null;
@@ -436,6 +511,7 @@ function collect(
   }
   if (dataset === 'customerAccount') {
     const a = call('customerAccounts.detail', { customerId: f.customerId }) as Row;
+    const advances = accountAdvances(db, call, String(f.customerId), 'customer');
     return [
       sheet(
         'Resumen',
@@ -443,9 +519,19 @@ function collect(
           'name|Cliente',
           'balanceCents|Saldo pendiente (ARS)|money',
           'availableCents|Disponible (ARS)|money',
-          'creditCents|Crédito a favor (ARS)|money',
+          'creditCents|Crédito por operaciones (ARS)|money',
+          'openingCreditCents|Crédito inicial disponible (ARS)|money',
         ],
-        [{ ...a, ...(a.customer as Row) }],
+        [
+          {
+            ...a,
+            ...(a.customer as Row),
+            openingCreditCents: records(a.openingCredits ?? []).reduce(
+              (sum, row) => sum + Number(row.balanceCents ?? 0),
+              0,
+            ),
+          },
+        ],
       ),
       sheet(
         'Ventas a cuenta',
@@ -459,6 +545,23 @@ function collect(
         records(a.receivables),
       ),
       sheet(
+        'Saldos iniciales',
+        [
+          'kind|Tipo',
+          'businessDate|Fecha|date',
+          'originalCents|Original (ARS)|money',
+          'balanceCents|Pendiente (ARS)|money',
+          'dueOn|Vencimiento|date',
+        ],
+        [
+          ...records(a.openingReceivables ?? []).map((row) => ({ ...row, kind: 'Por cobrar' })),
+          ...records(a.openingCredits ?? []).map((row) => ({
+            ...row,
+            kind: 'A favor del cliente',
+          })),
+        ],
+      ),
+      sheet(
         'Cobros',
         [
           'businessDate|Fecha|date',
@@ -467,26 +570,37 @@ function collect(
           'actorName|Registrado por',
           'note|Nota',
         ],
-        records(a.collections),
+        records(a.collections).filter((row) => !advances.ids.has(String(row.id))),
       ),
       sheet(
         'Créditos',
         ['saleNumber|Venta', 'amountCents|Importe (ARS)|money', 'reason|Motivo'],
         records(a.credits),
       ),
+      ...advances.sheets,
     ];
   }
   if (dataset === 'supplierAccount') {
     const a = call('supplierAccounts.detail', { supplierId: f.supplierId }) as Row;
+    const advances = accountAdvances(db, call, String(f.supplierId), 'supplier');
     return [
       sheet(
         'Resumen',
         [
           'supplierName|Proveedor',
           'balanceCents|Saldo (ARS)|money',
-          'creditCents|Crédito a favor (ARS)|money',
+          'creditCents|Crédito por operaciones (ARS)|money',
+          'openingCreditCents|Crédito inicial disponible (ARS)|money',
         ],
-        [a],
+        [
+          {
+            ...a,
+            openingCreditCents: records(a.openingCredits ?? []).reduce(
+              (sum, row) => sum + Number(row.balanceCents ?? 0),
+              0,
+            ),
+          },
+        ],
       ),
       sheet(
         'Compras pendientes',
@@ -500,6 +614,23 @@ function collect(
         records(a.payables),
       ),
       sheet(
+        'Saldos iniciales',
+        [
+          'kind|Tipo',
+          'businessDate|Fecha|date',
+          'originalCents|Original (ARS)|money',
+          'balanceCents|Pendiente (ARS)|money',
+          'dueOn|Vencimiento|date',
+        ],
+        [
+          ...records(a.openingPayables ?? []).map((row) => ({ ...row, kind: 'Por pagar' })),
+          ...records(a.openingCredits ?? []).map((row) => ({
+            ...row,
+            kind: 'A favor del negocio',
+          })),
+        ],
+      ),
+      sheet(
         'Pagos',
         [
           'businessDate|Fecha|date',
@@ -508,12 +639,137 @@ function collect(
           'actorName|Registrado por',
           'note|Nota',
         ],
-        records(a.payments),
+        records(a.payments).filter((row) => !advances.ids.has(String(row.id))),
       ),
       sheet(
         'Créditos',
         ['purchaseNumber|Compra', 'amountCents|Importe (ARS)|money', 'reason|Motivo'],
         records(a.credits),
+      ),
+      sheet(
+        'Devoluciones aplicadas',
+        [
+          'invoiceNumber|Factura',
+          'amountCents|Importe aplicado (ARS)|money',
+          'reason|Motivo',
+          'createdAt|Fecha|datetime',
+        ],
+        records(a.returnCredits ?? []),
+      ),
+      sheet(
+        'Saldos por devolución',
+        [
+          'originalCents|Original (ARS)|money',
+          'balanceCents|Disponible (ARS)|money',
+          'reason|Motivo',
+          'createdAt|Fecha|datetime',
+        ],
+        records(a.returnCreditBalances ?? []),
+      ),
+      ...advances.sheets,
+    ];
+  }
+  if (dataset === 'supplierReturnPending') {
+    if (!f.supplierId) throw new DomainError('VALIDATION', 'Elegí un proveedor.');
+    // Enforce the same role and feature checks as the on-screen list before direct SQL.
+    call('supplierReturns.list', { supplierId: f.supplierId, limit: 1 });
+    const rows = db
+      .prepare(
+        `
+      SELECT r.id AS returnId, r.created_at_utc AS createdAt, r.reason AS reason,
+             i.name AS productName, i.unit AS unit, l.quantity_base AS quantityBase,
+             l.quantity_base - COALESCE(SUM(CASE WHEN s.kind IN ('CREDIT','REPLACEMENT','LOSS','RETURNED')
+               THEN s.quantity_base ELSE 0 END),0) AS pendingBase
+      FROM supplier_returns r
+      JOIN supplier_return_lines l ON l.return_id=r.id
+      JOIN purchase_items i ON i.id=l.purchase_item_id
+      LEFT JOIN supplier_return_settlements s ON s.return_line_id=l.id
+      WHERE r.supplier_id=? AND r.status='SENT'
+      GROUP BY l.id
+      HAVING pendingBase>0
+      ORDER BY r.created_at_utc DESC,r.id DESC,l.id
+      LIMIT 10001
+    `,
+      )
+      .all(f.supplierId) as Row[];
+    if (rows.length > 10000)
+      throw new DomainError(
+        'VALIDATION',
+        'Hay más de 10.000 recuperos pendientes para este proveedor.',
+      );
+    return [
+      sheet(
+        'Recuperos pendientes',
+        [
+          'returnId|Devolución',
+          'createdAt|Fecha',
+          'reason|Motivo',
+          'productName|Producto',
+          'unit|Unidad',
+          'quantityBase|Cantidad enviada|quantity',
+          'pendingBase|Cantidad pendiente|quantity',
+        ],
+        rows,
+      ),
+    ];
+  }
+  if (dataset === 'fundMovements') {
+    if (!f.accountId) throw new DomainError('VALIDATION', 'Elegí una cuenta de fondos.');
+    const rows: Row[] = [];
+    let cursor: { date: string; id: string } | null = null;
+    do {
+      const page = call('funds.movements', {
+        id: f.accountId,
+        ...(cursor ? { cursor } : {}),
+      }) as { items: Row[]; nextCursor: { date: string; id: string } | null };
+      rows.push(...page.items);
+      if (rows.length > 10000)
+        throw new DomainError('VALIDATION', 'Hay más de 10.000 movimientos en esta cuenta.');
+      cursor = page.nextCursor;
+    } while (cursor);
+    return [
+      sheet(
+        'Movimientos de fondos',
+        [
+          'businessDate|Fecha|date',
+          'kind|Tipo',
+          'amountCents|Importe (ARS)|money',
+          'reference|Referencia de conciliación',
+          'externalDate|Fecha de conciliación|date',
+        ],
+        rows,
+      ),
+    ];
+  }
+  if (dataset === 'lotTrace') {
+    if (!f.lotId) throw new DomainError('VALIDATION', 'Elegí un lote.');
+    const rows: Row[] = [];
+    let before: string | null = null;
+    do {
+      const page = call('lots.trace', {
+        lotId: f.lotId,
+        limit: 100,
+        ...range,
+        ...(f.locationId ? { locationId: f.locationId } : {}),
+        ...(before ? { before } : {}),
+      }) as { items: Row[]; nextCursor: string | null };
+      rows.push(...page.items);
+      if (rows.length > 10000)
+        throw new DomainError('VALIDATION', 'Hay más de 10.000 movimientos. Acotá el período.');
+      before = page.nextCursor;
+    } while (before);
+    return [
+      sheet(
+        'Movimientos de lote',
+        [
+          'createdAt|Fecha',
+          'kind|Tipo',
+          'quantityBase|Cantidad base',
+          'locationName|Ubicación',
+          'actorName|Responsable',
+          'documentId|Documento',
+        ],
+        rows.map((row) => ({ ...row, locationName: row.locationName ?? 'Desconocida' })),
       ),
     ];
   }
@@ -691,6 +947,51 @@ function collect(
     report.lowStock,
   );
   const features = new FeatureService(db);
+  const operating = () => {
+    if (!report.operatingResult) return [];
+    const expenseRows = db
+      .prepare(
+        `SELECT business_date businessDate,category,description,amount_cents amountCents,balance_cents balanceCents,reference,actor_name actorName FROM expenses WHERE status='POSTED' AND business_date BETWEEN ? AND ? ORDER BY business_date,id LIMIT 10001`,
+      )
+      .all(report.period.from, report.period.to) as Row[];
+    if (expenseRows.length > 10000)
+      throw new DomainError(
+        'VALIDATION',
+        'Hay más de 10.000 gastos en el período; la exportación de detalle supera el límite.',
+      );
+    return [
+      sheet(
+        'Resultado operativo',
+        [
+          'expensesCents|Gastos registrados (ARS)|money',
+          'supplierCostAdjustmentsCents|Ajustes proveedores (ARS)|money',
+          'estimatedCents|Resultado estimado (ARS)|money',
+          'coverage|Cobertura',
+        ],
+        [
+          {
+            ...report.operatingResult,
+            coverage: report.operatingResult.partial
+              ? 'Parcial: hay costos sin registrar o ajustes de facturas pendientes'
+              : 'Costos conocidos; depende de gastos registrados',
+          },
+        ],
+      ),
+      sheet(
+        'Gastos',
+        [
+          'businessDate|Fecha|date',
+          'category|Categoría',
+          'description|Descripción',
+          'amountCents|Importe reconocido (ARS)|money',
+          'balanceCents|Saldo actual (ARS)|money',
+          'reference|Referencia',
+          'actorName|Registrado por',
+        ],
+        expenseRows,
+      ),
+    ];
+  };
   const margin = () => {
     features.assertOperation('costs.get');
     return sheet(
@@ -709,7 +1010,7 @@ function collect(
   if (dataset === 'payments') return [payments];
   if (dataset === 'ranking') return [ranking];
   if (dataset === 'lowStock') return [low];
-  if (dataset === 'profitability') return [margin()];
+  if (dataset === 'profitability') return [margin(), ...operating()];
   return [
     summary,
     sheet(
@@ -720,7 +1021,7 @@ function collect(
     payments,
     ranking,
     low,
-    ...(features.isEnabled('COSTS_MARGIN') ? [margin()] : []),
+    ...(features.isEnabled('COSTS_MARGIN') ? [margin(), ...operating()] : []),
   ];
 }
 
@@ -783,6 +1084,26 @@ function collectSelections(
   }
   if (dataset === 'customers' && !('activeOnly' in f))
     f.activeOnly = f.statuses?.length === 1 && f.statuses[0] === 'ACTIVE';
+  if (
+    dataset === 'sales' &&
+    Object.keys(filters).every((key) =>
+      ['fromDate', 'toDate', 'status', 'statuses', 'businessUnitId'].includes(key),
+    )
+  ) {
+    const input = {
+      ...(f.fromDate ? { fromDate: f.fromDate } : {}),
+      ...(f.toDate ? { toDate: f.toDate } : {}),
+      status: f.status ?? 'ALL',
+      ...(f.businessUnitId ? { businessUnitId: f.businessUnitId } : {}),
+    };
+    // Preserve sales.list authorization and validation before reading the snapshot.
+    call('sales.list', { ...input, limit: 1 });
+    const { sales } = snapshotSales(db, {
+      ...input,
+      ...(filters.statuses ? { statuses: filters.statuses } : {}),
+    });
+    return [{ name: 'Ventas', columns: saleColumns, rows: sales }];
+  }
   const paged = new Set([
     'products.search',
     'stock.search',
@@ -849,7 +1170,7 @@ export function previewExcel(db: Database.Database, raw: unknown, call: Call) {
 export async function exportExcel(db: Database.Database, raw: unknown, call: Call) {
   const input = ExcelRequestSchema.parse(raw);
   const allSheets = db.transaction(() =>
-    input.selectedIds
+    input.selectedIds && input.dataset === 'products'
       ? [
           {
             name: 'Productos',
@@ -859,6 +1180,16 @@ export async function exportExcel(db: Database.Database, raw: unknown, call: Cal
         ]
       : collectSelections(db, input.dataset, input.filters, call),
   )();
+  if (input.selectedIds && input.dataset === 'fundMovements') {
+    const ids = new Set(input.selectedIds);
+    const rows = allSheets[0]!.rows.filter((row) => !Array.isArray(row) && ids.has(String(row.id)));
+    if (rows.length !== ids.size)
+      throw new DomainError(
+        'VALIDATION',
+        'Algunos movimientos seleccionados ya no están disponibles en esta cuenta.',
+      );
+    allSheets[0]!.rows = rows;
+  }
   const sheets = selectExportRows(allSheets, input.dataset, input.selection);
   if (sheets.reduce((sum, s) => sum + s.rows.length, 0) > MAX)
     throw new DomainError(
@@ -873,7 +1204,9 @@ export async function exportExcel(db: Database.Database, raw: unknown, call: Cal
     title: excelTitle(input.dataset, input.filters),
     business,
     scope: input.selectedIds
-      ? 'Productos elegidos en el catálogo, entre búsquedas y páginas'
+      ? input.dataset === 'fundMovements'
+        ? 'Movimientos elegidos de la cuenta, entre páginas'
+        : 'Productos elegidos en el catálogo, entre búsquedas y páginas'
       : input.selection
         ? 'Filas elegidas dentro de los filtros aplicados'
         : 'Todos los resultados de los filtros aplicados',

@@ -27,7 +27,14 @@ function parse(value: string, unit: 'KG' | 'UNIT') {
   }
 }
 
-export function LocationsPage({ canConfigure }: { canConfigure: boolean }) {
+export function LocationsPage({
+  canConfigure,
+  closing = false,
+}: {
+  canConfigure: boolean;
+  closing?: boolean;
+}) {
+  const canEditLocations = canConfigure && !closing;
   const client = useQueryClient();
   const [editor, setEditor] = useState<Location | null | undefined>();
   const [dispatchOpen, setDispatchOpen] = useState(false);
@@ -51,6 +58,7 @@ export function LocationsPage({ canConfigure }: { canConfigure: boolean }) {
   const transfers = useQuery({
     queryKey: ['transfers', transferStatus],
     queryFn: async () => unwrap(await api().transfers.list({ status: transferStatus, limit: 100 })),
+    enabled: view === 'transfers',
   });
   const active = (locations.data ?? []).filter((item) => item.active);
   const refresh = async () => {
@@ -66,20 +74,22 @@ export function LocationsPage({ canConfigure }: { canConfigure: boolean }) {
       <header className="page-heading">
         <h1>Ubicaciones</h1>
         <div className="header-actions">
-          {canConfigure && (
+          {canEditLocations && (
             <button className="button secondary" onClick={() => setEditor(null)}>
               <Icon name="plus" size={18} />
               Nueva ubicación
             </button>
           )}
-          <button
-            className="button primary"
-            disabled={active.length < 2}
-            onClick={() => setDispatchOpen(true)}
-          >
-            <Icon name="arrow" size={18} />
-            Nuevo traslado
-          </button>
+          {!closing && (
+            <button
+              className="button primary"
+              disabled={active.length < 2}
+              onClick={() => setDispatchOpen(true)}
+            >
+              <Icon name="arrow" size={18} />
+              Nuevo traslado
+            </button>
+          )}
         </div>
       </header>
       {locations.isError && (
@@ -126,7 +136,7 @@ export function LocationsPage({ canConfigure }: { canConfigure: boolean }) {
                     </small>
                   </span>
                 </button>
-                {canConfigure && (
+                {canEditLocations && (
                   <button
                     className="icon-button"
                     aria-label={`Editar ${item.name}`}

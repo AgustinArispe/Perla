@@ -4,6 +4,8 @@ import { Icon } from '../../components/Icon';
 import { PurchaseDraft } from './PurchaseDraft';
 import { PurchaseHistory } from './PurchaseHistory';
 import { SupplierList } from './SupplierList';
+import { SupplierInvoicesPanel } from './SupplierInvoicesPanel';
+import { SupplierReturnsPanel } from './SupplierReturnsPanel';
 
 export function PurchaseWorkspace({
   initialView = 'receive',
@@ -11,14 +13,24 @@ export function PurchaseWorkspace({
   historyOnly = false,
   lotsEnabled = false,
   accountsEnabled = false,
+  invoicingEnabled = false,
+  supplierReturnsEnabled = false,
+  supplierReturnsClosing = false,
+  onOpenSupplierOrders,
 }: {
   embedded?: boolean;
   initialView?: 'receive' | 'history' | 'suppliers';
   historyOnly?: boolean;
   lotsEnabled?: boolean;
   accountsEnabled?: boolean;
+  invoicingEnabled?: boolean;
+  supplierReturnsEnabled?: boolean;
+  supplierReturnsClosing?: boolean;
+  onOpenSupplierOrders?: () => void;
 }) {
-  const [view, setView] = useState(initialView);
+  const [view, setView] = useState<'receive' | 'history' | 'suppliers' | 'invoices' | 'returns'>(
+    initialView,
+  );
   return (
     <>
       <PageHeading className="page-heading purchase-page-heading">
@@ -49,11 +61,77 @@ export function PurchaseWorkspace({
                 <Icon name="users" size={18} /> Proveedores
               </button>
             )}
+            {onOpenSupplierOrders && !historyOnly && (
+              <button type="button" onClick={onOpenSupplierOrders}>
+                Pedidos a proveedores
+              </button>
+            )}
+            {invoicingEnabled && !historyOnly && (
+              <button
+                className={view === 'invoices' ? 'active' : ''}
+                onClick={() => setView('invoices')}
+              >
+                Facturas recibidas
+              </button>
+            )}
+            {supplierReturnsEnabled && !historyOnly && (
+              <button
+                className={view === 'returns' ? 'active' : ''}
+                onClick={() => setView('returns')}
+              >
+                Devoluciones
+              </button>
+            )}
           </div>
         )}
       </PageHeading>
-      {view === 'receive' ? (
-        <PurchaseDraft lotsEnabled={lotsEnabled} />
+      {embedded &&
+        !historyOnly &&
+        (invoicingEnabled || supplierReturnsEnabled || onOpenSupplierOrders) && (
+          <div className="header-actions" aria-label="Documentos de compras">
+            {view === 'invoices' || view === 'returns' ? (
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setView(initialView)}
+              >
+                Volver a compras
+              </button>
+            ) : (
+              <>
+                {onOpenSupplierOrders && (
+                  <button type="button" className="button secondary" onClick={onOpenSupplierOrders}>
+                    Pedidos a proveedores
+                  </button>
+                )}
+                {invoicingEnabled && (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => setView('invoices')}
+                  >
+                    Facturas de proveedores
+                  </button>
+                )}
+                {supplierReturnsEnabled && (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => setView('returns')}
+                  >
+                    Devoluciones a proveedores
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      {view === 'returns' && supplierReturnsEnabled ? (
+        <SupplierReturnsPanel lotsEnabled={lotsEnabled} closing={supplierReturnsClosing} />
+      ) : view === 'invoices' && invoicingEnabled ? (
+        <SupplierInvoicesPanel />
+      ) : view === 'receive' ? (
+        <PurchaseDraft lotsEnabled={lotsEnabled} invoicingEnabled={invoicingEnabled} />
       ) : view === 'history' ? (
         <PurchaseHistory accountsEnabled={accountsEnabled} />
       ) : (

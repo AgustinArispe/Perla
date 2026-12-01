@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../../src/worker/db/connection';
-import { SCHEMA_VERSION } from '../../src/worker/db/migrations';
+import { MIGRATIONS, SCHEMA_VERSION } from '../../src/worker/db/migrations';
 
 const directories: string[] = [];
 afterEach(() => {
@@ -82,7 +82,7 @@ describe('SQLite local', () => {
         database.prepare('SELECT value_json FROM app_settings WHERE key = ?').get('store_name'),
       ).toEqual({ value_json: 'El Bocha' });
       expect(database.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()).toEqual({
-        count: SCHEMA_VERSION,
+        count: MIGRATIONS.length,
       });
       expect(database.pragma('journal_mode', { simple: true })).toBe('wal');
       expect(database.pragma('foreign_keys', { simple: true })).toBe(1);

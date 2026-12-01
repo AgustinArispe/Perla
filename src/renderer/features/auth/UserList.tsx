@@ -12,6 +12,11 @@ import { roleLabel } from '../../../domain/permissions';
 import { api, unwrap, errorMessage } from '../../api';
 import { Dialog } from '../../components/Dialog';
 export function UserList({ currentRole }: { currentRole: Role }) {
+  const health = useQuery({
+    queryKey: ['system-status'],
+    queryFn: () => api().system.health().then(unwrap),
+    retry: false,
+  });
   const units = useQuery({
     queryKey: ['business-units'],
     queryFn: () => api().businessUnits.status().then(unwrap),
@@ -106,6 +111,9 @@ export function UserList({ currentRole }: { currentRole: Role }) {
               <option value="ADMIN">Administrador</option>
               <option value="SUPERVISOR">Supervisor</option>
               <option value="SELLER">Vendedor</option>
+              {(health.data?.schemaVersion ?? 0) >= 48 && (
+                <option value="CONSULTANT">Contador (consulta)</option>
+              )}
             </select>
           </label>
           <SavedViews
@@ -247,6 +255,7 @@ export function UserList({ currentRole }: { currentRole: Role }) {
         <UserForm
           user={editing}
           canAssignAdmin={currentRole === 'ADMIN'}
+          canAssignConsultant={(health.data?.schemaVersion ?? 0) >= 48}
           onClose={() => setEditing(undefined)}
           onSaved={() => {
             setEditing(undefined);
@@ -261,11 +270,13 @@ export function UserList({ currentRole }: { currentRole: Role }) {
 function UserForm({
   user,
   canAssignAdmin,
+  canAssignConsultant,
   onClose,
   onSaved,
 }: {
   user: User | null;
   canAssignAdmin: boolean;
+  canAssignConsultant: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -338,17 +349,22 @@ function UserForm({
             <option value="SELLER">Vendedor</option>
             <option value="SUPERVISOR">Supervisor</option>
             <option value="OWNER">Jefe</option>
+            {(canAssignConsultant || user?.role === 'CONSULTANT') && (
+              <option value="CONSULTANT">Contador (consulta)</option>
+            )}
             {canAssignAdmin && <option value="ADMIN">Administrador del sistema</option>}
           </select>
         </label>
         <p className="commerce-role-help">
           {role === 'OWNER'
             ? 'Jefe: puede vender, supervisar y administrar el negocio sin cambiar de perfil.'
-            : role === 'SUPERVISOR'
-              ? 'Supervisor: opera y controla dentro de sus permisos.'
-              : role === 'SELLER'
-                ? 'Vendedor: atiende ventas y las tareas habilitadas para su perfil.'
-                : 'Administrador del sistema: gestiona la configuración y los accesos autorizados.'}
+            : role === 'CONSULTANT'
+              ? 'Contador: consulta información y exporta reportes sin modificar operaciones.'
+              : role === 'SUPERVISOR'
+                ? 'Supervisor: opera y controla dentro de sus permisos.'
+                : role === 'SELLER'
+                  ? 'Vendedor: atiende ventas y las tareas habilitadas para su perfil.'
+                  : 'Administrador del sistema: gestiona la configuración y los accesos autorizados.'}
         </p>
         {units.data?.enabled && (
           <label className="field">

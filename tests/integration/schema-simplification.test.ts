@@ -1334,7 +1334,7 @@ describe('vistas y acceso por índices', () => {
     [
       'supplier_payments',
       "SELECT * FROM supplier_payments WHERE supplier_id='supplier' ORDER BY business_date DESC,created_at_utc DESC,id",
-      /SEARCH account_payments USING INDEX account_payments_party_date/,
+      /SEARCH (?:account_payments|p) USING INDEX account_payments_party_date/,
     ],
     [
       'customers',
@@ -1344,7 +1344,7 @@ describe('vistas y acceso por índices', () => {
     [
       'supplier_payment_allocations',
       "SELECT * FROM supplier_payment_allocations WHERE purchase_id='purchase'",
-      /SEARCH account_payment_allocations USING INDEX account_allocations_purchase/,
+      /SEARCH (?:a|account_payment_allocations) USING INDEX account_allocations_invoice/,
     ],
   ])('%s conserva búsqueda indexada sin ordenamiento temporal', (_name, sql, index) => {
     const db = legacy();

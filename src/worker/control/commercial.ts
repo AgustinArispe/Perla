@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { featureAllowedByPlan } from '../plans/service';
+import { FeatureKeySchema } from '../../shared/features';
 import type { User } from '../../shared/auth';
 import { z } from 'zod';
 import { DomainError } from '../../shared/errors';
@@ -166,11 +168,12 @@ export class CommercialControlService {
       throw new DomainError('FORBIDDEN', 'Esta revisión está disponible para el jefe.');
     if (
       feature &&
-      !(
-        this.db
-          .prepare('SELECT enabled FROM business_features WHERE feature_key=?')
-          .get(feature) as { enabled: number } | undefined
-      )?.enabled
+      (!featureAllowedByPlan(this.db, FeatureKeySchema.parse(feature)) ||
+        !(
+          this.db
+            .prepare('SELECT enabled FROM business_features WHERE feature_key=?')
+            .get(feature) as { enabled: number } | undefined
+        )?.enabled)
     )
       throw new DomainError('FORBIDDEN', 'La función está deshabilitada.');
   }
@@ -421,11 +424,12 @@ export class CommercialControlService {
       args.push(...f.brandIds);
     }
     const location = f.locationId ?? null;
+    const deferPriceHistory = prices && includeMovementHistory && !all;
     const rows = this.db
       .prepare(
         `SELECT p.id,p.name,p.sale_unit,p.price_cents,p.created_at_utc,p.cost_rate_micros_per_base AS rate_micros_per_base,p.cost_revision,p.cost_method AS method,p.cost_effective_at_utc AS effective_at_utc,
    CASE WHEN ? IS NULL THEN COALESCE((SELECT SUM(b.quantity_base) FROM location_inventory_balances b WHERE b.product_id=p.id),0) ELSE COALESCE((SELECT b.quantity_base FROM location_inventory_balances b WHERE b.product_id=p.id AND b.location_id=?),0) END quantity,
-   ${includeMovementHistory ? "(SELECT MAX(s.business_date) FROM sale_order_items i JOIN sale_orders s ON s.id=i.sale_id WHERE i.product_id=p.id AND s.status='COMPLETED' AND (? IS NULL OR s.location_id=?) AND i.quantity_base>COALESCE((SELECT SUM(ri.quantity_base) FROM sale_return_items ri JOIN sale_returns sr ON sr.id=ri.return_id WHERE ri.sale_item_id=i.id AND sr.status='CONFIRMED'),0))" : 'NULL'} last_sale,
+   ${includeMovementHistory && !deferPriceHistory ? "(SELECT MAX(s.business_date) FROM sale_order_items i JOIN sale_orders s ON s.id=i.sale_id WHERE i.product_id=p.id AND s.status='COMPLETED' AND (? IS NULL OR s.location_id=?) AND i.quantity_base>COALESCE((SELECT SUM(ri.quantity_base) FROM sale_return_items ri JOIN sale_returns sr ON sr.id=ri.return_id WHERE ri.sale_item_id=i.id AND sr.status='CONFIRMED'),0))" : 'NULL'} last_sale,
    (SELECT COALESCE(MAX(id),0) FROM commercial_price_events e WHERE e.product_id=p.id) price_version,
    (SELECT MAX(created_at_utc) FROM commercial_price_events e WHERE e.product_id=p.id) last_price,
    (SELECT created_at_utc FROM commercial_price_reviews r WHERE r.product_id=p.id AND r.price_cents=p.price_cents AND r.price_version=COALESCE((SELECT MAX(e.id) FROM commercial_price_events e WHERE e.product_id=p.id),0) AND r.cost_revision IS p.cost_revision ORDER BY created_at_utc DESC,id DESC LIMIT 1) reviewed
@@ -434,7 +438,7 @@ export class CommercialControlService {
       .all(
         location,
         location,
-        ...(includeMovementHistory ? [location, location] : []),
+        ...(includeMovementHistory && !deferPriceHistory ? [location, location] : []),
         ...args,
       ) as {
       id: string;
@@ -532,8 +536,27 @@ export class CommercialControlService {
       (a, b) =>
         (b.stockValueCents ?? -1) - (a.stockValueCents ?? -1) || a.name.localeCompare(b.name),
     );
+    const pageItems = all ? items : items.slice((f.page - 1) * f.limit, f.page * f.limit);
+    if (deferPriceHistory && pageItems.length) {
+      const history = this.db.prepare(`SELECT i.product_id AS id, MAX(s.business_date) AS last_sale
+        FROM sale_order_items i JOIN sale_orders s ON s.id=i.sale_id
+        WHERE i.product_id IN (${pageItems.map(() => '?').join(',')})
+          AND s.status='COMPLETED' AND (? IS NULL OR s.location_id=?)
+          AND i.quantity_base>COALESCE((SELECT SUM(ri.quantity_base) FROM sale_return_items ri
+            JOIN sale_returns sr ON sr.id=ri.return_id
+            WHERE ri.sale_item_id=i.id AND sr.status='CONFIRMED'),0)
+        GROUP BY i.product_id`).all(...pageItems.map((item) => item.productId), location, location) as {
+        id: string; last_sale: string;
+      }[];
+      const lastSales = new Map(history.map((row) => [row.id, row.last_sale]));
+      for (const item of pageItems) {
+        item.lastSale = lastSales.get(item.productId) ?? null;
+        if (item.movementState !== 'INSUFFICIENT_HISTORY')
+          item.movementState = item.lastSale ? 'NO_RECENT_SALES' : 'NEVER_SOLD';
+      }
+    }
     return {
-      items: all ? items : items.slice((f.page - 1) * f.limit, f.page * f.limit),
+      items: pageItems,
       total: items.length,
       page: f.page,
       limit: f.limit,

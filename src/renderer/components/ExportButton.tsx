@@ -249,8 +249,7 @@ export function ExportDialog({
     setBusy(true);
     setError('');
     try {
-      await downloadExcel({ dataset, filters, ...(selection ? { selection } : {}) });
-      onClose();
+      if (await downloadExcel({ dataset, filters, ...(selection ? { selection } : {}) })) onClose();
     } catch (e) {
       setError(errorMessage(e));
     } finally {

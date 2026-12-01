@@ -59,6 +59,20 @@ export function PromotionForm({
   );
   const [buy, setBuy] = useState(String(initial?.type === 'X_FOR_Y' ? initial.buyQuantity : 3));
   const [pay, setPay] = useState(String(initial?.type === 'X_FOR_Y' ? initial.payQuantity : 2));
+  const [applyPackages, setApplyPackages] = useState(
+    (initial?.type === 'X_FOR_Y' || initial?.type === 'COMBO_PRICE') &&
+      Boolean(initial.appliesToPresentations),
+  );
+  const [packageThreshold, setPackageThreshold] = useState(
+    initial?.type === 'QUANTITY_PRICE' && initial.presentationThreshold
+      ? String(initial.presentationThreshold)
+      : '',
+  );
+  const [packageSpecialPrice, setPackageSpecialPrice] = useState(
+    initial?.type === 'QUANTITY_PRICE' && initial.presentationSpecialPriceCents
+      ? String(initial.presentationSpecialPriceCents / 100).replace('.', ',')
+      : '',
+  );
   const [threshold, setThreshold] = useState(
     String(initial?.type === 'QUANTITY_PRICE' ? initial.thresholdBase : 2),
   );
@@ -116,18 +130,31 @@ export function PromotionForm({
               basisPoints: Math.round(Number(basisPoints.replace(',', '.')) * 100),
             }
           : type === 'X_FOR_Y'
-            ? { ...common, type, buyQuantity: Number(buy), payQuantity: Number(pay) }
+            ? {
+                ...common,
+                type,
+                buyQuantity: Number(buy),
+                payQuantity: Number(pay),
+                appliesToPresentations: applyPackages,
+              }
             : type === 'QUANTITY_PRICE'
               ? {
                   ...common,
                   type,
                   thresholdBase: Number(threshold),
                   specialPriceCents: parseArs(specialPrice),
+                  ...(packageThreshold || packageSpecialPrice
+                    ? {
+                        presentationThreshold: Number(packageThreshold),
+                        presentationSpecialPriceCents: parseArs(packageSpecialPrice),
+                      }
+                    : {}),
                 }
               : {
                   ...common,
                   type,
                   comboPriceCents: parseArs(comboPrice),
+                  appliesToPresentations: applyPackages,
                   components: productIds.map((productId) => ({
                     productId,
                     quantityBase: componentQuantities[productId] ?? 1,
@@ -326,6 +353,15 @@ export function PromotionForm({
             )}
             {type === 'X_FOR_Y' && (
               <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={applyPackages}
+                    onChange={(event) => setApplyPackages(event.target.checked)}
+                  />
+                  Aplicar también a paquetes: cada paquete cuenta como uno; no se combina con
+                  unidades sueltas ni otras presentaciones.
+                </label>
                 <label className="field">
                   Cantidad que lleva
                   <input
@@ -346,6 +382,23 @@ export function PromotionForm({
             )}
             {type === 'QUANTITY_PRICE' && (
               <>
+                <p>Opcional: definí una cantidad mínima y precio propios por paquete.</p>
+                <label className="field">
+                  Cantidad mínima de paquetes
+                  <input
+                    inputMode="numeric"
+                    value={packageThreshold}
+                    onChange={(event) => setPackageThreshold(event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Precio especial por paquete
+                  <input
+                    inputMode="decimal"
+                    value={packageSpecialPrice}
+                    onChange={(event) => setPackageSpecialPrice(event.target.value)}
+                  />
+                </label>
                 <label className="field">
                   Cantidad mínima
                   <input
@@ -366,15 +419,26 @@ export function PromotionForm({
               </>
             )}
             {type === 'COMBO_PRICE' && (
-              <label className="field">
-                Precio del combo
-                <input
-                  inputMode="decimal"
-                  value={comboPrice}
-                  onChange={(event) => setComboPrice(event.target.value)}
-                  placeholder="0,00"
-                />
-              </label>
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={applyPackages}
+                    onChange={(event) => setApplyPackages(event.target.checked)}
+                  />{' '}
+                  Permitir paquetes: para cada producto, la cantidad del combo cuenta paquetes
+                  cuando se vende una presentación.
+                </label>
+                <label className="field">
+                  Precio del combo
+                  <input
+                    inputMode="decimal"
+                    value={comboPrice}
+                    onChange={(event) => setComboPrice(event.target.value)}
+                    placeholder="0,00"
+                  />
+                </label>
+              </>
             )}
             <div className="promotion-example">
               <span>Regla de la promoción</span>

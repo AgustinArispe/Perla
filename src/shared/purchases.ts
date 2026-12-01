@@ -37,8 +37,27 @@ export const PurchaseDraftLineSchema = z.strictObject({
   quantityBase: z.number().int().min(1).max(MAX_QUANTITY),
   unitCostCents: z.number().int().min(0).max(MAX_MONEY),
   expectedProductRevision: z.number().int().positive(),
+  presentation: z
+    .strictObject({
+      id: IdSchema,
+      expectedRevision: z.number().int().positive(),
+      count: z.number().int().min(1).max(MAX_QUANTITY),
+      costCents: z.number().int().min(1).max(MAX_MONEY),
+    })
+    .optional(),
   lotCode: z.string().trim().min(1).max(80).optional(),
   expiresOn: z.iso.date().nullable().optional(),
+  lots: z
+    .array(
+      z.strictObject({
+        code: z.string().trim().min(1).max(80),
+        expiresOn: z.iso.date().nullable(),
+        quantityBase: z.number().int().min(1).max(MAX_QUANTITY),
+      }),
+    )
+    .min(1)
+    .max(100)
+    .optional(),
 });
 
 export const PurchaseDraftBodySchema = z
@@ -83,6 +102,30 @@ export const PurchaseReceiveSchema = PurchaseDraftBodySchema.extend({
       message: 'Elegí un proveedor y agregá al menos un producto.',
     });
   value.lines.forEach((line, index) => {
+    if (line.lots && (line.lotCode || line.expiresOn))
+      context.addIssue({
+        code: 'custom',
+        path: ['lines', index, 'lots'],
+        message: 'Usá un lote o una distribución, no ambos.',
+      });
+    if (
+      line.lots &&
+      line.lots.reduce((sum, lot) => sum + lot.quantityBase, 0) !== line.quantityBase
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['lines', index, 'lots'],
+        message: 'La suma de lotes debe coincidir con la cantidad recibida.',
+      });
+    if (
+      line.lots &&
+      new Set(line.lots.map((lot) => lot.code.trim().toUpperCase())).size !== line.lots.length
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['lines', index, 'lots'],
+        message: 'Cada código de lote debe aparecer una sola vez.',
+      });
     if (line.unitCostCents <= 0)
       context.addIssue({
         code: 'custom',

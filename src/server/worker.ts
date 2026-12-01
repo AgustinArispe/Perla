@@ -1,30 +1,66 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { ServerRuntime, type RuntimeOptions } from './runtime';
 import type { ScheduledBackupPolicy } from './backups/service';
+import {
+  SessionFairScheduler,
+  classifyWorkerRequest,
+} from '../worker/imports/session-fair-scheduler';
 const options = workerData as RuntimeOptions & { autoBackup?: ScheduledBackupPolicy };
 const runtime = new ServerRuntime({
   ...options,
   backupKey: Buffer.from(workerData.backupKey as string, 'hex'),
 });
 let chain = Promise.resolve();
+type Message = { id: string; operation: string; payload: unknown; token: string | null };
+const experimental = process.env.PERLA_EXPERIMENTAL_IMPORT_SCHEDULER === '1';
+const scheduled = new SessionFairScheduler<Message>(8);
+let draining = false;
+function scheduleDrain(): void {
+  if (draining) return;
+  draining = true;
+  setImmediate(() => {
+    chain = chain.then(async () => {
+      try {
+        const item = scheduled.next();
+        if (item) {
+          if (item.operation === 'internal.scheduledBackup' && item.id === '') {
+            await ensureScheduled();
+            return;
+          }
+          if (item.operation === 'internal.shutdown') {
+            closed = true;
+            runtime.close();
+            parentPort!.postMessage({ id: item.id, result: { ok: true, value: null } });
+            clearInterval(timer);
+            parentPort!.close();
+            return;
+          }
+          const result = await runtime.request(item.operation, item.payload, item.token);
+          parentPort!.postMessage({ id: item.id, result });
+        }
+      } finally {
+        draining = false;
+        if (!closed && scheduled.size > 0) scheduleDrain();
+      }
+    });
+  });
+}
+let closed = false;
 parentPort!.on(
   'message',
   (m: { id: string; operation: string; payload: unknown; token: string | null }) => {
-    chain = chain.then(async () => {
-      if (m.operation === 'internal.shutdown') {
-        runtime.close();
-        parentPort!.postMessage({ id: m.id, result: { ok: true, value: null } });
-        clearInterval(timer);
-        parentPort!.close();
-        return;
-      }
-      const result = await runtime.request(m.operation, m.payload, m.token);
-      parentPort!.postMessage({ id: m.id, result });
-    });
+    const kind = classifyWorkerRequest(m.operation, m.payload);
+    scheduled.push(m, m.token, kind === 'import' && !experimental ? 'barrier' : kind);
+    scheduleDrain();
   },
 );
 const timer = setInterval(() => {
-  chain = chain.then(ensureScheduled);
+  scheduled.push(
+    { id: '', operation: 'internal.scheduledBackup', payload: null, token: null },
+    null,
+    'barrier',
+  );
+  scheduleDrain();
 }, 60000);
 async function ensureScheduled() {
   try {

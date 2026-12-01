@@ -40,6 +40,7 @@ export function updatePurchaseLine(
     unitCostCents?: number;
     lotCode?: string | undefined;
     expiresOn?: string | null | undefined;
+    lots?: PurchaseDraftBody['lines'][number]['lots'] | undefined;
   },
 ): PurchaseDraftBody {
   if (patch.quantityBase !== undefined && patch.quantityBase <= 0)

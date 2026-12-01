@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { linkAccountPayment } from '../funds/link-account-payment';
+import { PeriodLockService } from '../accounts/period-locks';
+import { InstallmentService } from '../accounts/installments';
 import type Database from 'better-sqlite3';
 import type { User } from '../../shared/auth';
 import { DomainError } from '../../shared/errors';
@@ -37,11 +40,55 @@ type CustomerRow = {
   updated_at_utc: string;
 };
 
+function toCustomer(row: CustomerRow, balance: number): Customer {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    email: row.email,
+    notes: row.notes,
+    active: Boolean(row.active),
+    creditEnabled: Boolean(row.credit_enabled),
+    creditLimitCents: row.credit_limit_cents,
+    balanceCents: balance,
+    availableCents: Math.max(0, row.credit_limit_cents - balance),
+    revision: row.revision,
+    createdAt: row.created_at_utc,
+    updatedAt: row.updated_at_utc,
+  };
+}
+
 export class CustomerService {
   constructor(
     private readonly db: Database.Database,
     private readonly cash: CashService,
   ) {}
+  private hasOpenings(): boolean {
+    return Boolean(
+      this.db
+        .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='opening_balances'")
+        .get(),
+    );
+  }
+  private assertNoOpeningCredit(saleId: string): void {
+    const schemaPresent = this.db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='opening_credit_allocations'",
+      )
+      .get();
+    if (
+      schemaPresent &&
+      this.db
+        .prepare(
+          'SELECT 1 FROM opening_credit_allocations WHERE sale_id=? AND reversed_at_utc IS NULL LIMIT 1',
+        )
+        .get(saleId)
+    )
+      throw new DomainError(
+        'VALIDATION',
+        'Revertí primero el crédito inicial aplicado a la venta.',
+      );
+  }
   save(raw: CustomerSaveInput): Customer {
     const input = CustomerSaveSchema.parse(raw),
       now = new Date().toISOString(),
@@ -97,31 +144,46 @@ export class CustomerService {
         )
         .get(id) as { n: number }
     ).n;
-    return {
-      id: row.id,
-      name: row.name,
-      phone: row.phone,
-      email: row.email,
-      notes: row.notes,
-      active: Boolean(row.active),
-      creditEnabled: Boolean(row.credit_enabled),
-      creditLimitCents: row.credit_limit_cents,
-      balanceCents: balance,
-      availableCents: Math.max(0, row.credit_limit_cents - balance),
-      revision: row.revision,
-      createdAt: row.created_at_utc,
-      updatedAt: row.updated_at_utc,
-    };
+    const opening = this.hasOpenings()
+      ? (
+          this.db
+            .prepare(
+              "SELECT COALESCE(SUM(balance_cents),0) n FROM opening_balances WHERE party_id=? AND direction='RECEIVABLE'",
+            )
+            .get(id) as { n: number }
+        ).n
+      : 0;
+    return toCustomer(row, balance + opening);
   }
   search(raw: unknown): CustomerPage {
     const input = CustomerSearchSchema.parse(raw),
       q = `%${normalize(input.query)}%`,
-      where = input.activeOnly ? 'active=1 AND ' : '',
-      rows = this.db
-        .prepare(
-          `SELECT id FROM customers WHERE ${where}(search_name LIKE ? OR phone LIKE ? OR email LIKE ?) ORDER BY name,id LIMIT ?`,
-        )
-        .all(q, q, q, input.limit) as { id: string }[];
+      where = input.activeOnly ? 'active=1 AND ' : '';
+    let cursor: { name: string; id: string } | null = null;
+    if (input.cursor) {
+      try {
+        const value = JSON.parse(Buffer.from(input.cursor, 'base64url').toString('utf8')) as Record<
+          string,
+          unknown
+        >;
+        if (typeof value.name !== 'string' || typeof value.id !== 'string' || !value.id)
+          throw new Error();
+        cursor = { name: value.name, id: value.id };
+      } catch {
+        throw new DomainError('VALIDATION', 'El cursor de clientes no es válido.');
+      }
+    }
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM customers WHERE ${where}(search_name LIKE ? OR phone LIKE ? OR email LIKE ?) ${cursor ? 'AND (name > ? OR (name = ? AND id > ?))' : ''} ORDER BY name,id LIMIT ?`,
+      )
+      .all(
+        q,
+        q,
+        q,
+        ...(cursor ? [cursor.name, cursor.name, cursor.id] : []),
+        input.limit + 1,
+      ) as CustomerRow[];
     const total = (
       this.db
         .prepare(
@@ -129,7 +191,33 @@ export class CustomerService {
         )
         .get(q, q, q) as { n: number }
     ).n;
-    return { items: rows.map((r) => this.get(r.id)), total };
+    const page = rows.slice(0, input.limit);
+    const last = page.at(-1);
+    const balances = page.length
+      ? (this.db
+          .prepare(
+            `SELECT customer_id, SUM(balance_cents) balance FROM customer_receivables WHERE status='OPEN' AND customer_id IN (${page.map(() => '?').join(',')}) GROUP BY customer_id`,
+          )
+          .all(...page.map((row) => row.id)) as { customer_id: string; balance: number }[])
+      : [];
+    const balanceById = new Map(balances.map((row) => [row.customer_id, row.balance]));
+    if (page.length && this.hasOpenings()) {
+      const openingRows = this.db
+        .prepare(
+          `SELECT party_id, SUM(balance_cents) balance FROM opening_balances WHERE direction='RECEIVABLE' AND party_id IN (${page.map(() => '?').join(',')}) GROUP BY party_id`,
+        )
+        .all(...page.map((row) => row.id)) as { party_id: string; balance: number }[];
+      for (const row of openingRows)
+        balanceById.set(row.party_id, (balanceById.get(row.party_id) ?? 0) + row.balance);
+    }
+    return {
+      items: page.map((r) => toCustomer(r, balanceById.get(r.id) ?? 0)),
+      total,
+      nextCursor:
+        rows.length > input.limit && last
+          ? Buffer.from(JSON.stringify({ id: last.id, name: last.name })).toString('base64url')
+          : null,
+    };
   }
   setCredit(raw: unknown): Customer {
     const input = CustomerCreditSchema.parse(raw),
@@ -172,16 +260,25 @@ export class CustomerService {
   recordSale(
     sale: { id: string; customerId: string; amountCents: number },
     creditEnabled: boolean,
+    verifiedAdvanceCents = 0,
   ): void {
     if (!this.db.inTransaction)
       throw new Error('La cuenta del cliente requiere la transacción de venta.');
     if (sale.amountCents <= 0) return;
-    if (!creditEnabled) throw new DomainError('FORBIDDEN', 'La cuenta corriente está desactivada.');
+    if (
+      !Number.isSafeInteger(verifiedAdvanceCents) ||
+      verifiedAdvanceCents < 0 ||
+      verifiedAdvanceCents > sale.amountCents
+    )
+      throw new DomainError('VALIDATION', 'El anticipo no es válido.');
+    const netCredit = sale.amountCents - verifiedAdvanceCents;
+    if (netCredit > 0 && !creditEnabled)
+      throw new DomainError('FORBIDDEN', 'La cuenta corriente está desactivada.');
     const customer = this.get(sale.customerId);
     if (!customer.active) throw new DomainError('INACTIVE', 'El cliente está inactivo.');
-    if (!customer.creditEnabled)
+    if (netCredit > 0 && !customer.creditEnabled)
       throw new DomainError('VALIDATION', 'El cliente no está autorizado para comprar a cuenta.');
-    if (sale.amountCents > customer.availableCents)
+    if (netCredit > customer.availableCents)
       throw new DomainError('VALIDATION', 'La compra supera el límite disponible del cliente.');
     const now = new Date().toISOString();
     this.db
@@ -193,6 +290,7 @@ export class CustomerService {
   reverseSale(saleId: string, reason: string): void {
     if (!this.db.inTransaction)
       throw new Error('La reversión de cuenta requiere la transacción de anulación.');
+    this.assertNoOpeningCredit(saleId);
     const row = this.db
       .prepare(
         'SELECT customer_id,original_cents,balance_cents,status FROM customer_receivables WHERE sale_id=?',
@@ -206,13 +304,37 @@ export class CustomerService {
         }
       | undefined;
     if (!row || row.status === 'VOIDED') return;
+    const hasAdjustments = this.db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='installment_adjustments'")
+      .get();
+    const returned = hasAdjustments
+      ? (
+          this.db
+            .prepare(
+              "SELECT COALESCE(SUM(a.amount_cents),0) AS amount FROM installment_adjustments a JOIN obligation_installments i ON i.id=a.installment_id WHERE i.sale_id=? AND a.kind='SALE_RETURN'",
+            )
+            .get(saleId) as { amount: number }
+        ).amount
+      : 0;
     const now = new Date().toISOString(),
-      collected = row.original_cents - row.balance_cents;
+      collected = row.original_cents - row.balance_cents - returned;
     this.db
       .prepare(
         "UPDATE sales SET debt_balance_cents=0,debt_status='VOIDED',debt_updated_at_utc=? WHERE id=? AND debt_status IS NOT NULL",
       )
       .run(now, saleId);
+    if (
+      this.db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='installment_adjustments'",
+        )
+        .get()
+    )
+      new InstallmentService(this.db).reduceDebtWithinTransaction(
+        'SALE_VOID',
+        saleId,
+        row.balance_cents,
+      );
     if (collected > 0)
       this.db
         .prepare(
@@ -222,6 +344,7 @@ export class CustomerService {
   }
   applyReturn(saleId: string, amountCents: number): number {
     if (!this.db.inTransaction) throw new Error('La devolución requiere una transacción activa.');
+    this.assertNoOpeningCredit(saleId);
     const row = this.db
       .prepare('SELECT balance_cents,status FROM customer_receivables WHERE sale_id=?')
       .get(saleId) as { balance_cents: number; status: 'OPEN' | 'PAID' | 'VOIDED' } | undefined;
@@ -233,6 +356,14 @@ export class CustomerService {
         "UPDATE sales SET debt_balance_cents=?,debt_status=CASE WHEN ?=0 THEN 'PAID' ELSE 'OPEN' END,debt_updated_at_utc=? WHERE id=? AND debt_balance_cents=?",
       )
       .run(next, next, new Date().toISOString(), saleId, row.balance_cents);
+    if (
+      this.db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='installment_adjustments'",
+        )
+        .get()
+    )
+      new InstallmentService(this.db).reduceDebtWithinTransaction('SALE_RETURN', saleId, offset);
     return offset;
   }
   collect(raw: CustomerCollectionInput, actor: User): CustomerCollection {
@@ -251,16 +382,22 @@ export class CustomerService {
             );
           return this.collection(replay.id);
         }
+        new PeriodLockService(this.db).assertOpen(input.businessDate);
         const customer = this.get(input.customerId);
         if (input.amountCents > customer.balanceCents)
           throw new DomainError('VALIDATION', 'El cobro supera el saldo pendiente.');
         let remaining = input.amountCents;
         const rows = this.db
           .prepare(
-            "SELECT sale_id,balance_cents FROM customer_receivables WHERE customer_id=? AND status='OPEN' ORDER BY created_at_utc,sale_id",
+            "SELECT sale_id,balance_cents,created_at_utc FROM customer_receivables WHERE customer_id=? AND status='OPEN' ORDER BY created_at_utc,sale_id",
           )
-          .all(input.customerId) as { sale_id: string; balance_cents: number }[];
+          .all(input.customerId) as {
+          sale_id: string;
+          balance_cents: number;
+          created_at_utc: string;
+        }[];
         const allocations: { saleId: string; amountCents: number }[] = [];
+        const openingAllocations: { openingId: string; amountCents: number }[] = [];
         if (input.allocations) {
           if (
             new Set(input.allocations.map((a) => a.saleId)).size !== input.allocations.length ||
@@ -285,13 +422,42 @@ export class CustomerService {
             allocations.push({ saleId: allocation.saleId, amountCents: allocation.amountCents });
           }
           remaining = 0;
-        } else
-          for (const row of rows) {
-            const amount = Math.min(remaining, row.balance_cents);
-            if (amount > 0) allocations.push({ saleId: row.sale_id, amountCents: amount });
+        } else {
+          const openings = this.hasOpenings()
+            ? (this.db
+                .prepare(
+                  "SELECT id,balance_cents,business_date FROM opening_balances WHERE party_id=? AND direction='RECEIVABLE' AND balance_cents>0 ORDER BY business_date,id",
+                )
+                .all(input.customerId) as {
+                id: string;
+                balance_cents: number;
+                business_date: string;
+              }[])
+            : [];
+          const ordered = [
+            ...rows.map((row) => ({
+              kind: 'SALE' as const,
+              id: row.sale_id,
+              balance: row.balance_cents,
+              date: row.created_at_utc,
+            })),
+            ...openings.map((row) => ({
+              kind: 'OPENING' as const,
+              id: row.id,
+              balance: row.balance_cents,
+              date: row.business_date,
+            })),
+          ].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+          for (const row of ordered) {
+            const amount = Math.min(remaining, row.balance);
+            if (amount > 0) {
+              if (row.kind === 'SALE') allocations.push({ saleId: row.id, amountCents: amount });
+              else openingAllocations.push({ openingId: row.id, amountCents: amount });
+            }
             remaining -= amount;
             if (!remaining) break;
           }
+        }
         if (remaining)
           throw new DomainError(
             'REVISION_CONFLICT',
@@ -317,8 +483,15 @@ export class CustomerService {
             input.shiftId ?? null,
             now,
           );
-        for (const a of allocations) {
+        const hasInstallments = Boolean(
           this.db
+            .prepare(
+              "SELECT 1 FROM sqlite_master WHERE type='table' AND name='installment_allocations'",
+            )
+            .get(),
+        );
+        for (const a of allocations) {
+          const inserted = this.db
             .prepare(
               'INSERT INTO account_payment_allocations(payment_id,sale_id,amount_cents) VALUES (?,?,?)',
             )
@@ -329,6 +502,27 @@ export class CustomerService {
             )
             .run(a.amountCents, a.amountCents, now, a.saleId, a.amountCents).changes;
           if (!changed)
+            throw new DomainError(
+              'REVISION_CONFLICT',
+              'El saldo cambió mientras se registraba el cobro.',
+            );
+          if (hasInstallments)
+            new InstallmentService(this.db).applyAllocationWithinTransaction(
+              Number(inserted.lastInsertRowid),
+            );
+        }
+        for (const a of openingAllocations) {
+          this.db
+            .prepare(
+              'INSERT INTO opening_balance_allocations(payment_id,opening_id,amount_cents) VALUES (?,?,?)',
+            )
+            .run(id, a.openingId, a.amountCents);
+          const changed = this.db
+            .prepare(
+              "UPDATE opening_balances SET balance_cents=balance_cents-? WHERE id=? AND party_id=? AND direction='RECEIVABLE' AND balance_cents>=?",
+            )
+            .run(a.amountCents, a.openingId, input.customerId, a.amountCents).changes;
+          if (changed !== 1)
             throw new DomainError(
               'REVISION_CONFLICT',
               'El saldo cambió mientras se registraba el cobro.',
@@ -351,6 +545,7 @@ export class CustomerService {
             )
             .run(movement.id, id);
         }
+        linkAccountPayment(this.db, input, id, actor);
         recordAudit(this.db, actor, 'customerAccounts.collect', id);
         return this.collection(id);
       })
@@ -411,6 +606,20 @@ export class CustomerService {
       availableCents: customer.availableCents,
       creditCents: credits.reduce((sum, c) => sum + c.amountCents, 0),
       receivables,
+      openingReceivables: this.hasOpenings()
+        ? (this.db
+            .prepare(
+              "SELECT id,business_date businessDate,amount_cents originalCents,balance_cents balanceCents,due_on dueOn FROM opening_balances WHERE party_id=? AND direction='RECEIVABLE' ORDER BY business_date,id",
+            )
+            .all(customerId) as CustomerAccount['openingReceivables'])
+        : [],
+      openingCredits: this.hasOpenings()
+        ? (this.db
+            .prepare(
+              "SELECT id,business_date businessDate,amount_cents originalCents,balance_cents balanceCents FROM opening_balances WHERE party_id=? AND direction='CUSTOMER_CREDIT' ORDER BY business_date,id",
+            )
+            .all(customerId) as NonNullable<CustomerAccount['openingCredits']>)
+        : [],
       collections: ids.map((r) => this.collection(r.id)),
       credits,
     };
@@ -452,6 +661,13 @@ export class CustomerService {
       shiftId: r.shift_id,
       createdAt: r.created_at_utc,
       allocations,
+      openingAllocations: this.hasOpenings()
+        ? (this.db
+            .prepare(
+              'SELECT opening_id openingId,amount_cents amountCents FROM opening_balance_allocations WHERE payment_id=? ORDER BY opening_id',
+            )
+            .all(id) as CustomerCollection['openingAllocations'])
+        : [],
     };
   }
 }

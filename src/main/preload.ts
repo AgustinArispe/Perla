@@ -73,6 +73,7 @@ const api: BochaApi = {
   },
   lots: {
     status: (productId) => invoke('lots.status', { productId }),
+    trace: (input) => invoke('lots.trace', input),
     enable: (productId) => invoke('lots.enable', { productId }),
     reconcile: (input) => invoke('lots.reconcile', input),
     setBlocked: (input) => invoke('lots.setBlocked', input),

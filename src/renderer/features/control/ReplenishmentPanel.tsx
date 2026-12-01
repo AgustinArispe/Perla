@@ -1,7 +1,8 @@
+import '../order-workflow.css';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeading } from '../../components/PageHeader';
 import { useRememberedState } from '../../components/useRememberedState';
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ReplenishmentCalendar,
@@ -22,6 +23,13 @@ const stateLabels = {
   PARTIAL: 'Recibido en parte',
   RECEIVED: 'Recibido',
   CANCELLED: 'Resto cancelado',
+};
+const orderNextStep: Record<ReplenishmentOrder['status'], string> = {
+  DRAFT: 'Revisá las cantidades y confirmá el pedido antes de recibir mercadería.',
+  ORDERED: 'Cuando llegue la mercadería, cargá las cantidades recibidas.',
+  PARTIAL: 'Podés registrar otra recepción por las cantidades que faltan.',
+  RECEIVED: 'Ya se registró toda la mercadería de este pedido.',
+  CANCELLED: 'Se canceló lo que quedaba pendiente. Las recepciones registradas se conservan.',
 };
 const weekdays = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const dateNow = () =>
@@ -87,6 +95,11 @@ export function ReplenishmentPanel({
     retry: false,
   });
   const order = localOrder ?? (initialOrderId ? (linkedOrder.data ?? null) : null);
+  const detailRef = useRef<HTMLElement>(null);
+  const openedDocumentId = order?.id;
+  useEffect(() => {
+    if (openedDocumentId) detailRef.current?.focus();
+  }, [openedDocumentId]);
   const [receiptQty, setReceiptQty] = useState<Record<string, string>>({});
   const [receiptCost, setReceiptCost] = useState<Record<string, string>>({});
   const [lots, setLots] = useState<Record<string, string>>({});
@@ -248,7 +261,7 @@ export function ReplenishmentPanel({
             className={view === 'orders' ? 'active' : ''}
             onClick={() => setView('orders')}
           >
-            Pedidos pendientes
+            Pedidos a proveedores
           </button>
         </div>
       )}
@@ -741,7 +754,11 @@ export function ReplenishmentPanel({
         </>
       ) : (
         <>
-          <div className="filters">
+          <div className="order-workflow-intro">
+            <h2>Órdenes de compra</h2>
+            <p>Revisá pedidos a proveedores y registrá la mercadería cuando llegue.</p>
+          </div>
+          <div className="filters order-workflow-filters">
             <label className="field">
               Estado
               <select
@@ -776,36 +793,52 @@ export function ReplenishmentPanel({
           </div>
           {orders.error && <p role="alert">{errorMessage(orders.error)}</p>}
           {orders.isPending && <PerlaLoading size="compact" label="Cargando pedidos…" />}
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Pedido</th>
-                  <th>Proveedor</th>
-                  <th>Destino</th>
-                  <th>Estado</th>
-                  <th>Llegada</th>
-                  <th>Detalle</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.data?.items.map((o) => (
-                  <tr key={o.id}>
-                    <td>{o.number}</td>
-                    <td>{o.supplierName}</td>
-                    <td>{o.locationName}</td>
-                    <td>{stateLabels[o.status]}</td>
-                    <td>{o.expectedDate ?? 'Sin fecha'}</td>
-                    <td>
-                      <button className="button secondary" onClick={() => loadOrder(o)}>
-                        Revisar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {orders.data?.items.length === 0 ? (
+            <p className="order-workflow-empty">
+              {status === 'ALL'
+                ? 'Todavía no hay órdenes de compra. Podés preparar una desde Sugerencias.'
+                : 'No hay órdenes con este estado. Probá con otro filtro.'}
+            </p>
+          ) : (
+            orders.data && (
+              <div className="table-scroll order-workflow-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Pedido</th>
+                      <th>Proveedor</th>
+                      <th>Destino</th>
+                      <th>Estado</th>
+                      <th>Llegada</th>
+                      <th>Detalle</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orders.data?.items.map((o) => (
+                      <tr key={o.id}>
+                        <td>
+                          <strong>N.º {o.number}</strong>
+                        </td>
+                        <td>{o.supplierName}</td>
+                        <td>{o.locationName}</td>
+                        <td>
+                          <span className="order-workflow-status" data-state={o.status}>
+                            {stateLabels[o.status]}
+                          </span>
+                        </td>
+                        <td>{o.expectedDate ?? 'Sin fecha'}</td>
+                        <td>
+                          <button className="button secondary" onClick={() => loadOrder(o)}>
+                            Ver pedido
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          )}
           {!!orders.data?.total && (
             <div className="pagination">
               <button
@@ -828,7 +861,12 @@ export function ReplenishmentPanel({
         </>
       )}
       {order && (
-        <section className="panel" aria-label={`Pedido ${order.number}`}>
+        <section
+          ref={detailRef}
+          tabIndex={-1}
+          className="panel order-workflow-detail"
+          aria-label={`Pedido ${order.number}`}
+        >
           <PageHeading className="page-heading">
             <h2>
               Pedido {order.number} · {order.supplierName}
@@ -858,12 +896,21 @@ export function ReplenishmentPanel({
               Cerrar
             </button>
           </PageHeading>
-          <p>
-            {stateLabels[order.status]} · {order.locationName}
-          </p>
+          <div className="order-workflow-context">
+            <span className="order-workflow-status" data-state={order.status}>
+              {stateLabels[order.status]}
+            </span>
+            <span>
+              Destino: <strong>{order.locationName}</strong>
+            </span>
+            <span>
+              Llegada: <strong>{order.expectedDate ?? 'Sin fecha prevista'}</strong>
+            </span>
+          </div>
+          <p className="order-workflow-next">{orderNextStep[order.status]}</p>
           {!['RECEIVED', 'CANCELLED'].includes(order.status) && (
             <details>
-              <summary>Revisar fecha de llegada</summary>
+              <summary>Cambiar fecha de llegada</summary>
               <label className="field">
                 Llegada prevista
                 <input
@@ -1063,7 +1110,7 @@ export function ReplenishmentPanel({
               </button>
             </>
           )}
-          {!['RECEIVED', 'CANCELLED'].includes(order.status) && (
+          {['ORDERED', 'PARTIAL'].includes(order.status) && (
             <details>
               <summary>Cancelar pendiente</summary>
               <label className="field">

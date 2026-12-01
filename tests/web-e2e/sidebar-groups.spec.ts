@@ -8,6 +8,62 @@ async function login(page: Page, username = 'jefe') {
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Módulos' })).toBeVisible();
 }
+
+test('finalizar cierre de facturas muestra pendientes antes de confirmar', async ({ page }) => {
+  await login(page);
+  await page.route('**/api/v1/settings/features', async (route) => {
+    if (route.request().method() !== 'GET') throw new Error('No debe guardar con pendientes');
+    const response = await route.fetch();
+    const payload = await response.json();
+    const feature = payload.value.features.find((item: { key: string }) => item.key === 'PURCHASE_INVOICING');
+    Object.assign(feature, { enabled: false, mode: 'CLOSING', entitled: true, available: true });
+    payload.value.enabled.PURCHASE_INVOICING = false;
+    await route.fulfill({ response, json: payload });
+  });
+  await page.route('**/api/v1/settings/features/preview', (route) => route.fulfill({
+    json: { ok: true, value: { dependencies: [], pending: [{ feature: 'PURCHASE_INVOICING', count: 2, description: 'Facturas pendientes de pago o conciliación' }] } },
+  }));
+  await openModule(page, 'Plan y agregados');
+  await page.getByLabel('Buscar herramientas').fill('facturas de proveedores');
+  const row = page.locator('.feature-row').filter({ hasText: 'Facturas de proveedores' });
+  await row.getByRole('button', { name: 'Finalizar cierre' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Finalizar cierre de facturas' });
+  await expect(dialog).toContainText('Facturas pendientes de pago o conciliación');
+  await expect(dialog.getByRole('button', { name: 'Confirmar cierre' })).toBeDisabled();
+});
+
+test('finalizar cierre de facturas requiere confirmación y conserva revisión', async ({ page }) => {
+  await login(page);
+  let revision = 0;
+  let saved = false;
+  await page.route('**/api/v1/settings/features', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON();
+      expect(body.expectedRevision).toBe(revision);
+      expect(body.modes.PURCHASE_INVOICING).toBe('OFF');
+      saved = true;
+      return route.fulfill({ json: { ok: true, value: {} } });
+    }
+    const response = await route.fetch();
+    const payload = await response.json();
+    revision = payload.value.revision;
+    const feature = payload.value.features.find((item: { key: string }) => item.key === 'PURCHASE_INVOICING');
+    Object.assign(feature, { enabled: false, mode: 'CLOSING', entitled: true, available: true });
+    payload.value.enabled.PURCHASE_INVOICING = false;
+    await route.fulfill({ response, json: payload });
+  });
+  await page.route('**/api/v1/settings/features/preview', (route) => route.fulfill({
+    json: { ok: true, value: { dependencies: [], pending: [] } },
+  }));
+  await openModule(page, 'Plan y agregados');
+  await page.getByLabel('Buscar herramientas').fill('facturas de proveedores');
+  await page.locator('.feature-row').filter({ hasText: 'Facturas de proveedores' }).getByRole('button', { name: 'Finalizar cierre' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Finalizar cierre de facturas' });
+  expect(saved).toBe(false);
+  await dialog.getByRole('button', { name: 'Confirmar cierre' }).click();
+  await expect(dialog).toBeHidden();
+  expect(saved).toBe(true);
+});
 async function flags(page: Page, enabled: Record<string, boolean>) {
   await page.evaluate(async (enabled) => {
     const session = (await (await fetch('/api/v1/auth/session')).json()).value;
@@ -22,6 +78,150 @@ async function flags(page: Page, enabled: Record<string, boolean>) {
     if (!result.ok) throw new Error(result.error.message);
   }, enabled);
 }
+
+for (const [code, label, entitled] of [
+  ['NEGRA', 'Perla Negra', false],
+  ['NACAR', 'Perla Nácar', false],
+  ['DORADA', 'Perla Dorada', true],
+] as const) {
+  test(`el plan ${label} informa el acceso a presupuestos`, async ({ page }) => {
+    await login(page);
+    await page.route('**/api/v1/settings/features', async (route) => {
+      const response = await route.fetch();
+      const payload = await response.json();
+      payload.value.plan = { code, label, revision: 1 };
+      const feature = payload.value.features.find((item: { key: string }) => item.key === 'QUOTATIONS');
+      feature.enabled = false;
+      feature.entitled = entitled;
+      feature.available = true;
+      feature.minimumPlan = 'DORADA';
+      payload.value.enabled.QUOTATIONS = false;
+      await route.fulfill({ response, json: payload });
+    });
+    await openModule(page, 'Plan y agregados');
+    await expect(page.getByText(label, { exact: true }).last()).toBeVisible();
+    await page.getByLabel('Buscar herramientas').fill('presupuestos');
+    const feature = page.locator('.feature-row').filter({ hasText: 'Presupuestos' });
+    if (entitled) await expect(feature.getByRole('switch')).toBeEnabled();
+    else {
+      await expect(feature.getByRole('switch')).toBeDisabled();
+      await expect(feature).toContainText('Incluida desde Perla Dorada');
+    }
+  });
+}
+
+test('el cierre de devoluciones advierte que descarta otros cambios', async ({ page }) => {
+  await login(page);
+  await page.route('**/api/v1/settings/features', async (route) => {
+    const response = await route.fetch();
+    const payload = await response.json();
+    const feature = payload.value.features.find((item: { key: string }) => item.key === 'SUPPLIER_RETURNS');
+    feature.enabled = true;
+    feature.mode = 'ACTIVE';
+    feature.entitled = true;
+    feature.available = true;
+    payload.value.enabled.SUPPLIER_RETURNS = true;
+    await route.fulfill({ response, json: payload });
+  });
+  await page.route('**/api/v1/settings/features/preview', (route) => route.fulfill({
+    json: { ok: true, value: { dependencies: [], pending: [{ feature: 'SUPPLIER_RETURNS', count: 1, description: 'Devolución pendiente' }] } },
+  }));
+  await openModule(page, 'Plan y agregados');
+  await page.getByLabel('Buscar herramientas').fill('devoluciones a proveedores');
+  await page.locator('.feature-row').filter({ hasText: 'Devoluciones a proveedores' }).getByRole('switch').click();
+  await page.getByRole('button', { name: 'Aplicar cambios' }).click();
+  await expect(page.getByRole('dialog', { name: 'Aplicar cambios' })).toContainText('descarta los demás cambios sin guardar');
+});
+
+test('Plan y agregados tiene acceso propio y explica las funciones fuera del plan', async ({ page }) => {
+  await login(page);
+  await page.route('**/api/v1/settings/features', async (route) => {
+    const response = await route.fetch();
+    const payload = await response.json();
+    payload.value.plan = { code: 'NEGRA', label: 'Perla Negra', revision: 1 };
+    const feature = payload.value.features.find((item: { key: string }) => item.key === 'QUOTATIONS');
+    if (!feature) throw new Error('Falta la función de presupuestos');
+    feature.enabled = false;
+    feature.entitled = false;
+    feature.available = true;
+    feature.minimumPlan = 'DORADA';
+    payload.value.enabled.QUOTATIONS = false;
+    const pending = payload.value.features.find((item: { key: string }) => item.key === 'SUPPLIER_RETURNS');
+    pending.enabled = false;
+    pending.mode = 'CLOSING';
+    pending.entitled = true;
+    pending.available = true;
+    payload.value.enabled.SUPPLIER_RETURNS = false;
+    await route.fulfill({ response, json: payload });
+  });
+  await openModule(page, 'Plan y agregados');
+  await expect(page.getByRole('heading', { name: 'Plan y agregados', exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Perla Negra', { exact: true }).last()).toBeVisible();
+  await page.getByLabel('Buscar herramientas').fill('presupuestos');
+  const row = page.locator('.feature-row').filter({ hasText: 'Presupuestos' });
+  await expect(row).toContainText('Incluida desde Perla Dorada');
+  await expect(row.getByRole('switch')).toBeDisabled();
+  await page.getByRole('button', { name: 'Comparar planes' }).click();
+  await expect(page.getByRole('dialog', { name: 'Planes de Perla' })).toContainText('facturación fiscal no está disponible');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).last().click();
+  await page.getByLabel('Buscar herramientas').fill('devoluciones a proveedores');
+  const closing = page.locator('.feature-row').filter({ hasText: 'Devoluciones a proveedores' });
+  await expect(closing).toContainText('En cierre');
+  await expect(closing.getByRole('button', { name: 'Finalizar cierre' })).toBeVisible();
+  await page.getByRole('button', { name: 'En uso', exact: true }).click();
+  await expect(closing).toBeVisible();
+  await page.getByRole('button', { name: 'Disponibles', exact: true }).click();
+  await expect(closing).toHaveCount(0);
+});
+
+test('plan y navegación se pueden usar al rotar una tablet', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await login(page);
+  await page.getByRole('button', { name: 'Expandir menú', exact: true }).click();
+  await openModule(page, 'Plan y agregados');
+  const search = page.getByLabel('Buscar herramientas');
+  await expect(search).toBeVisible();
+  await search.fill('presupuestos');
+  await expect(page.locator('.feature-row').filter({ hasText: 'Presupuestos' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(search).toHaveValue('presupuestos');
+  await expect(page.locator('.feature-row').filter({ hasText: 'Presupuestos' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('al vencer la sesión oculta inmediatamente los datos mientras consulta el estado', async ({ page }) => {
+  await login(page);
+  await page.route('**/api/v1/auth/session', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ json: { ok: true, value: { initialized: true, user: null } } });
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('bocha-session-expired')));
+  await expect(page.getByLabel('Usuario', { exact: true })).toBeVisible({ timeout: 1000 });
+  await expect(page.getByRole('navigation', { name: 'Módulos' })).toHaveCount(0);
+});
+
+test('cambiar de dueño a vendedor no conserva el espacio ni la navegación anterior', async ({ page }) => {
+  await login(page);
+  await page.evaluate(async () => {
+    const session = (await (await fetch('/api/v1/auth/session')).json()).value;
+    const response = await fetch('/api/v1/users', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': session.csrfToken },
+      body: JSON.stringify({ username: 'cajacache', name: 'Vendedor Cache', role: 'SELLER', active: true, password: 'Prueba-Web-Bocha-2026!' }),
+    });
+    if (!(await response.json()).ok) throw new Error('No se pudo crear el vendedor');
+  });
+  await openModule(page, 'Productos');
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-module', 'Productos');
+  await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click();
+  await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+  await page.getByLabel('Usuario', { exact: true }).fill('cajacache');
+  await page.getByLabel('Contraseña', { exact: true }).fill('Prueba-Web-Bocha-2026!');
+  await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-module', 'Caja');
+  await expect(page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Productos', exact: true })).toHaveCount(0);
+});
 
 test('sidebar reorganizado: Inicio directo, categorías cerradas, subopciones y teclado', async ({
   page,
@@ -75,22 +275,24 @@ test('sidebar reorganizado: Inicio directo, categorías cerradas, subopciones y 
   await expect(nav.locator('.sidebar-subitem')).toHaveCount(0);
 });
 
-test('Reposición agrupa sugerencias y pedidos sin mezclarlos con la recepción de compras', async ({
+test('Stock agrupa reposición y pedidos sin mezclarlos con la recepción de compras', async ({
   page,
 }) => {
   await login(page);
   await flags(page, { STOCK_CONTROL: true, SUPPLIERS_PURCHASES: true, REPLENISHMENT: true });
   await page.reload();
-  await openModule(page, 'Reposición');
+  await openModule(page, 'Stock');
   const nav = page.getByRole('navigation', { name: 'Módulos' });
   await expect(
-    nav.getByRole('button', { name: 'Reposición: Sugerencias', exact: true }),
+    nav.getByRole('button', { name: 'Stock: Existencias', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
-  await nav.getByRole('button', { name: 'Reposición: Pedidos', exact: true }).click();
+  await nav.getByRole('button', { name: 'Stock: Pedidos a proveedores', exact: true }).click();
   await expect(
-    nav.getByRole('button', { name: 'Reposición: Pedidos', exact: true }),
+    nav.getByRole('button', { name: 'Stock: Pedidos a proveedores', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('button', { name: 'Descargar pedidos', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Órdenes de compra' })).toBeVisible();
+  await expect(page.getByText('Todavía no hay órdenes de compra.', { exact: false })).toBeVisible();
   await openModule(page, 'Compras');
   await expect(nav.getByRole('button', { name: 'Compras: Recibir', exact: true })).toHaveAttribute(
     'aria-current',

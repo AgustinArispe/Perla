@@ -5,6 +5,7 @@ export const PaymentSchema = z.strictObject({
   method: z.enum(['CASH', 'DEBIT', 'CREDIT', 'TRANSFER', 'OTHER']),
   amountCents: z.number().int().min(1).max(MAX_MONEY),
   tenderedCents: z.number().int().min(1).max(MAX_MONEY).optional(),
+  fundAccountId: IdSchema.optional(),
 });
 export type PaymentInput = z.infer<typeof PaymentSchema>;
 export const CheckoutSchema = DraftBodySchema.extend({
@@ -23,7 +24,7 @@ export const CheckoutSchema = DraftBodySchema.extend({
   },
 );
 export type CheckoutInput = z.input<typeof CheckoutSchema>;
-export const SaleQuoteSchema = DraftBodySchema;
+export const SaleQuoteSchema = DraftBodySchema.extend({ customerId: z.uuid().optional() });
 export interface SaleQuote {
   quoteHash: string;
   subtotalCents: number;
@@ -101,6 +102,13 @@ export interface SaleDetail extends SaleSummary {
     costCents: number | null;
     costEffectiveAt: string | null;
     categoryName: string | null;
+    presentation?: {
+      id: string;
+      revision: number;
+      factorBase: number;
+      count: number;
+      priceCents: number;
+    };
   }[];
   payments: (PaymentInput & { changeCents: number })[];
   events: {

@@ -1,4 +1,58 @@
 import { z } from 'zod';
+import { PresentationSaveSchema } from './presentations';
+import { PriceListDocumentSaveSchema, PriceListPatchSchema } from './price-lists';
+import { InstallmentScheduleCommandSchema, ObligationInstallmentsSchema } from './payment-terms';
+import {
+  FundOpenSchema,
+  FundLinkPaymentSchema,
+  FundDepositSchema,
+  FundTransferSchema,
+  FundManualSchema,
+  FundChargeSchema,
+  FundChargeRefundSchema,
+  FundMovementListSchema,
+  FundReconcileSchema,
+  FundUnreconcileSchema,
+  PeriodCloseSchema,
+  PeriodReopenSchema,
+} from './funds';
+import {
+  SupplierReturnDraftSchema,
+  SupplierReturnCancelSchema,
+  SupplierReturnSendSchema,
+  SupplierReturnNonfinancialSchema,
+  SupplierReturnPhysicalSchema,
+  SupplierReturnCreditSchema,
+  SupplierReturnReplacementSchema,
+  SupplierReturnListSchema,
+  SupplierReturnDetailSchema,
+  SupplierReturnCreditBalanceSchema,
+  SupplierReturnCreditApplySchema,
+  SupplierReturnCreditReverseSchema,
+  SupplierReturnCreditHistorySchema,
+} from './supplier-returns';
+import {
+  AdvanceReceiveSchema,
+  AdvanceApplySchema,
+  AdvanceRefundSchema,
+  AdvanceReversalSchema,
+} from './advances';
+import {
+  CommercialQuoteSchema,
+  CommercialOrderSchema,
+  CommercialListSchema,
+  CommercialDocumentRevisionSchema,
+  CommercialDeliverySchema,
+} from './commercial-orders';
+import {
+  SupplierInvoiceCreateSchema,
+  LinkedSupplierReceiptSchema,
+  SupplierInvoiceMatchSchema,
+  SupplierInvoiceCostReviewSchema,
+  SupplierInvoiceInventoryValuationSchema,
+  SupplierInvoiceInventoryGroupSchema,
+  SupplierInvoicePeriodAdjustmentSchema,
+} from './supplier-invoices';
 import { BusinessUnitRenameSchema } from './business-units';
 import {
   PreparedOrderCreateSchema,
@@ -75,8 +129,179 @@ import {
   TransferReceiveSchema,
 } from './locations';
 import { LocationSummaryRequestSchema } from './location-reports';
+import {
+  ExpensePostSchema,
+  ExpenseReverseSchema,
+  ExpensePaySchema,
+  ExpenseListSchema,
+  ExpensePaymentRefundSchema,
+  ExpenseCategoriesSaveSchema,
+} from './expenses';
 
 export const RequestSchemas = {
+  'presentations.list': z.strictObject({
+    productId: z.uuid(),
+    after: z.strictObject({ name: z.string().max(100), id: z.uuid() }).optional(),
+  }),
+  'presentations.save': PresentationSaveSchema,
+  'priceLists.list': z.strictObject({
+    limit: z.number().int().min(1).max(100).default(50),
+    after: z.strictObject({ name: z.string().max(100), id: z.uuid() }).optional(),
+  }),
+  'priceLists.detail': z.strictObject({ id: z.uuid(), afterId: z.uuid().optional() }),
+  'priceLists.save': z.union([PriceListDocumentSaveSchema, PriceListPatchSchema]),
+  'priceLists.assign': z.strictObject({
+    customerId: z.uuid(),
+    listId: z.uuid().nullable(),
+    expectedRevision: z.number().int().positive(),
+  }),
+  'installments.schedule': InstallmentScheduleCommandSchema,
+  'installments.list': ObligationInstallmentsSchema,
+  'customerAdvances.receive': AdvanceReceiveSchema,
+  'customerAdvances.apply': AdvanceApplySchema,
+  'customerAdvances.refund': AdvanceRefundSchema,
+  'customerAdvances.reverse': AdvanceReversalSchema,
+  'customerAdvances.summary': z.strictObject({ partyId: z.uuid() }),
+  'customerAdvances.history': z.strictObject({
+    paymentId: z.uuid(),
+    afterId: z.number().int().min(0).optional(),
+    refundCursor: z.strictObject({ createdAt: z.iso.datetime(), id: z.uuid() }).optional(),
+  }),
+  'customerAdvances.list': z.strictObject({
+    partyId: z.uuid(),
+    cursor: z.strictObject({ createdAt: z.iso.datetime(), id: z.uuid() }).optional(),
+  }),
+  'supplierAdvances.receive': AdvanceReceiveSchema,
+  'supplierAdvances.apply': AdvanceApplySchema,
+  'supplierAdvances.refund': AdvanceRefundSchema,
+  'supplierAdvances.reverse': AdvanceReversalSchema,
+  'supplierAdvances.summary': z.strictObject({ partyId: z.uuid() }),
+  'supplierAdvances.history': z.strictObject({
+    paymentId: z.uuid(),
+    afterId: z.number().int().min(0).optional(),
+    refundCursor: z.strictObject({ createdAt: z.iso.datetime(), id: z.uuid() }).optional(),
+  }),
+  'supplierAdvances.list': z.strictObject({
+    partyId: z.uuid(),
+    cursor: z.strictObject({ createdAt: z.iso.datetime(), id: z.uuid() }).optional(),
+  }),
+  'commercialQuotes.list': CommercialListSchema,
+  'commercialQuotes.create': CommercialQuoteSchema,
+  'commercialQuotes.newVersion': CommercialQuoteSchema.extend({
+    sourceId: z.uuid(),
+    expectedRevision: z.number().int().positive(),
+  }),
+  'commercialQuotes.accept': CommercialDocumentRevisionSchema,
+  'commercialOrders.list': CommercialListSchema,
+  'commercialOrders.locations': z.strictObject({}),
+  'commercialQuotes.detail': z.strictObject({ id: z.uuid() }),
+  'commercialOrders.detail': z.strictObject({ id: z.uuid() }),
+  'commercialOrders.create': CommercialOrderSchema,
+  'commercialOrders.deliver': CommercialDeliverySchema,
+  'commercialQuotes.transition': CommercialDocumentRevisionSchema.extend({
+    target: z.enum(['SENT', 'REJECTED', 'CANCELLED']),
+  }),
+  'commercialOrders.confirm': CommercialDocumentRevisionSchema,
+  'commercialOrders.reduceLine': CommercialDocumentRevisionSchema.extend({
+    lineId: z.uuid(),
+    quantityBase: z.number().int().positive().max(1_000_000_000),
+    reason: z.string().trim().min(3).max(240),
+  }),
+  'commercialOrders.cancel': CommercialDocumentRevisionSchema.extend({
+    reason: z.string().trim().min(3).max(240),
+  }),
+  'commercialOrders.convert': z.strictObject({ id: z.uuid(), operationKey: z.uuid() }),
+  'commercialOrders.reserve': z.strictObject({
+    lineId: z.uuid(),
+    locationId: z.uuid(),
+    quantityBase: z.number().int().positive().max(1_000_000_000),
+    operationKey: z.uuid(),
+    expectedRevision: z.number().int().positive(),
+    lotId: z.uuid().optional(),
+  }),
+  'commercialOrders.release': z.strictObject({
+    lineId: z.uuid(),
+    locationId: z.uuid(),
+    reason: z.string().trim().min(3).max(240),
+    operationKey: z.uuid(),
+    expectedRevision: z.number().int().positive(),
+  }),
+  'expenses.post': ExpensePostSchema,
+  'funds.accounts': z.strictObject({
+    cursor: z
+      .strictObject({ name: z.string().max(120), id: z.string().min(1).max(200) })
+      .optional(),
+  }),
+  'funds.movements': FundMovementListSchema,
+  'funds.paymentAccounts': z.strictObject({
+    cursor: z
+      .strictObject({ name: z.string().max(120), id: z.string().min(1).max(200) })
+      .optional(),
+  }),
+  'funds.unlinkedPayments': z.strictObject({
+    cursor: z.strictObject({ date: z.iso.date(), id: z.string().min(1).max(200) }).optional(),
+  }),
+  'funds.open': FundOpenSchema,
+  'funds.linkPayment': FundLinkPaymentSchema,
+  'funds.depositFromCash': FundDepositSchema,
+  'funds.transfer': FundTransferSchema,
+  'funds.record': FundManualSchema,
+  'funds.charge': FundChargeSchema,
+  'funds.refundCharge': FundChargeRefundSchema,
+  'funds.reconcile': FundReconcileSchema,
+  'funds.unreconcile': FundUnreconcileSchema,
+  'periodLocks.status': z.strictObject({}),
+  'periodLocks.close': PeriodCloseSchema,
+  'periodLocks.reopen': PeriodReopenSchema,
+  'supplierReturns.list': SupplierReturnListSchema,
+  'supplierReturns.locations': z.strictObject({}),
+  'supplierReturns.detail': SupplierReturnDetailSchema,
+  'supplierReturns.create': SupplierReturnDraftSchema,
+  'supplierReturns.cancel': SupplierReturnCancelSchema,
+  'supplierReturns.send': SupplierReturnSendSchema,
+  'supplierReturns.credit': SupplierReturnCreditSchema,
+  'supplierReturns.creditBalance': SupplierReturnCreditBalanceSchema,
+  'supplierReturns.applyCreditBalance': SupplierReturnCreditApplySchema,
+  'supplierReturns.reverseCreditApplication': SupplierReturnCreditReverseSchema,
+  'supplierReturns.creditHistory': SupplierReturnCreditHistorySchema,
+  'supplierReturns.replacement': SupplierReturnReplacementSchema,
+  'supplierReturns.nonfinancial': SupplierReturnNonfinancialSchema,
+  'supplierReturns.returnPhysical': SupplierReturnPhysicalSchema,
+  'supplierInvoices.create': SupplierInvoiceCreateSchema,
+  'supplierInvoices.list': z.strictObject({
+    supplierId: z.uuid().optional(),
+    cursor: z.coerce.number().int().positive().optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  }),
+  'supplierInvoices.detail': z.strictObject({
+    invoiceId: z.uuid(),
+    afterPosition: z.coerce.number().int().min(-1).default(-1),
+  }),
+  'supplierInvoices.match': SupplierInvoiceMatchSchema,
+  'supplierInvoices.costReview': SupplierInvoiceCostReviewSchema,
+  'supplierInvoices.inventoryValuation': SupplierInvoiceInventoryValuationSchema,
+  'supplierInvoices.inventoryGroup': SupplierInvoiceInventoryGroupSchema,
+  'supplierInvoices.periodAdjustment': SupplierInvoicePeriodAdjustmentSchema,
+  'supplierInvoices.pendingInventoryGroup': z.object({ productId: z.string().min(1) }),
+  'supplierInvoices.reverse': z.strictObject({
+    invoiceId: z.uuid(),
+    operationKey: z.uuid(),
+    reason: z.string().trim().min(3).max(240),
+  }),
+  'expenses.reverse': ExpenseReverseSchema,
+  'expenses.pay': ExpensePaySchema,
+  'expenses.refundPayment': ExpensePaymentRefundSchema,
+  'expenses.payments': z
+    .object({
+      expenseId: z.uuid(),
+      cursorAt: z.iso.datetime().optional(),
+      cursorId: z.uuid().optional(),
+    })
+    .strict()
+    .refine((v) => Boolean(v.cursorAt) === Boolean(v.cursorId)),
+  'expenses.categories': z.object({}).strict(),
+  'expenses.saveCategories': ExpenseCategoriesSaveSchema,
+  'expenses.list': ExpenseListSchema,
   'control.execute': ControlRequestSchema,
   'dashboard.monthly': MonthlyRequestSchema,
   'dashboard.compare': ComparisonRequestSchema,
@@ -142,6 +367,18 @@ export const RequestSchemas = {
   }),
   'stock.movements': StockMovementsSchema,
   'lots.status': z.strictObject({ productId: z.uuid() }),
+  'lots.trace': z
+    .strictObject({
+      lotId: z.uuid(),
+      limit: z.number().int().min(1).max(100),
+      before: z.string().max(120).optional(),
+      fromDate: z.iso.date().optional(),
+      toDate: z.iso.date().optional(),
+      locationId: z.uuid().optional(),
+    })
+    .refine((value) => !value.fromDate || !value.toDate || value.fromDate <= value.toDate, {
+      message: 'El rango de fechas no es válido.',
+    }),
   'lots.enable': z.strictObject({ productId: z.uuid() }),
   'lots.reconcile': LotReconcileSchema,
   'lots.setBlocked': LotSetBlockedSchema,
@@ -179,6 +416,7 @@ export const RequestSchemas = {
     expectedRevision: z.number().int().min(0),
   }),
   'purchases.receive': PurchaseReceiveSchema,
+  'supplierInvoices.receive': z.union([LinkedSupplierReceiptSchema, PurchaseReceiveSchema]),
   'purchases.findByReceiptKey': z.strictObject({ receiptKey: z.uuid() }),
   'purchases.detail': z.strictObject({ purchaseId: z.uuid() }),
   'purchases.list': PurchaseSearchSchema,

@@ -84,6 +84,10 @@ describe('control comercial', () => {
       ).items[0]!;
       expect(first.quantityBase).toBe(50);
       expect(first.lastSale).toBe(saleDate);
+      const priceBeforeReturn = f.service.execute('prices', {}, f.actor) as {
+        items: { lastSale: string | null; movementState: string }[];
+      };
+      expect(priceBeforeReturn.items[0]!.lastSale).toBe(saleDate);
       f.db
         .prepare(
           "INSERT INTO sales(id,number,original_sale_id,operation_key,payload_hash,input_json,status,reason,total_cents,cost_cents,actor_user_id,actor_name,created_at_utc,business_date,local_month,document_type) VALUES ('return',1,'movement','returnkey','h','{}','CONFIRMED','Devolución',100000,NULL,?,?,?,?,?,'RETURN')",
@@ -101,6 +105,11 @@ describe('control comercial', () => {
       ).items[0]!;
       expect(returned.lastSale).toBeNull();
       expect(returned.movementState).toBe('NEVER_SOLD');
+      const priceAfterReturn = f.service.execute('prices', {}, f.actor) as {
+        items: { lastSale: string | null; movementState: string }[];
+      };
+      expect(priceAfterReturn.items[0]!.lastSale).toBeNull();
+      expect(priceAfterReturn.items[0]!.movementState).toBe('NEVER_SOLD');
     } finally {
       f.db.close();
     }

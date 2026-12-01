@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { featureAllowedByPlan } from '../plans/service';
 import { z } from 'zod';
 import type { User } from '../../shared/auth';
 import { DomainError } from '../../shared/errors';
@@ -12,6 +13,9 @@ import { CatalogRepository } from '../products/repository';
 import { StockService } from '../stock/service';
 import { StockRepository } from '../stock/repository';
 import { recordAudit } from '../auth/audit';
+import { PeriodLockService } from '../accounts/period-locks';
+import type { SupplierInvoiceService } from '../supplier-invoices/service';
+import type { OpeningAccountService } from '../imports/opening-accounts';
 
 const id = z.uuid();
 const reason = z.string().trim().min(3).max(240);
@@ -44,7 +48,11 @@ type SessionRow = {
 };
 
 export class OperationalControlService {
-  constructor(private readonly db: Database.Database) {}
+  constructor(
+    private readonly db: Database.Database,
+    private readonly supplierInvoiceDue?: Pick<SupplierInvoiceService, 'setDueDate'>,
+    private readonly openingAccounts?: Pick<OpeningAccountService, 'setDueDate' | 'settle'>,
+  ) {}
   execute(action: string, raw: unknown, actor: User): unknown {
     if (!actor.active || actor.role === 'SELLER')
       throw new DomainError('FORBIDDEN', 'No tenés permiso para acceder a estos controles.');
@@ -101,9 +109,42 @@ export class OperationalControlService {
         return this.agenda(raw);
       case 'agendaDate':
         return this.due(raw, actor);
+      case 'agendaSettlement': {
+        if (!this.openingAccounts) throw new DomainError('VALIDATION', 'Apertura no disponible.');
+        const input = z
+          .strictObject({
+            openingId: id,
+            operationKey: id,
+            businessDate: z.iso.date(),
+            method: z.enum(['CASH', 'DEBIT', 'CREDIT', 'TRANSFER', 'OTHER']),
+            amountCents: z.number().int().positive().max(9999999999),
+            shiftId: id.optional(),
+            fundAccountId: id.optional(),
+          })
+          .parse(raw);
+        return this.openingAccounts.settle(input, actor);
+      }
       case 'agendaHistory': {
-        const p = z.object({ kind: z.enum(['CUSTOMER', 'SUPPLIER']), obligationId: id }).parse(raw);
-        this.obligation(p.kind, p.obligationId);
+        const p = z
+          .object({
+            kind: z.enum(['CUSTOMER', 'SUPPLIER', 'EXPENSE']),
+            obligationId: id,
+            source: z.literal('OPENING').optional(),
+          })
+          .parse(raw);
+        this.obligation(p.kind, p.obligationId, p.source);
+        if (p.source === 'OPENING')
+          return this.db
+            .prepare(
+              `SELECT json_extract(before_json,'$.dueOn') previousDueOn,json_extract(after_json,'$.dueOn') dueOn,revision,reason,actor_name actorName,created_at_utc createdAt FROM audit_events WHERE event_type='DETAIL' AND operation='opening.agendaDate' AND entity_type='OPENING' AND entity_id=? ORDER BY revision`,
+            )
+            .all(p.obligationId);
+        if (p.kind === 'EXPENSE')
+          return this.db
+            .prepare(
+              "SELECT json_extract(before_json,'$.dueOn') previousDueOn,json_extract(after_json,'$.dueOn') dueOn,revision,reason,actor_name actorName,created_at_utc createdAt FROM audit_events WHERE event_type='DETAIL' AND operation='control.agendaDate' AND entity_type='EXPENSE' AND entity_id=? ORDER BY revision",
+            )
+            .all(p.obligationId);
         return this.db
           .prepare(
             'SELECT previous_due_on previousDueOn,due_on dueOn,revision,reason,actor_name actorName,created_at_utc createdAt FROM control_due_history WHERE kind=? AND obligation_id=? ORDER BY revision',
@@ -135,11 +176,12 @@ export class OperationalControlService {
     if (!l?.active) throw new DomainError('VALIDATION', 'La ubicación está inactiva o no existe.');
     if (
       !l.is_default &&
-      !this.db
-        .prepare(
-          "SELECT 1 FROM business_features WHERE feature_key='LOCATIONS_TRANSFERS' AND enabled=1",
-        )
-        .get()
+      (!featureAllowedByPlan(this.db, 'LOCATIONS_TRANSFERS') ||
+        !this.db
+          .prepare(
+            "SELECT 1 FROM business_features WHERE feature_key='LOCATIONS_TRANSFERS' AND enabled=1",
+          )
+          .get())
     )
       throw new DomainError('FORBIDDEN', 'Las ubicaciones están desactivadas.');
   }
@@ -338,6 +380,7 @@ export class OperationalControlService {
             throw new DomainError('IDEMPOTENCY_CONFLICT', 'La clave corresponde a otro ajuste.');
           return JSON.parse(replay.result_json) as CountSession;
         }
+        new PeriodLockService(this.db).assertOpen(date());
         const s = this.get(p.sessionId);
         this.assertLocation(s.locationId);
         if (s.revision !== p.expectedRevision)
@@ -389,6 +432,7 @@ export class OperationalControlService {
               },
               locationId: s.locationId,
               timestamp: now,
+              physicalCount: true,
             });
           }
           this.db
@@ -627,7 +671,33 @@ export class OperationalControlService {
       })
       .immediate();
   }
-  private obligation(kind: 'CUSTOMER' | 'SUPPLIER', obligationId: string) {
+  private obligation(
+    kind: 'CUSTOMER' | 'SUPPLIER' | 'EXPENSE',
+    obligationId: string,
+    source?: 'OPENING',
+  ) {
+    if (source === 'OPENING') {
+      if (!this.openingAccounts || kind === 'EXPENSE')
+        throw new DomainError('VALIDATION', 'Apertura no disponible.');
+      const row = this.db
+        .prepare(
+          'SELECT balance_cents,due_on,due_revision FROM opening_balances WHERE id=? AND direction=?',
+        )
+        .get(obligationId, kind === 'CUSTOMER' ? 'RECEIVABLE' : 'PAYABLE') as
+        { balance_cents: number; due_on: string | null; due_revision: number } | undefined;
+      if (!row) throw new DomainError('NOT_FOUND', 'No se encontró la obligación.');
+      return row;
+    }
+    if (kind === 'EXPENSE') {
+      const expense = this.db
+        .prepare(
+          "SELECT balance_cents,due_on,due_revision FROM expenses WHERE id=? AND status='POSTED'",
+        )
+        .get(obligationId) as
+        { balance_cents: number; due_on: string | null; due_revision: number } | undefined;
+      if (!expense) throw new DomainError('NOT_FOUND', 'No se encontró la obligación.');
+      return expense;
+    }
     const customer = kind === 'CUSTOMER',
       row = this.db
         .prepare(
@@ -650,7 +720,7 @@ export class OperationalControlService {
       params: (string | number)[] = [],
       where = ['balanceCents>0'];
     if (p.kind !== 'ALL') {
-      where.push('kind=?');
+      where.push(p.kind === 'SUPPLIER' ? "kind IN (?, 'EXPENSE')" : 'kind=?');
       params.push(p.kind);
     }
     if (p.partyId) {
@@ -670,20 +740,38 @@ export class OperationalControlService {
       where.push('dueOn>?');
       params.push(week);
     }
-    const base = `FROM (SELECT 'CUSTOMER' kind,r.sale_id obligationId,r.customer_id partyId,c.name,r.balance_cents balanceCents,r.due_on dueOn,r.due_revision dueRevision,r.created_at_utc createdAt FROM customer_receivables r JOIN customers c ON c.id=r.customer_id WHERE r.status='OPEN' UNION ALL SELECT 'SUPPLIER',r.purchase_id,r.supplier_id,s.name,r.balance_cents,r.due_on,r.due_revision,r.created_at_utc FROM supplier_payables r JOIN suppliers s ON s.id=r.supplier_id WHERE r.status='OPEN') WHERE ${where.join(' AND ')}`;
+    const openingRows = this.openingAccounts
+      ? ` UNION ALL SELECT CASE o.direction WHEN 'RECEIVABLE' THEN 'CUSTOMER' ELSE 'SUPPLIER' END,o.id,o.party_id,p.name,o.balance_cents,o.due_on,o.due_revision,o.business_date,NULL,'OPENING' FROM opening_balances o JOIN parties p ON p.id=o.party_id WHERE o.direction IN ('RECEIVABLE','PAYABLE') AND o.balance_cents>0`
+      : '';
+    const obligations = `SELECT 'CUSTOMER' kind,r.sale_id obligationId,r.customer_id partyId,c.name,r.balance_cents balanceCents,r.due_on dueOn,r.due_revision dueRevision,r.created_at_utc createdAt,NULL expenseRevision,NULL source FROM customer_receivables r JOIN customers c ON c.id=r.customer_id WHERE r.status='OPEN' UNION ALL SELECT 'SUPPLIER',r.purchase_id,r.supplier_id,s.name,r.balance_cents,r.due_on,r.due_revision,r.created_at_utc,NULL,NULL FROM supplier_payables r JOIN suppliers s ON s.id=r.supplier_id WHERE r.status='OPEN' UNION ALL SELECT 'EXPENSE',e.id,e.party_id,e.description,e.balance_cents,e.due_on,e.due_revision,e.created_at_utc,e.revision,NULL FROM expenses e WHERE e.status='POSTED' ${openingRows}`;
+    const hasInstallments = !!this.db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='obligation_installments'")
+      .get();
+    const rows = hasInstallments
+      ? `SELECT o.kind,o.obligationId,o.partyId,o.name,COALESCE(i.balance_cents,o.balanceCents) balanceCents,CASE WHEN i.id IS NULL THEN o.dueOn ELSE i.due_on END dueOn,o.dueRevision,o.createdAt,o.expenseRevision,o.source,i.id installmentId,i.position installmentPosition FROM (${obligations}) o LEFT JOIN obligation_installments i ON o.source IS NULL AND ((o.kind='CUSTOMER' AND i.sale_id=o.obligationId) OR (o.kind='SUPPLIER' AND i.invoice_id=o.obligationId) OR (o.kind='EXPENSE' AND i.expense_id=o.obligationId))`
+      : `SELECT o.*,NULL installmentId,NULL installmentPosition FROM (${obligations}) o`;
+    const base = `FROM (${rows}) WHERE ${where.join(' AND ')}`;
+    const summary = this.db
+      .prepare(
+        `SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN kind='CUSTOMER' THEN balanceCents ELSE 0 END),0) receivableCents,COALESCE(SUM(CASE WHEN kind IN ('SUPPLIER','EXPENSE') THEN balanceCents ELSE 0 END),0) payableCents ${base}`,
+      )
+      .get(...params) as { total: number; receivableCents: number; payableCents: number };
     return {
-      ...this.page(`SELECT * ${base} ORDER BY dueOn IS NULL,dueOn,kind,obligationId`, params, p),
-      summary: this.db
+      items: this.db
         .prepare(
-          `SELECT COALESCE(SUM(CASE WHEN kind='CUSTOMER' THEN balanceCents ELSE 0 END),0) receivableCents,COALESCE(SUM(CASE WHEN kind='SUPPLIER' THEN balanceCents ELSE 0 END),0) payableCents ${base}`,
+          `SELECT * ${base} ORDER BY dueOn IS NULL,dueOn,kind,obligationId,installmentPosition LIMIT ? OFFSET ?`,
         )
-        .get(...params),
+        .all(...params, p.limit, (p.page - 1) * p.limit),
+      total: summary.total,
+      ...p,
+      summary: { receivableCents: summary.receivableCents, payableCents: summary.payableCents },
     };
   }
   private due(raw: unknown, actor: User) {
     const p = z
       .object({
-        kind: z.enum(['CUSTOMER', 'SUPPLIER']),
+        kind: z.enum(['CUSTOMER', 'SUPPLIER', 'EXPENSE']),
+        source: z.literal('OPENING').optional(),
         obligationId: id,
         expectedRevision: z.number().int().positive(),
         expectedBalanceCents: z.number().int().min(0),
@@ -693,7 +781,7 @@ export class OperationalControlService {
       .parse(raw);
     return this.db
       .transaction(() => {
-        const row = this.obligation(p.kind, p.obligationId);
+        const row = this.obligation(p.kind, p.obligationId, p.source);
         if (row.due_revision !== p.expectedRevision || row.balance_cents !== p.expectedBalanceCents)
           throw new DomainError(
             'REVISION_CONFLICT',
@@ -701,6 +789,51 @@ export class OperationalControlService {
           );
         if (row.balance_cents === 0)
           throw new DomainError('VALIDATION', 'La obligación ya está saldada.');
+        if (p.source === 'OPENING' && this.openingAccounts)
+          return this.openingAccounts.setDueDate(
+            {
+              openingId: p.obligationId,
+              expectedRevision: p.expectedRevision,
+              expectedBalanceCents: p.expectedBalanceCents,
+              dueOn: p.dueOn,
+              reason: p.reason,
+            },
+            actor,
+          );
+        if (p.kind === 'SUPPLIER' && this.supplierInvoiceDue) {
+          const updated = this.supplierInvoiceDue.setDueDate(
+            {
+              invoiceId: p.obligationId,
+              expectedRevision: p.expectedRevision,
+              expectedBalanceCents: p.expectedBalanceCents,
+              dueOn: p.dueOn,
+              reason: p.reason,
+            },
+            actor,
+          );
+          return { dueOn: p.dueOn, revision: updated.revision };
+        }
+        if (p.kind === 'EXPENSE') {
+          this.db
+            .prepare('UPDATE expenses SET due_on=?,due_revision=due_revision+1 WHERE id=?')
+            .run(p.dueOn, p.obligationId);
+          this.db
+            .prepare(
+              "INSERT INTO audit_events(id,event_type,operation,entity_type,entity_id,before_json,after_json,reason,revision,actor_user_id,actor_name,created_at_utc) VALUES (?,'DETAIL','control.agendaDate','EXPENSE',?,?,?,?,?,?,?,?)",
+            )
+            .run(
+              randomUUID(),
+              p.obligationId,
+              JSON.stringify({ dueOn: row.due_on }),
+              JSON.stringify({ dueOn: p.dueOn }),
+              p.reason,
+              row.due_revision + 1,
+              actor.id,
+              actor.name,
+              new Date().toISOString(),
+            );
+          return { dueOn: p.dueOn, revision: row.due_revision + 1 };
+        }
         const customer = p.kind === 'CUSTOMER';
         this.db
           .prepare(

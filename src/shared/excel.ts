@@ -21,7 +21,10 @@ export const excelTitles = {
   comparison: 'Comparación',
   customerAccount: 'Cuenta del cliente',
   supplierAccount: 'Cuenta del proveedor',
+  supplierReturnPending: 'Recuperos pendientes de proveedor',
   movements: 'Movimientos de stock',
+  lotTrace: 'Trazabilidad de lote',
+  fundMovements: 'Movimientos de fondos',
   saleDetail: 'Detalle de venta',
   purchaseDetail: 'Detalle de compra',
 } as const;
@@ -48,7 +51,10 @@ export const excelFilterKeys: Record<ExcelDataset, string[]> = {
   comparison: ['preset', 'from', 'to'],
   customerAccount: ['customerId'],
   supplierAccount: ['supplierId'],
+  supplierReturnPending: ['supplierId'],
   movements: ['productId', 'fromDate', 'toDate'],
+  lotTrace: ['lotId', 'fromDate', 'toDate', 'locationId'],
+  fundMovements: ['accountId'],
   saleDetail: ['saleId'],
   purchaseDetail: ['purchaseId'],
 };
@@ -85,7 +91,7 @@ export const ExcelFiltersSchema = z.strictObject({
   terminalIds: z.array(z.uuid()).min(1).max(100).optional(),
   locationIds: z.array(z.uuid()).min(1).max(100).optional(),
   operations: z.array(z.string().min(1).max(100)).min(1).max(30).optional(),
-  role: z.enum(['ADMIN', 'OWNER', 'SUPERVISOR', 'SELLER']).optional(),
+  role: z.enum(['ADMIN', 'OWNER', 'SUPERVISOR', 'SELLER', 'CONSULTANT']).optional(),
   query: z.string().trim().max(120).optional(),
   status: z.string().max(30).optional(),
   filter: z.string().max(30).optional(),
@@ -95,6 +101,8 @@ export const ExcelFiltersSchema = z.strictObject({
   locationId: z.uuid().optional(),
   terminalId: z.uuid().optional(),
   productId: z.uuid().optional(),
+  lotId: z.uuid().optional(),
+  accountId: z.uuid().optional(),
   customerId: z.uuid().optional(),
   supplierId: z.uuid().optional(),
   saleId: z.uuid().optional(),
@@ -154,7 +162,16 @@ export const ExcelRequestSchema = z
       .optional(),
   })
   .superRefine((v, c) => {
-    if (v.selectedIds && (v.dataset !== 'products' || v.selection || Object.keys(v.filters).length))
+    if (
+      v.selectedIds &&
+      (v.selection ||
+        !(
+          (v.dataset === 'products' && Object.keys(v.filters).length === 0) ||
+          (v.dataset === 'fundMovements' &&
+            Object.keys(v.filters).length === 1 &&
+            Boolean(v.filters.accountId))
+        ))
+    )
       c.addIssue({
         code: 'custom',
         message: 'La selección del catálogo se exporta por sus productos, sin filtros adicionales.',

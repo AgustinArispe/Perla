@@ -154,6 +154,12 @@ de balanza es extensión condicionada a muestras verificadas, no universal.
 
 ## Documentos para revisar
 
+### Ampliación modular — 31 de octubre de 2026
+
+Planificación solicitada por Agus a partir de SyS/Containdt, priorizando velocidad, datos livianos y funciones activables por comercio. Estado: especificado, no implementado. [Especificación](../specs/034-modular-commerce/spec.md), [plan de entregas](../specs/034-modular-commerce/plan.md), [módulos y tareas](../specs/034-modular-commerce/modules/README.md), [modelo de datos](../specs/034-modular-commerce/data-model.md).
+
+Incluye gastos/resultados, recepción/factura, devolución proveedor, anticipos, multilot, pedidos/reservas/entregas, importación/consulta y una segunda entrega de mayorista/tesorería manual. Mercado Pago, otros conectores y especializaciones quedan separados en [evolución](../specs/034-modular-commerce/future.md). Los alcances históricos de v1 más abajo/arriba conservan su fecha y no describen por sí solos el producto actual.
+
 Primero [arquitectura](arquitectura.md), [modelo de datos](modelo-datos.md) y
 [scanner/peso](scanner-y-peso.md). Después spec/plan/tasks de cada módulo en orden.
 [Spec Kit y selección de feature](spec-kit.md). Todos los supuestos tienen defaults

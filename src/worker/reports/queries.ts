@@ -9,6 +9,7 @@ import {
   type PeriodComparison,
 } from '../../shared/reports';
 import { DomainError } from '../../shared/errors';
+import { countPendingSupplierCostAdjustments } from '../supplier-invoices/pending-adjustments';
 import { monthPeriods } from './month';
 import { comparisonPeriods } from './period';
 type Row = Record<string, string | bigint | null>;
@@ -150,11 +151,25 @@ export class MonthlyReports {
     const month = MonthSchema.parse(raw),
       period = monthPeriods(month, now);
     return this.db.transaction(() => {
+      // Materialize this period once in the connection-local temp database. The
+      // report consumes the same snapshot throughout its transaction, and the
+      // temporary table is removed before commit (or rolled back on failure).
+      this.db
+        .prepare(
+          `CREATE TEMP TABLE perla_month_movements AS ${movementLines} SELECT * FROM movements`,
+        )
+        .run(period.from, period.to, period.from, period.to);
+      const monthlyMovements = 'WITH movements AS (SELECT * FROM temp.perla_month_movements)';
       const totals = this.totals(period.from, period.to),
         previous = this.totals(period.previousFrom, period.previousTo);
       const args = [month, period.from, period.to];
       const paymentRows = this.rows(
-        `SELECT p.method,SUM(p.amount_cents) amount,COUNT(DISTINCT p.sale_id) count FROM sale_order_payments p JOIN sale_orders s ON s.id=p.sale_id WHERE s.status='COMPLETED' AND s.local_month=? AND s.business_date BETWEEN ? AND ? GROUP BY p.method`,
+        `WITH selected AS MATERIALIZED (
+          SELECT id FROM sale_orders WHERE status='COMPLETED' AND local_month=?
+            AND business_date BETWEEN ? AND ? ORDER BY id
+        ) SELECT p.method,SUM(p.amount_cents) amount,COUNT(DISTINCT p.sale_id) count
+          FROM selected s CROSS JOIN sale_order_payments p ON p.sale_id=s.id
+          GROUP BY p.method`,
         ...args,
       );
       const refundRows = this.rows(
@@ -175,17 +190,16 @@ export class MonthlyReports {
           saleShareBasisPoints: ratio(saleCount, totals.saleCount),
         };
       });
+      // Fixed-width nonnegative numbers and hex-encoded IDs preserve the same
+      // binary ordering as (date, sale number, position, movement ID). The '!'
+      // delimiter cannot occur in hex, so names can contain arbitrary text.
       const ranked = this.rows(
-        `${movementLines}, filtered AS (
-          SELECT *,ROW_NUMBER() OVER(PARTITION BY product_id,unit ORDER BY date DESC,sale_number DESC,position DESC,movement_id DESC) latest
-          FROM movements
-        ) SELECT product_id,unit,MAX(CASE WHEN latest=1 THEN name END) name,
-          SUM(quantity) quantity,SUM(net) net FROM filtered
-          GROUP BY product_id,unit ORDER BY net DESC,product_id,unit`,
-        period.from,
-        period.to,
-        period.from,
-        period.to,
+        `${monthlyMovements}, grouped AS (
+          SELECT product_id,unit,SUM(quantity) quantity,SUM(net) net,
+            MAX(date || printf('%020d%020d',sale_number,position) || hex(movement_id) || '!' || name) latest
+          FROM movements GROUP BY product_id,unit
+        ) SELECT product_id,unit,substr(latest,instr(latest,'!')+1) name,quantity,net
+          FROM grouped ORDER BY net DESC,product_id,unit`,
       ).map((r) => ({
         productId: String(r.product_id),
         unit: r.unit as RankedProduct['unit'],
@@ -196,14 +210,6 @@ export class MonthlyReports {
       const productRanks = new Map(
         ranked.map((p, index) => [p.productId, { product: p, rank: index + 1 }]),
       );
-      const categorySales = this.rows(
-        `${movementLines} SELECT COALESCE(category_name,'Sin categoría') name,SUM(net) net
-         FROM movements GROUP BY COALESCE(category_name,'Sin categoría') ORDER BY net DESC,name`,
-        period.from,
-        period.to,
-        period.from,
-        period.to,
-      ).map((row) => ({ name: String(row.name), netCents: integer(row.net) }));
       const byQuantity = (unit: RankedProduct['unit']) =>
         ranked
           .filter((p) => p.unit === unit)
@@ -247,22 +253,32 @@ export class MonthlyReports {
         period.from,
         period.to,
       )[0]?.changed;
-      const periodProfit = this.period(period.from, period.to).profitability;
+      const profit = this.rows(`${monthlyMovements} SELECT COALESCE(SUM(cost),0) cost,
+        COALESCE(SUM(CASE WHEN cost IS NOT NULL THEN net ELSE 0 END),0) covered,
+        COALESCE(SUM(ABS(net)),0) movement_net,
+        COALESCE(SUM(CASE WHEN cost IS NOT NULL THEN ABS(net) ELSE 0 END),0) covered_movement_net,
+        COUNT(CASE WHEN cost IS NULL THEN 1 END) missing FROM movements`)[0]!;
+      const periodProfit = {
+        knownCostCents: integer(profit.cost),
+        coveredNetCents: integer(profit.covered),
+        coverageBasisPoints: ratio(
+          integer(profit.covered_movement_net),
+          integer(profit.movement_net),
+        ),
+        coverageBasis: 'ABSOLUTE_MOVEMENT_NET' as const,
+        missingLineCount: integer(profit.missing),
+      };
       const profitBreakdown = (group: 'product' | 'category'): ProfitabilityBreakdown[] => {
         const groupId =
           group === 'product' ? 'product_id' : "COALESCE(category_name,'Sin categoría')";
         const groupName =
           group === 'product' ? 'MAX(name)' : "COALESCE(category_name,'Sin categoría')";
         return this.rows(
-          `${movementLines} SELECT ${groupId} id,${groupName} name,SUM(net) net,
+          `${monthlyMovements} SELECT ${groupId} id,${groupName} name,SUM(net) net,
             COALESCE(SUM(CASE WHEN cost IS NOT NULL THEN net ELSE 0 END),0) covered,
             COALESCE(SUM(cost),0) cost,SUM(ABS(net)) movement_net,
             SUM(CASE WHEN cost IS NOT NULL THEN ABS(net) ELSE 0 END) covered_movement_net
-            FROM movements GROUP BY ${groupId} ORDER BY net DESC,id LIMIT ${fullBreakdown ? 50001 : 20}`,
-          period.from,
-          period.to,
-          period.from,
-          period.to,
+            FROM movements GROUP BY ${groupId} ORDER BY net DESC,id ${group === 'product' ? `LIMIT ${fullBreakdown ? 50001 : 20}` : ''}`,
         ).map((row) => {
           const netCents = integer(row.net),
             coveredNetCents = integer(row.covered),
@@ -283,6 +299,38 @@ export class MonthlyReports {
       };
       const knownCostCents = periodProfit.knownCostCents,
         coveredNetCents = periodProfit.coveredNetCents;
+      const expenseRow = this.rows(
+        "SELECT COALESCE(SUM(amount_cents),0) amount,COUNT(*) count FROM expenses WHERE status='POSTED' AND business_date BETWEEN ? AND ?",
+        period.from,
+        period.to,
+      )[0]!;
+      const expensesCents = integer(expenseRow.amount);
+      // La migración 045 puede no estar disponible. Mientras no exista un
+      // asiento aplicado, incluso una revisión manual sigue siendo parcial.
+      const pendingSupplierCostAdjustments = countPendingSupplierCostAdjustments(
+        this.db,
+        period.to,
+      );
+      const hasAdjustments = this.db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='supplier_invoice_period_adjustments'",
+        )
+        .get();
+      const adjustments = hasAdjustments
+        ? (this.db
+            .prepare(
+              'SELECT COALESCE(SUM(amount_cents),0) amount,COUNT(*) count FROM supplier_invoice_period_adjustments WHERE business_date BETWEEN ? AND ?',
+            )
+            .get(period.from, period.to) as { amount: number; count: number })
+        : { amount: 0, count: 0 };
+      const productsBreakdown = profitBreakdown('product');
+      const allCategoriesBreakdown = profitBreakdown('category');
+      const categorySales = allCategoriesBreakdown.map(({ name, netCents }) => ({
+        name,
+        netCents,
+      }));
+      const categoriesBreakdown = allCategoriesBreakdown.slice(0, fullBreakdown ? 50001 : 20);
+      this.db.exec('DROP TABLE temp.perla_month_movements');
       return {
         month,
         definitionVersion: 2 as const,
@@ -304,6 +352,17 @@ export class MonthlyReports {
         previousDaily,
         rankings: { revenue: ranked, units: byQuantity('UNIT'), kilos: byQuantity('KG') },
         categorySales,
+        ...(integer(expenseRow.count) > 0 || adjustments.count > 0
+          ? {
+              operatingResult: {
+                expensesCents,
+                supplierCostAdjustmentsCents: adjustments.amount,
+                estimatedCents:
+                  coveredNetCents - knownCostCents - expensesCents - adjustments.amount,
+                partial: periodProfit.missingLineCount > 0 || pendingSupplierCostAdjustments > 0,
+              },
+            }
+          : {}),
         profitability: {
           knownCostCents,
           coveredNetCents,
@@ -311,8 +370,9 @@ export class MonthlyReports {
           coverageBasisPoints: periodProfit.coverageBasisPoints,
           coverageBasis: periodProfit.coverageBasis,
           missingLineCount: periodProfit.missingLineCount,
-          products: profitBreakdown('product'),
-          categories: profitBreakdown('category'),
+          pendingSupplierCostAdjustments,
+          products: productsBreakdown,
+          categories: categoriesBreakdown,
         },
         lowStock,
       };

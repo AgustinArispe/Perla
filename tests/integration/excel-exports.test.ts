@@ -9,6 +9,60 @@ import { ServerRuntime } from '../../src/server/runtime';
 import { AuthService } from '../../src/worker/auth/service';
 import { Application } from '../../src/worker/application';
 import type { ExcelPreview } from '../../src/shared/excel';
+import { ExpenseService } from '../../src/worker/expenses/service';
+
+test('Excel de resultados incluye gastos y resultado estimado cuando hay gastos', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-expense-xlsx-'));
+  const runtime = new ServerRuntime({
+    databasePath: join(dir, 'pos.sqlite'),
+    backupDirectory: join(dir, 'backups'),
+    backupKey: randomBytes(32),
+    appVersion: 'test',
+  });
+  try {
+    const auth = new AuthService(runtime.database);
+    const grant = auth.bootstrap({
+      name: 'Jefe',
+      username: 'jefe',
+      password: 'Prueba-Excel-2026!',
+    });
+    runtime.database
+      .prepare(
+        "UPDATE business_features SET enabled=1 WHERE feature_key IN ('MONTHLY_DASHBOARD','COSTS_MARGIN')",
+      )
+      .run();
+    new ExpenseService(runtime.database).post(
+      {
+        operationKey: randomUUID(),
+        businessDate: '2026-10-10',
+        category: 'Servicios',
+        description: 'Internet',
+        amountCents: 10000,
+      },
+      grant.user,
+    );
+    const result = await runtime.request(
+      'exports.excel',
+      { dataset: 'dashboard', filters: { month: '2026-10' } },
+      grant.sessionToken,
+    );
+    if (!result.ok) throw new Error(result.error.message);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load((result.value as { content: Buffer }).content as never);
+    const summary = workbook.getWorksheet('Resultado operativo')!;
+    expect(summary.getCell('A2').value).toBe(100);
+    expect(summary.getCell('B2').value).toBe(0);
+    expect(summary.getCell('C2').value).toBe(-100);
+    const detail = workbook.getWorksheet('Gastos')!;
+    expect(detail.getCell('B2').value).toBe('Servicios');
+    expect(detail.getCell('C2').value).toBe('Internet');
+    expect(detail.getCell('D2').value).toBe(100);
+    expect(detail.getCell('E2').value).toBe(100);
+  } finally {
+    await runtime.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('Excel incluye todas las páginas filtradas, importes numéricos y códigos como texto', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pos-xlsx-'));
@@ -419,6 +473,27 @@ test('Excel incluye todas las páginas filtradas, importes numéricos y códigos
         payload: { username: 'jefe', password: 'Prueba-Excel-2026!' },
       });
       const headers = { ...base, cookie: (login.headers['set-cookie'] as string).split(';')[0]! };
+      runtime.database
+        .prepare("UPDATE business_features SET enabled=1 WHERE feature_key='LOTS'")
+        .run();
+      const traceLotId = randomUUID();
+      const traceResponse = await server.inject({
+        method: 'GET',
+        url: `/api/v1/lots/${traceLotId}/trace?limit=10&fromDate=2026-01-01`,
+        headers,
+      });
+      expect(traceResponse.statusCode).toBe(200);
+      expect(traceResponse.json().value.items).toEqual([]);
+      const traceExport = await server.inject({
+        method: 'POST',
+        url: '/api/v1/exports/excel',
+        headers: { ...headers, 'x-csrf-token': login.json().value.csrfToken },
+        payload: { dataset: 'lotTrace', filters: { lotId: traceLotId } },
+      });
+      expect(traceExport.statusCode).toBe(200);
+      const traceBook = new ExcelJS.Workbook();
+      await traceBook.xlsx.load(traceExport.rawPayload as never);
+      expect(traceBook.getWorksheet('Movimientos de lote')).toBeTruthy();
       const payload = { dataset: 'products', filters: { query: 'Excel 001' } };
       expect(
         (await server.inject({ method: 'POST', url: '/api/v1/exports/excel', headers, payload }))

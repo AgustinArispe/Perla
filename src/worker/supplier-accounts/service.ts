@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { linkAccountPayment } from '../funds/link-account-payment';
+import { PeriodLockService } from '../accounts/period-locks';
 import type Database from 'better-sqlite3';
 import { allocateSupplierPayment } from '../../domain/supplier-accounts';
 import type { User } from '../../shared/auth';
@@ -55,6 +57,7 @@ export class SupplierAccountService {
             );
           return this.payment(replay.id);
         }
+        new PeriodLockService(this.db).assertOpen(input.businessDate);
         const supplier = this.db
           .prepare('SELECT name FROM suppliers WHERE id=?')
           .get(input.supplierId) as { name: string } | undefined;
@@ -160,6 +163,7 @@ export class SupplierAccountService {
             )
             .run(movement.id, id);
         }
+        linkAccountPayment(this.db, input, id, actor);
         recordAudit(this.db, actor, 'supplierAccounts.pay', id);
         return this.payment(id);
       })

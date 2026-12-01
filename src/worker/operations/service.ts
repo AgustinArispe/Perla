@@ -31,6 +31,8 @@ export class OperationsService {
         return this.settings();
       case 'settings.features.get':
         return this.features.status();
+      case 'settings.features.preview':
+        return this.features.preview(input as never, actor);
       case 'settings.features.save':
         return this.features.change(input as never, actor);
       case 'settings.save':

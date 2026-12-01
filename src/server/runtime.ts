@@ -1,4 +1,5 @@
 import { ControlExportRequestSchema } from '../shared/control';
+import { ControlService } from '../worker/control/service';
 import {
   captureAuditState,
   recordMutationAudit,
@@ -8,6 +9,7 @@ import {
 import { controlExcel, previewControlExcel } from './control-export';
 
 import { exportExcel, previewExcel } from './excel';
+import { ExcelRequestSchema, ExcelPreviewRequestSchema } from '../shared/excel';
 
 import { createHash } from 'node:crypto';
 
@@ -226,6 +228,33 @@ export class ServerRuntime implements Executor {
   ): Promise<unknown> {
     if (operation === 'internal.health') return { database: 'ready' };
 
+    if (operation === 'internal.openingCsvPrepared') {
+      const actor = this.auth.requireUser(token);
+      return new ControlService(this.database).previewPreparedOpenings(
+        actor,
+        payload as ReturnType<typeof import('../worker/imports/preview').previewOnboardingCsv>,
+      );
+    }
+
+    if (operation === 'internal.xlsxPrepared') {
+      const actor = this.auth.requireUser(token);
+      const p = z
+        .strictObject({
+          kind: z.enum(['parties', 'openings']),
+          csvBase64: z.string().max(28 * 1024 * 1024),
+          sourceBase64: z.string().max(28 * 1024 * 1024),
+          mapping: z.unknown(),
+        })
+        .parse(payload);
+      return new ControlService(this.database).previewPreparedXlsx(
+        actor,
+        p.kind,
+        Buffer.from(p.csvBase64, 'base64'),
+        Buffer.from(p.sourceBase64, 'base64'),
+        p.mapping,
+      );
+    }
+
     if (operation === 'auth.status') {
       const status = this.app.dispatch(operation, payload, token) as AuthStatus;
 
@@ -327,7 +356,30 @@ export class ServerRuntime implements Executor {
     if (operation === 'exports.excel' || operation === 'exports.preview') {
       const actor = this.auth.requireUser(token);
 
-      if (!['OWNER', 'ADMIN', 'SUPERVISOR'].includes(actor.role))
+      if (actor.role === 'CONSULTANT') {
+        const request =
+          operation === 'exports.preview'
+            ? ExcelPreviewRequestSchema.parse(payload).request
+            : ExcelRequestSchema.parse(payload);
+        if (
+          ![
+            'purchases',
+            'purchaseDetail',
+            'sales',
+            'saleDetail',
+            'customers',
+            'suppliers',
+            'customerAccount',
+            'supplierAccount',
+            'dashboard',
+            'payments',
+            'ranking',
+            'profitability',
+            'comparison',
+          ].includes(request.dataset)
+        )
+          throw new DomainError('FORBIDDEN', 'No tenés permiso para exportar esta información.');
+      } else if (!['OWNER', 'ADMIN', 'SUPERVISOR'].includes(actor.role))
         throw new DomainError('FORBIDDEN', 'No tenés permiso para exportar información.');
       if (operation === 'exports.preview')
         return previewExcel(this.database, payload, (op, input) =>
@@ -346,9 +398,13 @@ export class ServerRuntime implements Executor {
 
       try {
         return await exportExcel(this.database, payload, (op, input) =>
-          Object.hasOwn(OperationSchemas, op)
-            ? this.operations.execute(op, input, actor)
-            : this.app.dispatch(op, input, token),
+          actor.role === 'CONSULTANT' && op === 'settings.get'
+            ? this.database
+                .prepare('SELECT business_name AS businessName FROM business_settings WHERE id=1')
+                .get()
+            : Object.hasOwn(OperationSchemas, op)
+              ? this.operations.execute(op, input, actor)
+              : this.app.dispatch(op, input, token),
         );
       } finally {
         this.exportingExcel = false;
@@ -474,6 +530,18 @@ export class ServerRuntime implements Executor {
           })
           .immediate();
       return this.operations.execute(operation, payload, actor);
+    }
+
+    if (operation === 'funds.depositFromCash') {
+      return this.app.dispatch(operation, payload, token, this.terminal(token));
+    }
+
+    if (operation === 'commercialOrders.deliver') {
+      const input = RequestSchemas['commercialOrders.deliver'].parse(payload);
+      const terminalId = input.payments.some((payment) => payment.method === 'CASH')
+        ? this.terminal(token)
+        : undefined;
+      return this.app.dispatch(operation, input, token, terminalId);
     }
 
     if (operation === 'sales.complete')
@@ -609,3 +677,4 @@ export class ServerRuntime implements Executor {
     return { ...sale, ...row };
   }
 }
+import { RequestSchemas } from '../shared/requests';

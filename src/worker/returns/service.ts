@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { PeriodLockService } from '../accounts/period-locks';
+import { refundSalePayment } from '../funds/link-sale-payment';
 import type Database from 'better-sqlite3';
 import type { User } from '../../shared/auth';
 import { DomainError } from '../../shared/errors';
@@ -72,6 +74,16 @@ export class ReturnService {
     return {
       saleId: sale.id,
       saleNumber: sale.number,
+      requiresFundAccount: Boolean(
+        this.db
+          .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fund_movements'")
+          .get() &&
+        this.db
+          .prepare(
+            'SELECT 1 FROM fund_movements f JOIN sale_payments p ON p.id=f.sale_payment_id WHERE p.sale_id=? LIMIT 1',
+          )
+          .get(sale.id),
+      ),
       items: items.map((item) => ({
         saleItemId: item.id,
         productId: item.product_id,
@@ -148,6 +160,7 @@ export class ReturnService {
           month: '2-digit',
           day: '2-digit',
         }).format(new Date(now));
+        new PeriodLockService(this.db).assertOpen(date);
         const number = (
           this.db.prepare('SELECT COALESCE(MAX(number),0)+1 AS n FROM sale_returns').get() as {
             n: number;
@@ -195,6 +208,7 @@ export class ReturnService {
             : null;
         const accountOffsetCents = this.customers?.applyReturn(sale.id, totalCents) ?? 0;
         const refundCents = totalCents - accountOffsetCents;
+        const refundPaymentId = randomUUID();
         this.db
           .prepare(
             `INSERT INTO sales(id,number,original_sale_id,operation_key,payload_hash,input_json,status,reason,total_cents,cost_cents,actor_user_id,actor_name,created_at_utc,business_date,local_month,business_unit_id,business_unit_name,document_type)
@@ -254,7 +268,45 @@ export class ReturnService {
           .prepare(
             "INSERT INTO sale_payments(id,sale_id,method,amount_cents,position,change_cents,direction) VALUES (?,?,?,?,0,0,'REFUND')",
           )
-          .run(randomUUID(), id, input.refundMethod, refundCents);
+          .run(refundPaymentId, id, input.refundMethod, refundCents);
+        const treasury = this.db
+          .prepare("SELECT enabled FROM business_features WHERE feature_key='MANUAL_TREASURY'")
+          .get() as { enabled: number } | undefined;
+        const hasFunds = Boolean(
+          this.db
+            .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fund_movements'")
+            .get(),
+        );
+        const linked =
+          hasFunds &&
+          Boolean(
+            this.db
+              .prepare(
+                'SELECT 1 FROM fund_movements f JOIN sale_payments p ON p.id=f.sale_payment_id WHERE p.sale_id=? LIMIT 1',
+              )
+              .get(sale.id),
+          );
+        if (input.refundMethod === 'CASH' && input.fundAccountId)
+          throw new DomainError('VALIDATION', 'El efectivo se registra en caja.');
+        if (input.refundMethod !== 'CASH' && refundCents > 0 && (treasury?.enabled || linked)) {
+          if (!input.fundAccountId)
+            throw new DomainError('VALIDATION', 'Elegí una cuenta de fondos para el reintegro.');
+          refundSalePayment(
+            this.db,
+            {
+              accountId: input.fundAccountId,
+              amountCents: refundCents,
+              operationKey: `${input.operationKey}:refund`,
+              businessDate: date,
+              paymentId: refundPaymentId,
+            },
+            actor,
+          );
+        } else if (input.fundAccountId)
+          throw new DomainError(
+            'VALIDATION',
+            'No corresponde una cuenta de fondos para este reintegro.',
+          );
         this.db
           .prepare(
             "INSERT INTO sale_events(id,sale_id,kind,reason,actor_user_id,actor_name,created_at_utc) VALUES (?,?,'CONFIRMED',?,?,?,?)",

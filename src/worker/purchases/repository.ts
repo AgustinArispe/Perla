@@ -31,12 +31,21 @@ const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('
 export class PurchaseRepository {
   constructor(private readonly db: Database.Database) {}
 
+  private openingSum(direction: 'PAYABLE' | 'SUPPLIER_CREDIT'): string {
+    const available = this.db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='opening_balances'")
+      .get();
+    return available
+      ? `+ COALESCE((SELECT SUM(balance_cents) FROM opening_balances ob WHERE ob.party_id=s.id AND ob.direction='${direction}'),0)`
+      : '';
+  }
+
   supplier(id: string): Supplier {
     const row = this.db
       .prepare(
         `SELECT s.*, (SELECT MAX(received_at_utc) FROM purchases p WHERE p.supplier_id=s.id) AS last_purchase_at,
-          COALESCE((SELECT SUM(balance_cents) FROM supplier_payables sp WHERE sp.supplier_id=s.id AND sp.status='OPEN'),0) AS balance_cents,
-          COALESCE((SELECT SUM(amount_cents) FROM supplier_credits sc WHERE sc.supplier_id=s.id),0) AS credit_cents
+          COALESCE((SELECT SUM(balance_cents) FROM supplier_payables sp WHERE sp.supplier_id=s.id AND sp.status='OPEN'),0) ${this.openingSum('PAYABLE')} AS balance_cents,
+          COALESCE((SELECT SUM(amount_cents) FROM supplier_credits sc WHERE sc.supplier_id=s.id),0) ${this.openingSum('SUPPLIER_CREDIT')} AS credit_cents
          FROM suppliers s WHERE s.id=?`,
       )
       .get(id) as SupplierRow | undefined;
@@ -134,8 +143,8 @@ export class PurchaseRepository {
     const rows = this.db
       .prepare(
         `SELECT s.*, (SELECT MAX(received_at_utc) FROM purchases p WHERE p.supplier_id=s.id) AS last_purchase_at,
-          COALESCE((SELECT SUM(balance_cents) FROM supplier_payables sp WHERE sp.supplier_id=s.id AND sp.status='OPEN'),0) AS balance_cents,
-          COALESCE((SELECT SUM(amount_cents) FROM supplier_credits sc WHERE sc.supplier_id=s.id),0) AS credit_cents
+          COALESCE((SELECT SUM(balance_cents) FROM supplier_payables sp WHERE sp.supplier_id=s.id AND sp.status='OPEN'),0) ${this.openingSum('PAYABLE')} AS balance_cents,
+          COALESCE((SELECT SUM(amount_cents) FROM supplier_credits sc WHERE sc.supplier_id=s.id),0) ${this.openingSum('SUPPLIER_CREDIT')} AS credit_cents
          FROM suppliers s WHERE ${where}${after} ORDER BY s.search_name,s.id LIMIT ?`,
       )
       .all(...params, (input.limit ?? 20) + 1) as (SupplierRow & { search_name: string })[];

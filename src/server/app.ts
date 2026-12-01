@@ -6,6 +6,12 @@ import rateLimit from '@fastify/rate-limit';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Executor } from './runtime';
 import type { SessionGrant } from '../worker/auth/service';
+import { parseXlsxIsolated } from './xlsx-import';
+import { previewOpeningIsolated } from './opening-preview';
+import { ExcelRequestSchema } from '../shared/excel';
+import { SalesSearchSchema } from '../shared/sales';
+import { exportSelectedProducts } from './product-export';
+import { createReadStream } from 'node:fs';
 export async function createServer(
   config: {
     origin: string;
@@ -14,6 +20,8 @@ export async function createServer(
     logger?: false;
     csrfKey?: Buffer;
     sessionMaxLifetimeMs?: number;
+    databasePath?: string;
+    productExportWorkerPath?: string;
   },
   executor: Executor,
 ) {
@@ -54,6 +62,9 @@ export async function createServer(
     },
   });
   const csrf = (token: string) => createHmac('sha256', key).update(token).digest('hex');
+  let selectedProductsBusy = false;
+  let openingPreviewBusy = false;
+  let restoreInProgress = false;
   const options = {
     httpOnly: true,
     secure: config.production,
@@ -126,6 +137,7 @@ export async function createServer(
     DISK_FULL: 503,
     INTERNAL: 500,
   };
+  let xlsxBusy = false;
   function route(
     method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     url: string,
@@ -136,7 +148,13 @@ export async function createServer(
     app.route({
       method,
       url,
-      ...(operation === 'backups.upload' ? { bodyLimit: 128 * 1024 * 1024 } : {}),
+      ...(operation === 'backups.upload'
+        ? { bodyLimit: 128 * 1024 * 1024 }
+        : url === '/api/v1/openings/import/preview' ||
+            url === '/api/v1/parties/import/preview' ||
+            url === '/api/v1/import/xlsx/preview'
+          ? { bodyLimit: 29 * 1024 * 1024 }
+          : {}),
       config:
         operation === 'auth.login'
           ? {
@@ -162,8 +180,11 @@ export async function createServer(
             'stock.search',
             'stock.listLow',
             'stock.movements',
+            'lots.trace',
             'dashboard.monthly',
             'dashboard.compare',
+            'expenses.list',
+            'expenses.payments',
             'cash.current',
             'shifts.list',
             'shifts.details',
@@ -180,6 +201,13 @@ export async function createServer(
             'deliveryNotes.sources',
             'suppliers.search',
             'purchases.list',
+            'supplierInvoices.list',
+            'supplierInvoices.detail',
+            'supplierReturns.list',
+            'supplierReturns.detail',
+            'supplierReturns.creditHistory',
+            'commercialQuotes.list',
+            'commercialOrders.list',
             'customers.search',
             'transfers.list',
             'locations.summary',
@@ -190,8 +218,278 @@ export async function createServer(
         if (method === 'GET') z.strictObject({}).parse(req.body ?? {});
         if (['auth.logout', 'backups.create', 'backups.inspect'].includes(operation))
           z.strictObject({}).parse(req.body ?? {});
-        const token = req.cookies[name] ?? null,
+        const token = req.cookies[name] ?? null;
+        if (
+          operation === 'exports.excel' &&
+          config.databasePath &&
+          config.productExportWorkerPath
+        ) {
+          const parsed = ExcelRequestSchema.safeParse(req.body);
+          const salesEligible =
+            parsed.success &&
+            parsed.data.dataset === 'sales' &&
+            !parsed.data.selectedIds &&
+            Object.keys(parsed.data.filters).every((key) =>
+              ['fromDate', 'toDate', 'status', 'statuses', 'businessUnitId'].includes(key),
+            ) &&
+            SalesSearchSchema.safeParse({
+              ...(parsed.data.filters.fromDate && { fromDate: parsed.data.filters.fromDate }),
+              ...(parsed.data.filters.toDate && { toDate: parsed.data.filters.toDate }),
+              ...(parsed.data.filters.status && { status: parsed.data.filters.status }),
+              ...(parsed.data.filters.businessUnitId && {
+                businessUnitId: parsed.data.filters.businessUnitId,
+              }),
+              limit: 100,
+            }).success;
+          if (
+            parsed.success &&
+            ((parsed.data.dataset === 'products' && parsed.data.selectedIds) || salesEligible)
+          ) {
+            const status = await executor.request('auth.status', null, token);
+            if (!status.ok) return reply.code(statuses[status.error.code] ?? 401).send(status);
+            const user = (status.value as { user: { role: string } | null }).user;
+            const roles = salesEligible
+              ? ['OWNER', 'ADMIN', 'SUPERVISOR', 'CONSULTANT']
+              : ['OWNER', 'ADMIN', 'SUPERVISOR'];
+            if (!user || !roles.includes(user.role))
+              return reply.code(403).send({
+                ok: false,
+                error: {
+                  code: 'FORBIDDEN',
+                  message: 'No tenés permiso para exportar información.',
+                  retryable: false,
+                },
+              });
+            if (selectedProductsBusy || restoreInProgress)
+              return reply.code(409).send({
+                ok: false,
+                error: {
+                  code: 'DB_BUSY',
+                  message: 'Ya hay una exportación en curso.',
+                  retryable: true,
+                },
+              });
+            selectedProductsBusy = true;
+            const controller = new AbortController();
+            const onClose = () => {
+              if (!reply.raw.writableFinished) controller.abort();
+            };
+            reply.raw.once('close', onClose);
+            try {
+              const artifact = await exportSelectedProducts(
+                config.productExportWorkerPath,
+                config.databasePath,
+                parsed.data.selectedIds ?? [],
+                controller.signal,
+                salesEligible
+                  ? {
+                      ...(parsed.data.filters.fromDate && {
+                        fromDate: parsed.data.filters.fromDate,
+                      }),
+                      ...(parsed.data.filters.toDate && { toDate: parsed.data.filters.toDate }),
+                      ...(parsed.data.filters.status && { status: parsed.data.filters.status }),
+                      ...(parsed.data.filters.statuses && {
+                        statuses: parsed.data.filters.statuses,
+                      }),
+                      ...(parsed.data.filters.businessUnitId && {
+                        businessUnitId: parsed.data.filters.businessUnitId,
+                      }),
+                    }
+                  : undefined,
+                salesEligible ? parsed.data.selection : undefined,
+              );
+              if (controller.signal.aborted) {
+                await artifact.cleanup();
+                return;
+              }
+              const current = await executor.request('auth.status', null, token);
+              const currentUser = current.ok
+                ? (current.value as { user: { role: string } | null }).user
+                : null;
+              if (!currentUser || !roles.includes(currentUser.role)) {
+                await artifact.cleanup();
+                return reply.code(403).send({
+                  ok: false,
+                  error: {
+                    code: 'FORBIDDEN',
+                    message: 'La sesión ya no permite exportar.',
+                    retryable: false,
+                  },
+                });
+              }
+              const stream = createReadStream(artifact.filename);
+              reply.raw.once('close', () => {
+                if (!reply.raw.writableFinished) stream.destroy();
+              });
+              stream.once('close', () => {
+                void artifact.cleanup();
+              });
+              return reply
+                .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                .header(
+                  'content-disposition',
+                  `attachment; filename="perla-${salesEligible ? 'ventas' : 'productos'}.xlsx"`,
+                )
+                .send(stream);
+            } catch {
+              if (!controller.signal.aborted)
+                return reply.code(409).send({
+                  ok: false,
+                  error: {
+                    code: 'VALIDATION',
+                    message:
+                      'No se pudo exportar la selección. Revisá los productos e intentá de nuevo.',
+                    retryable: true,
+                  },
+                });
+              return;
+            } finally {
+              selectedProductsBusy = false;
+            }
+          }
+        }
+        if (operation === 'internal.openingCsv') {
+          const status = await executor.request('auth.status', null, token);
+          if (!status.ok) return reply.code(statuses[status.error.code] ?? 401).send(status);
+          const user = (status.value as { user: { role: string } | null }).user;
+          if (!user || !['OWNER', 'ADMIN'].includes(user.role))
+            return reply.code(403).send({
+              ok: false,
+              error: {
+                code: 'FORBIDDEN',
+                message: 'Solo el jefe puede importar datos.',
+                retryable: false,
+              },
+            });
+          const input = z
+            .strictObject({
+              contentBase64: z
+                .string()
+                .max(28 * 1024 * 1024)
+                .regex(/^[A-Za-z0-9+/]*={0,2}$/)
+                .refine((s) => s.length % 4 === 0),
+              mapping: z.strictObject({
+                externalId: z.string().min(1).max(200),
+                name: z.string().min(1).max(200),
+                direction: z.string().min(1).max(200),
+                amount: z.string().min(1).max(200),
+              }),
+            })
+            .parse(req.body);
+          if (openingPreviewBusy)
+            return reply.code(429).send({
+              ok: false,
+              error: {
+                code: 'VALIDATION',
+                message: 'Ya hay una importación en revisión.',
+                retryable: true,
+              },
+            });
+          openingPreviewBusy = true;
+          try {
+            const prepared = await previewOpeningIsolated(
+              Buffer.from(input.contentBase64, 'base64'),
+              input.mapping,
+            );
+            const result = await executor.request('internal.openingCsvPrepared', prepared, token);
+            if (!result.ok) return reply.code(statuses[result.error.code] ?? 409).send(result);
+            return result;
+          } catch {
+            return reply.code(400).send({
+              ok: false,
+              error: {
+                code: 'VALIDATION',
+                message: 'No se pudo procesar el archivo. Revisá el formato y sus límites.',
+                retryable: false,
+              },
+            });
+          } finally {
+            openingPreviewBusy = false;
+          }
+        }
+        if (operation === 'internal.xlsxPrepared') {
+          const status = await executor.request('auth.status', null, token);
+          if (!status.ok) return reply.code(statuses[status.error.code] ?? 401).send(status);
+          const user = (status.value as { user: { role: string } | null }).user;
+          if (!user || !['OWNER', 'ADMIN'].includes(user.role))
+            return reply.code(403).send({
+              ok: false,
+              error: {
+                code: 'FORBIDDEN',
+                message: 'Solo el jefe puede importar datos.',
+                retryable: false,
+              },
+            });
+          const input = z
+            .strictObject({
+              kind: z.enum(['parties', 'openings']),
+              contentBase64: z
+                .string()
+                .max(28 * 1024 * 1024)
+                .regex(/^[A-Za-z0-9+/]*={0,2}$/)
+                .refine((s) => s.length % 4 === 0),
+              mapping: z.record(z.string(), z.string()),
+            })
+            .parse(req.body);
+          if (xlsxBusy)
+            return reply.code(429).send({
+              ok: false,
+              error: {
+                code: 'VALIDATION',
+                message: 'Ya hay una importación en revisión.',
+                retryable: true,
+              },
+            });
+          xlsxBusy = true;
+          try {
+            const source = Buffer.from(input.contentBase64, 'base64');
+            const csv = await parseXlsxIsolated(source, input.mapping.externalId ?? '');
+            const parsed = await executor.request(
+              operation,
+              {
+                kind: input.kind,
+                sourceBase64: input.contentBase64,
+                csvBase64: csv.toString('base64'),
+                mapping: input.mapping,
+              },
+              token,
+            );
+            if (!parsed.ok) return reply.code(statuses[parsed.error.code] ?? 409).send(parsed);
+            return parsed;
+          } catch {
+            return reply.code(400).send({
+              ok: false,
+              error: {
+                code: 'VALIDATION',
+                message: 'No se pudo procesar el XLSX. Revisá el formato y sus límites.',
+                retryable: false,
+              },
+            });
+          } finally {
+            xlsxBusy = false;
+          }
+        }
+        if (
+          (operation === 'exports.excel' && (selectedProductsBusy || restoreInProgress)) ||
+          (operation === 'backups.restore' && (selectedProductsBusy || restoreInProgress))
+        )
+          return reply.code(409).send({
+            ok: false,
+            error: {
+              code: 'DB_BUSY',
+              message: 'Ya hay una exportación en curso.',
+              retryable: true,
+            },
+          });
+        if (operation === 'exports.excel') selectedProductsBusy = true;
+        if (operation === 'backups.restore') restoreInProgress = true;
+        let result;
+        try {
           result = await executor.request(operation, payload(req), token);
+        } finally {
+          if (operation === 'exports.excel') selectedProductsBusy = false;
+          if (operation === 'backups.restore') restoreInProgress = false;
+        }
         if (!result.ok) return reply.code(statuses[result.error.code] ?? 409).send(result);
         if (operation === 'auth.login') {
           const grant = result.value as SessionGrant;
@@ -355,10 +653,94 @@ export async function createServer(
   route('POST', '/api/v1/transfers', 'transfers.dispatch');
   route('POST', '/api/v1/transfers/receive', 'transfers.receive');
   route('POST', '/api/v1/transfers/cancel', 'transfers.cancel');
+  route('POST', '/api/v1/funds/accounts/list', 'funds.accounts');
+  route('POST', '/api/v1/funds/payment-accounts', 'funds.paymentAccounts');
+  route('POST', '/api/v1/funds/unlinked-payments', 'funds.unlinkedPayments');
+  route('POST', '/api/v1/funds/movements/list', 'funds.movements');
+  route('POST', '/api/v1/funds/open', 'funds.open');
+  route('POST', '/api/v1/funds/deposit-from-cash', 'funds.depositFromCash');
+  route('POST', '/api/v1/funds/link-payment', 'funds.linkPayment');
+  route('POST', '/api/v1/funds/transfer', 'funds.transfer');
+  route('POST', '/api/v1/funds/record', 'funds.record');
+  route('POST', '/api/v1/funds/charge', 'funds.charge');
+  route('POST', '/api/v1/funds/refund-charge', 'funds.refundCharge');
+  route('POST', '/api/v1/funds/reconcile', 'funds.reconcile');
+  route('POST', '/api/v1/funds/unreconcile', 'funds.unreconcile');
+  route('POST', '/api/v1/period-locks/status', 'periodLocks.status');
+  route('POST', '/api/v1/period-locks/close', 'periodLocks.close');
+  route('POST', '/api/v1/period-locks/reopen', 'periodLocks.reopen');
   route('GET', '/api/v1/purchases/draft', 'purchases.getDraft', () => null);
   route('PUT', '/api/v1/purchases/draft', 'purchases.saveDraft');
   route('POST', '/api/v1/purchases/draft/cancel', 'purchases.cancelDraft');
   route('GET', '/api/v1/purchases', 'purchases.list', (r) => ({ limit: 50, ...query(r) }));
+  route('GET', '/api/v1/supplier-invoices', 'supplierInvoices.list', query);
+  route('GET', '/api/v1/supplier-returns', 'supplierReturns.list', query);
+  route('GET', '/api/v1/supplier-returns/locations', 'supplierReturns.locations', () => ({}));
+  route('GET', '/api/v1/supplier-returns/detail', 'supplierReturns.detail', query);
+  route('GET', '/api/v1/supplier-returns/credit-history', 'supplierReturns.creditHistory', query);
+  route('POST', '/api/v1/supplier-returns', 'supplierReturns.create');
+  route('POST', '/api/v1/supplier-returns/cancel', 'supplierReturns.cancel');
+  route('POST', '/api/v1/supplier-returns/send', 'supplierReturns.send');
+  route('POST', '/api/v1/supplier-returns/credit', 'supplierReturns.credit');
+  route('POST', '/api/v1/supplier-returns/credit-balance', 'supplierReturns.creditBalance');
+  route(
+    'POST',
+    '/api/v1/supplier-returns/apply-credit-balance',
+    'supplierReturns.applyCreditBalance',
+  );
+  route(
+    'POST',
+    '/api/v1/supplier-returns/reverse-credit-application',
+    'supplierReturns.reverseCreditApplication',
+  );
+  route('POST', '/api/v1/supplier-returns/replacement', 'supplierReturns.replacement');
+  route('POST', '/api/v1/supplier-returns/nonfinancial', 'supplierReturns.nonfinancial');
+  route('POST', '/api/v1/supplier-returns/return-physical', 'supplierReturns.returnPhysical');
+  route('GET', '/api/v1/commercial-quotes', 'commercialQuotes.list', (r) => ({
+    ...query(r),
+    kind: 'QUOTE',
+  }));
+  route('POST', '/api/v1/commercial-quotes', 'commercialQuotes.create');
+  route('POST', '/api/v1/commercial-quotes/new-version', 'commercialQuotes.newVersion');
+  route('GET', '/api/v1/commercial-quotes/:id', 'commercialQuotes.detail', (r) => ({
+    id: params(r).id,
+  }));
+  route('POST', '/api/v1/commercial-quotes/accept', 'commercialQuotes.accept');
+  route('POST', '/api/v1/commercial-quotes/transition', 'commercialQuotes.transition');
+  route('GET', '/api/v1/commercial-orders', 'commercialOrders.list', (r) => ({
+    ...query(r),
+    kind: 'ORDER',
+  }));
+  route('POST', '/api/v1/commercial-orders', 'commercialOrders.create');
+  route('GET', '/api/v1/commercial-orders/locations', 'commercialOrders.locations', () => ({}));
+  route('GET', '/api/v1/commercial-orders/:id', 'commercialOrders.detail', (r) => ({
+    id: params(r).id,
+  }));
+  route('POST', '/api/v1/commercial-orders/confirm', 'commercialOrders.confirm');
+  route('POST', '/api/v1/commercial-orders/reduce-line', 'commercialOrders.reduceLine');
+  route('POST', '/api/v1/commercial-orders/cancel', 'commercialOrders.cancel');
+  route('POST', '/api/v1/commercial-orders/convert', 'commercialOrders.convert');
+  route('POST', '/api/v1/commercial-orders/reserve', 'commercialOrders.reserve');
+  route('POST', '/api/v1/commercial-orders/release', 'commercialOrders.release');
+  route('POST', '/api/v1/commercial-orders/deliver', 'commercialOrders.deliver');
+  route('GET', '/api/v1/supplier-invoices/detail', 'supplierInvoices.detail', query);
+  route('POST', '/api/v1/supplier-invoices', 'supplierInvoices.create');
+  route('POST', '/api/v1/supplier-invoices/match', 'supplierInvoices.match');
+  route('POST', '/api/v1/supplier-invoices/cost-review', 'supplierInvoices.costReview');
+  route(
+    'POST',
+    '/api/v1/supplier-invoices/inventory-valuation',
+    'supplierInvoices.inventoryValuation',
+  );
+  route('POST', '/api/v1/supplier-invoices/inventory-group', 'supplierInvoices.inventoryGroup');
+  route('POST', '/api/v1/supplier-invoices/period-adjustment', 'supplierInvoices.periodAdjustment');
+  route(
+    'POST',
+    '/api/v1/supplier-invoices/pending-inventory-group',
+    'supplierInvoices.pendingInventoryGroup',
+  );
+  route('POST', '/api/v1/supplier-invoices/reverse', 'supplierInvoices.reverse');
+  route('POST', '/api/v1/supplier-invoices/receive', 'supplierInvoices.receive');
   route('POST', '/api/v1/purchases', 'purchases.receive');
   route('GET', '/api/v1/purchases/by-key/:key', 'purchases.findByReceiptKey', (r) => ({
     receiptKey: params(r).key,
@@ -381,8 +763,55 @@ export async function createServer(
     productId: params(r).id,
   }));
   route('GET', '/api/v1/dashboard/monthly', 'dashboard.monthly', query);
+  route('GET', '/api/v1/expenses', 'expenses.list', query);
+  route('POST', '/api/v1/installments/schedule', 'installments.schedule');
+  route('POST', '/api/v1/presentations/list', 'presentations.list');
+  route('POST', '/api/v1/presentations/save', 'presentations.save');
+  route('POST', '/api/v1/price-lists/list', 'priceLists.list');
+  route('POST', '/api/v1/price-lists/detail', 'priceLists.detail');
+  route('POST', '/api/v1/price-lists/save', 'priceLists.save');
+  route('POST', '/api/v1/price-lists/assign', 'priceLists.assign');
+  route('POST', '/api/v1/installments/list', 'installments.list');
+  route('POST', '/api/v1/customer-advances/receive', 'customerAdvances.receive');
+  route('POST', '/api/v1/customer-advances/apply', 'customerAdvances.apply');
+  route('POST', '/api/v1/customer-advances/refund', 'customerAdvances.refund');
+  route('POST', '/api/v1/customer-advances/reverse', 'customerAdvances.reverse');
+  route('POST', '/api/v1/customer-advances/summary', 'customerAdvances.summary');
+  route('POST', '/api/v1/customer-advances/list', 'customerAdvances.list');
+  route('POST', '/api/v1/customer-advances/history', 'customerAdvances.history');
+  route('POST', '/api/v1/supplier-advances/receive', 'supplierAdvances.receive');
+  route('POST', '/api/v1/supplier-advances/apply', 'supplierAdvances.apply');
+  route('POST', '/api/v1/supplier-advances/refund', 'supplierAdvances.refund');
+  route('POST', '/api/v1/supplier-advances/reverse', 'supplierAdvances.reverse');
+  route('POST', '/api/v1/supplier-advances/summary', 'supplierAdvances.summary');
+  route('POST', '/api/v1/supplier-advances/list', 'supplierAdvances.list');
+  route('POST', '/api/v1/supplier-advances/history', 'supplierAdvances.history');
+  route('POST', '/api/v1/expenses', 'expenses.post');
+  route('POST', '/api/v1/expenses/pay', 'expenses.pay');
+  route('POST', '/api/v1/expenses/refund-payment', 'expenses.refundPayment');
+  route('GET', '/api/v1/expenses/payments', 'expenses.payments', query);
+  route('GET', '/api/v1/expenses/categories', 'expenses.categories', query);
+  route('PUT', '/api/v1/expenses/categories', 'expenses.saveCategories');
+  route('POST', '/api/v1/expenses/reverse', 'expenses.reverse');
   route('GET', '/api/v1/dashboard/comparison', 'dashboard.compare', query);
   route('POST', '/api/v1/control', 'control.execute');
+  route('POST', '/api/v1/import/xlsx/preview', 'internal.xlsxPrepared');
+  route('POST', '/api/v1/openings/import/preview', 'internal.openingCsv');
+  route('POST', '/api/v1/openings/import/commit', 'control.execute', (r) => ({
+    area: 'operations',
+    action: 'openingImportCommit',
+    input: r.body,
+  }));
+  route('POST', '/api/v1/parties/import/preview', 'control.execute', (r) => ({
+    area: 'operations',
+    action: 'partyImportPreview',
+    input: r.body,
+  }));
+  route('POST', '/api/v1/parties/import/commit', 'control.execute', (r) => ({
+    area: 'operations',
+    action: 'partyImportCommit',
+    input: r.body,
+  }));
   route('POST', '/api/v1/control/export', 'control.export');
   route('POST', '/api/v1/control/export-preview', 'control.exportPreview');
   route('GET', '/api/v1/notifications', 'notifications.list', () => null);
@@ -404,6 +833,11 @@ export async function createServer(
   route('GET', '/api/v1/products/:id/lots', 'lots.status', (r) => ({
     productId: params(r).id,
   }));
+  route('GET', '/api/v1/lots/:id/trace', 'lots.trace', (r) => ({
+    ...query(r),
+    lotId: params(r).id,
+    limit: Number(query(r).limit ?? 50),
+  }));
   route('POST', '/api/v1/products/:id/lots/enable', 'lots.enable', (r) => ({
     productId: params(r).id,
   }));
@@ -419,6 +853,7 @@ export async function createServer(
     ['GET', 'settings', 'settings.get'],
     ['PUT', 'settings', 'settings.save'],
     ['GET', 'settings/features', 'settings.features.get'],
+    ['POST', 'settings/features/preview', 'settings.features.preview'],
     ['PUT', 'settings/features', 'settings.features.save'],
     ['GET', 'terminals/active', 'terminals.active'],
     ['GET', 'terminals', 'terminals.list'],

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export const RoleSchema = z.enum(['SELLER', 'SUPERVISOR', 'OWNER', 'ADMIN']);
+export const RoleSchema = z.enum(['SELLER', 'SUPERVISOR', 'OWNER', 'ADMIN', 'CONSULTANT']);
 export type Role = z.infer<typeof RoleSchema>;
 const username = z
   .string()

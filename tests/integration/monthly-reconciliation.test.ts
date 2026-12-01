@@ -11,6 +11,58 @@ import { SalesService } from '../../src/worker/sales/service';
 import { MonthlyReports } from '../../src/worker/reports/queries';
 import { AuthService } from '../../src/worker/auth/service';
 import { CostService } from '../../src/worker/costs/service';
+it('ranking conserva el último nombre histórico con caracteres especiales y ventas del mismo día', () => {
+  const db = openDatabase(':memory:');
+  try {
+    const catalog = new CatalogRepository(db);
+    const sales = new SalesService(
+      db,
+      catalog,
+      new StockService(db, catalog),
+      new DraftRepository(db),
+    );
+    const p = catalog.save({
+      sku: 'RANK',
+      barcode: null,
+      name: 'Original',
+      category: null,
+      saleUnit: 'UNIT',
+      priceCents: 100,
+      active: true,
+      trackStock: false,
+      minStockBase: 0,
+    });
+    const sell = () =>
+      sales.complete({
+        checkoutKey: randomUUID(),
+        lines: [
+          {
+            lineId: randomUUID(),
+            productId: p.id,
+            expectedPriceCents: p.priceCents,
+            expectedProductRevision: p.revision,
+            quantityBase: 1,
+          },
+        ],
+        discount: { type: 'NONE' },
+        payments: [{ method: 'DEBIT', amountCents: 100 }],
+      });
+    const first = sell();
+    const second = sell();
+    db.prepare('UPDATE sale_items SET name=? WHERE sale_id=?').run('Primero !', first.id);
+    db.prepare('UPDATE sale_items SET name=? WHERE sale_id=?').run('Último ! 🐟', second.id);
+    const reports = new MonthlyReports(db);
+    expect(reports.month(first.localMonth).rankings.revenue[0]).toMatchObject({
+      productId: p.id,
+      name: 'Último ! 🐟',
+      quantityBase: 2,
+      netCents: 200,
+    });
+    expect(reports.month(first.localMonth).rankings.revenue[0]?.name).toBe('Último ! 🐟');
+  } finally {
+    db.close();
+  }
+});
 it('concilia descuentos, aplicado sin vuelto, KG separado y anulaciones del mes original', () => {
   const db = openDatabase(':memory:');
   try {
@@ -46,7 +98,9 @@ it('concilia descuentos, aplicado sin vuelto, KG separado y anulaciones del mes 
     });
     const costs = new CostService(db);
     costs.setReference({ productId: k.id, unitCostCents: 600000, expectedRevision: 0 }, owner);
-    db.prepare('WITH input(id,method,rate,covered,rev,effective,actor,name) AS (VALUES(?,?,?,?,?,?,?,?)) UPDATE products SET (cost_method,cost_rate_micros_per_base,cost_covered_quantity_base,cost_revision,cost_effective_at_utc,cost_actor_user_id,cost_actor_name)=(SELECT method,rate,covered,rev,effective,actor,name FROM input) WHERE id=(SELECT id FROM input)').run(
+    db.prepare(
+      'WITH input(id,method,rate,covered,rev,effective,actor,name) AS (VALUES(?,?,?,?,?,?,?,?)) UPDATE products SET (cost_method,cost_rate_micros_per_base,cost_covered_quantity_base,cost_revision,cost_effective_at_utc,cost_actor_user_id,cost_actor_name)=(SELECT method,rate,covered,rev,effective,actor,name FROM input) WHERE id=(SELECT id FROM input)',
+    ).run(
       p.id,
       'WEIGHTED_AVERAGE',
       400000000,
@@ -208,9 +262,10 @@ it('ubica devoluciones entre meses en el período del movimiento y conserva cost
     db.prepare(
       "UPDATE sales SET business_date=?,local_month=? WHERE id=? AND document_type='RETURN'",
     ).run('2026-10-03', '2026-10', returned.id);
-    db.prepare(
-      "UPDATE sale_events SET created_at_utc=? WHERE sale_id=? AND kind='CONFIRMED'",
-    ).run('2026-10-03T15:00:00Z', returned.id);
+    db.prepare("UPDATE sale_events SET created_at_utc=? WHERE sale_id=? AND kind='CONFIRMED'").run(
+      '2026-10-03T15:00:00Z',
+      returned.id,
+    );
     db.prepare("UPDATE sale_events SET created_at_utc=? WHERE kind<>'CONFIRMED'").run(
       '2026-09-15T12:00:00Z',
     );

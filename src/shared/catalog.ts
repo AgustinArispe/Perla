@@ -149,6 +149,13 @@ export const DraftBodySchema = z.strictObject({
         quantityBase: z.number().int().min(1).max(MAX_QUANTITY),
         expectedProductRevision: z.number().int().min(1),
         expectedPriceCents: z.number().int().min(1).max(MAX_MONEY),
+        presentation: z
+          .strictObject({
+            id: IdSchema,
+            expectedRevision: z.number().int().positive(),
+            count: z.number().int().min(1).max(MAX_QUANTITY),
+          })
+          .optional(),
         nameSnapshot: z.string().min(2).max(140).optional(),
         unitSnapshot: z.enum(['UNIT', 'KG']).optional(),
       }),

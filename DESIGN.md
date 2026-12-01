@@ -78,3 +78,7 @@ El Resumen mensual usa número grande, etiqueta clara y contexto breve. Gráfico
 Los diálogos preservan la página de origen bajo un scrim navy. Tienen header y acciones alcanzables, cierre explícito, Escape, foco protegido y retorno al disparador. En móvil respetan márgenes de 8–16 px y scroll interno.
 
 La referencia reutilizable vive en la skill personal `pulse-visual-language`; marca, vocabulario y flujos pertenecen a Perla Negra y no se copian del CRM fuente.
+
+## Inicio como menú — 17 de noviembre de 2026
+
+Inicio muestra únicamente accesos de navegación. Reutiliza las entradas autorizadas del sidebar, agrupadas por tarea, con búsqueda, descripciones y accesos a sus pestañas. No muestra métricas, saldos ni pendientes y no consulta el resumen operativo. Conserva la identidad petróleo, arena y latón, superficies suaves y controles táctiles; los agregados aparecen según plan, configuración y permisos.

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { PeriodLockService } from '../accounts/period-locks';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { normalizeSearch } from '../../domain/values';
@@ -150,6 +151,10 @@ export class StockService {
       .transaction(() => {
         const previous = this.ledger.replay(input.operationKey, hash);
         if (previous) return previous;
+        const businessDate = new Intl.DateTimeFormat('sv-SE', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+        }).format(new Date());
+        new PeriodLockService(this.db).assertOpen(businessDate);
         const current = this.get(input.productId);
         if (!current.trackStock)
           throw new DomainError(
@@ -208,6 +213,7 @@ export class StockService {
           operationKey: input.operationKey,
           hash,
           result,
+          physicalCount: counted,
         });
         return result;
       })

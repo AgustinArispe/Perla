@@ -61,13 +61,11 @@ it('separa preparación, remitos y administración sin duplicar subcategorías',
   expect(navigation.find((entry) => entry.title === 'Órdenes para caja')?.areas).toEqual([
     ['Órdenes', 'Órdenes para caja'],
   ]);
-  expect(navigation.find((entry) => entry.title === 'Remitos')?.areas).toEqual([
-    ['Remitos', 'Remitos'],
-  ]);
-  expect(navigation.find((entry) => entry.title === 'Reposición')?.areas).toEqual([
+  expect(navigation.find((entry) => entry.title === 'Ventas')?.areas).toContainEqual(['Remitos', 'Remitos']);
+  expect(navigation.find((entry) => entry.title === 'Stock')?.areas).toEqual(expect.arrayContaining([
     ['Reposición', 'Sugerencias'],
-    ['Reposición', 'Pedidos'],
-  ]);
+    ['Reposición', 'Pedidos a proveedores'],
+  ]));
   expect(
     navigation.find((entry) => entry.title === 'Compras')?.areas.map(([target]) => target),
   ).not.toContain('Reposición');

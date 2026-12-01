@@ -1,0 +1,586 @@
+import { useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatMoney, parseArs } from '../../../domain/values';
+import type { Expense } from '../../../shared/expenses';
+import type { WebSession } from '../../../shared/web';
+import type { RegisterShift } from '../../../shared/frontend-operations';
+import { errorMessage } from '../../api';
+import { webValue } from '../../web-client';
+import { useRememberedState } from '../../components/useRememberedState';
+
+const today = () =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+    new Date(),
+  );
+export function ExpensesPanel({ historyOnly = false }: { historyOnly?: boolean }) {
+  const client = useQueryClient();
+  const [postKey, setPostKey] = useRememberedState(
+    'expenses-draft',
+    'operationKey',
+    crypto.randomUUID(),
+  );
+  const payKey = useRef(crypto.randomUUID());
+  const [date, setDate] = useRememberedState('expenses-draft', 'date', today()),
+    [category, setCategory] = useRememberedState('expenses-draft', 'category', ''),
+    [description, setDescription] = useRememberedState('expenses-draft', 'description', ''),
+    [reference, setReference] = useRememberedState('expenses-draft', 'reference', ''),
+    [amount, setAmount] = useRememberedState('expenses-draft', 'amount', '');
+  const [paymentId, setPaymentId] = useState(''),
+    [paymentAmount, setPaymentAmount] = useState('');
+  const [method, setMethod] = useRememberedState<
+    'CASH' | 'TRANSFER' | 'DEBIT' | 'CREDIT' | 'OTHER'
+  >('expenses-draft', 'method', 'TRANSFER');
+  const [payNow, setPayNow] = useRememberedState('expenses-draft', 'payNow', false);
+  const [newCategory, setNewCategory] = useState('');
+  const [historyId, setHistoryId] = useState('');
+  const [paymentCursors, setPaymentCursors] = useState<{ cursorAt: string; cursorId: string }[]>(
+    [],
+  );
+  const paymentCursor = paymentCursors.at(-1);
+  const [refundId, setRefundId] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const refundKey = useRef(crypto.randomUUID());
+  const [error, setError] = useState(''),
+    [busy, setBusy] = useState(false);
+  const [reversingId, setReversingId] = useState(''),
+    [reason, setReason] = useState('');
+  const [cursors, setCursors] = useState<{ cursorDate: string; cursorId: string }[]>([]);
+  const cursor = cursors.at(-1);
+  const from = `${date.slice(0, 7)}-01`,
+    to = /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0))
+          .toISOString()
+          .slice(0, 10)
+      : '';
+  const expenses = useQuery({
+    queryKey: ['expenses', from, to, cursor],
+    queryFn: () =>
+      webValue<{ items: Expense[]; nextCursor: { cursorDate: string; cursorId: string } | null }>(
+        `/expenses?${new URLSearchParams({ from, to, ...(cursor ?? {}) })}`,
+      ),
+    enabled: /^\d{4}-\d{2}-\d{2}$/.test(date),
+    retry: false,
+  });
+  const categories = useQuery({
+    queryKey: ['expenses', 'categories'],
+    enabled: !historyOnly,
+    queryFn: () =>
+      webValue<{ revision: number; categories: { key: string; name: string; active: boolean }[] }>(
+        '/expenses/categories',
+      ),
+  });
+  const saveCategories = async (next: { key: string; name: string; active: boolean }[]) => {
+    if (!categories.data) return;
+    setBusy(true);
+    setError('');
+    try {
+      await webValue('/expenses/categories', 'PUT', {
+        expectedRevision: categories.data.revision,
+        categories: next,
+      });
+      await categories.refetch();
+      setNewCategory('');
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const session = useQuery({
+    queryKey: ['web-session'],
+    queryFn: () => webValue<WebSession>('/auth/session'),
+    enabled: method === 'CASH' && (!!paymentId || payNow || !!refundId),
+    retry: false,
+  });
+  const shift = useQuery({
+    queryKey: ['cash', 'current', session.data?.terminalId],
+    queryFn: () =>
+      webValue<RegisterShift | null>(`/cash/current?terminalId=${session.data?.terminalId}`),
+    enabled:
+      method === 'CASH' && !!session.data?.terminalId && (!!paymentId || payNow || !!refundId),
+    retry: false,
+  });
+  const payments = useQuery({
+    queryKey: ['expenses', 'payments', historyId, paymentCursor],
+    queryFn: () =>
+      webValue<{
+        items: {
+          id: string;
+          businessDate: string;
+          method: typeof method;
+          amountCents: number;
+          refundDate: string | null;
+          refundReason: string | null;
+        }[];
+        nextCursor: { cursorAt: string; cursorId: string } | null;
+      }>(
+        `/expenses/payments?${new URLSearchParams({ expenseId: historyId, ...(paymentCursor ?? {}) })}`,
+      ),
+    enabled: !!historyId,
+  });
+  const refund = async (expense: Expense) => {
+    setBusy(true);
+    setError('');
+    try {
+      if (method === 'CASH' && !shift.data)
+        throw new Error('Abrí tu caja para registrar el reintegro en efectivo.');
+      await webValue('/expenses/refund-payment', 'POST', {
+        paymentId: refundId,
+        operationKey: refundKey.current,
+        expectedRevision: expense.revision,
+        businessDate: today(),
+        reason: refundReason,
+        ...(method === 'CASH' ? { shiftId: shift.data!.id } : {}),
+      });
+      refundKey.current = crypto.randomUUID();
+      setRefundId('');
+      setRefundReason('');
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const refresh = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['expenses'] }),
+      client.invalidateQueries({ queryKey: ['dashboard'] }),
+    ]);
+  };
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const cents = parseArs(amount);
+      if (cents <= 0) throw new Error('Ingresá un importe mayor a cero.');
+      if (payNow && method === 'CASH' && !shift.data)
+        throw new Error('Abrí tu caja para pagar en efectivo.');
+      await webValue('/expenses', 'POST', {
+        operationKey: postKey,
+        businessDate: date,
+        category,
+        description,
+        ...(reference.trim() ? { reference: reference.trim() } : {}),
+        amountCents: cents,
+        ...(payNow
+          ? {
+              payment: {
+                businessDate: today(),
+                method,
+                amountCents: cents,
+                ...(method === 'CASH' ? { shiftId: shift.data!.id } : {}),
+              },
+            }
+          : {}),
+      });
+      setPostKey(crypto.randomUUID());
+      setAmount('');
+      setDescription('');
+      setReference('');
+      setPayNow(false);
+      setCursors([]);
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pay = async (expense: Expense) => {
+    setBusy(true);
+    setError('');
+    try {
+      const cents = parseArs(paymentAmount);
+      if (cents <= 0) throw new Error('Ingresá un importe mayor a cero.');
+      if (method === 'CASH' && !shift.data) throw new Error('Abrí tu caja para pagar en efectivo.');
+      await webValue('/expenses/pay', 'POST', {
+        expenseId: expense.id,
+        expectedRevision: expense.revision,
+        operationKey: payKey.current,
+        businessDate: today(),
+        method,
+        amountCents: cents,
+        ...(method === 'CASH' ? { shiftId: shift.data!.id } : {}),
+      });
+      payKey.current = crypto.randomUUID();
+      setPaymentId('');
+      setPaymentAmount('');
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const reverse = async (expense: Expense) => {
+    setBusy(true);
+    setError('');
+    try {
+      await webValue('/expenses/reverse', 'POST', {
+        id: expense.id,
+        expectedRevision: expense.revision,
+        reason,
+      });
+      setReversingId('');
+      setReason('');
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="dashboard-panel" aria-label="Gastos operativos">
+      <h2>Gastos operativos</h2>
+      {historyOnly ? (
+        <p>El módulo está desactivado. Podés consultar y corregir gastos existentes.</p>
+      ) : (
+        <p>Registrá el gasto en el mes que corresponde; podés pagarlo después.</p>
+      )}
+      {historyOnly && (
+        <label>
+          Mes de consulta{' '}
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setCursors([]);
+            }}
+          />
+        </label>
+      )}
+      {!historyOnly && (
+        <>
+          <form onSubmit={(event) => void submit(event)}>
+            <label>
+              Fecha{' '}
+              <input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setCursors([]);
+                }}
+              />
+            </label>{' '}
+            <label>
+              Categoría{' '}
+              <input
+                required
+                list="expense-categories"
+                maxLength={100}
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              />
+            </label>{' '}
+            <datalist id="expense-categories">
+              {categories.data?.categories
+                .filter((c) => c.active)
+                .map((c) => (
+                  <option key={c.key} value={c.name} />
+                ))}
+            </datalist>
+            <label>
+              Descripción{' '}
+              <input
+                required
+                maxLength={240}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>{' '}
+            <label>
+              Referencia de comprobante{' '}
+              <input
+                maxLength={240}
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </label>{' '}
+            <label>
+              Importe{' '}
+              <input
+                required
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>{' '}
+            <label>
+              <input
+                type="checkbox"
+                checked={payNow}
+                onChange={(e) => setPayNow(e.target.checked)}
+              />{' '}
+              Pagar ahora
+            </label>{' '}
+            {payNow && (
+              <label>
+                Medio de pago{' '}
+                <select value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+                  <option value="TRANSFER">Transferencia</option>
+                  <option value="CASH">Efectivo</option>
+                  <option value="DEBIT">Débito</option>
+                  <option value="CREDIT">Crédito</option>
+                  <option value="OTHER">Otro</option>
+                </select>
+              </label>
+            )}{' '}
+            <button type="submit" disabled={busy}>
+              Registrar gasto
+            </button>
+          </form>
+          <details>
+            <summary>Administrar categorías</summary>
+            <p>Las categorías archivadas se conservan en los gastos anteriores.</p>
+            {categories.data?.categories.map((c) => (
+              <div key={c.key}>
+                {c.name} · {c.active ? 'Activa' : 'Archivada'}{' '}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void saveCategories(
+                      categories.data!.categories.map((item) =>
+                        item.key === c.key ? { ...item, active: !item.active } : item,
+                      ),
+                    )
+                  }
+                >
+                  {c.active ? 'Archivar' : 'Activar'}
+                </button>
+              </div>
+            ))}
+            <label>
+              Nueva categoría{' '}
+              <input
+                value={newCategory}
+                maxLength={100}
+                onChange={(e) => setNewCategory(e.target.value)}
+              />
+            </label>{' '}
+            <button
+              type="button"
+              disabled={busy || !newCategory.trim() || !categories.data}
+              onClick={() =>
+                void saveCategories([
+                  ...(categories.data?.categories ?? []),
+                  { key: crypto.randomUUID(), name: newCategory.trim(), active: true },
+                ])
+              }
+            >
+              Agregar categoría
+            </button>
+          </details>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {expenses.isError && <p role="alert">{errorMessage(expenses.error)}</p>}
+      {expenses.data?.items.map((expense) => (
+        <article key={expense.id}>
+          <p>
+            <strong>{expense.description}</strong> · {expense.category} · {expense.businessDate} ·{' '}
+            {formatMoney(expense.amountCents)} ·{' '}
+            {expense.status === 'REVERSED'
+              ? 'Revertido'
+              : `Pendiente ${formatMoney(expense.balanceCents)}`}
+            {expense.reference ? ` · ${expense.reference}` : ''}
+          </p>
+          {!historyOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                setCategory(expense.category);
+                setDescription(expense.description);
+                setAmount(
+                  `${Math.floor(expense.amountCents / 100)},${String(expense.amountCents % 100).padStart(2, '0')}`,
+                );
+                setDate(today());
+                setPayNow(false);
+                setPostKey(crypto.randomUUID());
+                setError('');
+              }}
+            >
+              Duplicar como borrador
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setHistoryId(historyId === expense.id ? '' : expense.id);
+              setPaymentCursors([]);
+              setRefundId('');
+            }}
+          >
+            Ver pagos
+          </button>
+          {historyId === expense.id && (
+            <div>
+              {payments.isError && <p role="alert">{errorMessage(payments.error)}</p>}
+              {payments.data?.items.map((payment) => (
+                <div key={payment.id}>
+                  {payment.businessDate} · {payment.method} · {formatMoney(payment.amountCents)}{' '}
+                  {payment.refundDate &&
+                    `· Reintegrado ${payment.refundDate}: ${payment.refundReason}`}
+                  {!payment.refundDate && expense.status === 'POSTED' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRefundId(payment.id);
+                        setMethod(payment.method);
+                        setRefundReason('');
+                        refundKey.current = crypto.randomUUID();
+                      }}
+                    >
+                      Registrar reintegro
+                    </button>
+                  )}
+                  {refundId === payment.id && (
+                    <div>
+                      <p>Confirmá sólo cuando el dinero haya sido reintegrado.</p>
+                      <label>
+                        Motivo{' '}
+                        <input
+                          value={refundReason}
+                          onChange={(e) => setRefundReason(e.target.value)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={busy || refundReason.trim().length < 3}
+                        onClick={() => void refund(expense)}
+                      >
+                        Confirmar reintegro
+                      </button>
+                      <button type="button" onClick={() => setRefundId('')}>
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {paymentCursors.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentCursors((current) => current.slice(0, -1))}
+                >
+                  Pagos anteriores
+                </button>
+              )}
+              {payments.data?.nextCursor && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPaymentCursors((current) => [...current, payments.data!.nextCursor!])
+                  }
+                >
+                  Más pagos
+                </button>
+              )}
+            </div>
+          )}
+          {expense.status === 'POSTED' && expense.balanceCents > 0 && paymentId !== expense.id && (
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentId(expense.id);
+                payKey.current = crypto.randomUUID();
+                setPaymentAmount('');
+              }}
+            >
+              Registrar pago
+            </button>
+          )}
+          {expense.status === 'POSTED' &&
+            expense.balanceCents === expense.amountCents &&
+            reversingId !== expense.id && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReversingId(expense.id);
+                  setReason('');
+                }}
+              >
+                Revertir gasto
+              </button>
+            )}
+          {reversingId === expense.id && (
+            <div>
+              <label>
+                Motivo de reversión{' '}
+                <input
+                  value={reason}
+                  minLength={3}
+                  maxLength={240}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </label>{' '}
+              <button
+                type="button"
+                disabled={busy || reason.trim().length < 3}
+                onClick={() => void reverse(expense)}
+              >
+                Confirmar reversión
+              </button>{' '}
+              <button type="button" onClick={() => setReversingId('')}>
+                Cancelar reversión
+              </button>
+            </div>
+          )}
+          {paymentId === expense.id && (
+            <div>
+              <label>
+                Importe{' '}
+                <input
+                  inputMode="decimal"
+                  value={paymentAmount}
+                  onChange={(e) => setPaymentAmount(e.target.value)}
+                />
+              </label>{' '}
+              <label>
+                Medio{' '}
+                <select value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+                  <option value="TRANSFER">Transferencia</option>
+                  <option value="CASH">Efectivo</option>
+                  <option value="DEBIT">Débito</option>
+                  <option value="CREDIT">Crédito</option>
+                  <option value="OTHER">Otro</option>
+                </select>
+              </label>{' '}
+              <button type="button" disabled={busy} onClick={() => void pay(expense)}>
+                Confirmar pago
+              </button>{' '}
+              <button type="button" disabled={busy} onClick={() => setPaymentId('')}>
+                Cancelar
+              </button>
+            </div>
+          )}
+        </article>
+      ))}
+      <div aria-label="Páginas de gastos">
+        <button
+          type="button"
+          disabled={!cursors.length}
+          onClick={() => setCursors(cursors.slice(0, -1))}
+        >
+          Anterior
+        </button>{' '}
+        <span>Página {cursors.length + 1}</span>{' '}
+        <button
+          type="button"
+          disabled={!expenses.data?.nextCursor}
+          onClick={() => {
+            if (expenses.data?.nextCursor) setCursors([...cursors, expenses.data.nextCursor]);
+          }}
+        >
+          Siguiente
+        </button>
+      </div>
+    </section>
+  );
+}
