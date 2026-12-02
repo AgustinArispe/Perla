@@ -36,7 +36,17 @@ export class CommercialOrderQueries {
       .all(validId);
     if (lines.length > 100)
       throw new DomainError('VALIDATION', 'El documento supera el límite de renglones.');
-    return { document, lines };
+    const deliveries = this.db.prepare(
+      `SELECT s.id,s.number,s.business_date AS date,s.status,s.total_cents AS totalCents,
+        n.id AS noteId,n.number AS noteNumber,COALESCE(a.balance_cents,0) AS balanceCents
+        FROM sales s LEFT JOIN delivery_notes n ON n.sale_id=s.id AND n.status<>'CANCELLED'
+        LEFT JOIN customer_receivables a ON a.sale_id=s.id
+        WHERE s.document_type='SALE' AND s.id IN (
+          SELECT i.sale_id FROM sale_items i JOIN commercial_lines l ON l.id=i.commercial_line_id
+          WHERE l.document_id=?
+        ) ORDER BY s.business_date,s.number`,
+    ).all(validId);
+    return { document, lines, ...(deliveries.length ? { deliveries } : {}) };
   }
   list(raw: z.input<typeof listSchema>, actor: User) {
     if (!actor.active || !['OWNER', 'ADMIN', 'SUPERVISOR'].includes(actor.role))

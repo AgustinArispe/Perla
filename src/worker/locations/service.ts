@@ -9,6 +9,9 @@ import {
   TransferDispatchSchema,
   TransferListSchema,
   TransferReceiveSchema,
+  TransferRequestSchema,
+  TransferRequestCloseSchema,
+  type StockTransferRequest,
   type Location,
   type LocationSaveInput,
   type StockTransfer,
@@ -18,7 +21,7 @@ import {
 } from '../../shared/locations';
 import { TerminalLocationSchema } from '../../shared/locations';
 import { stockState } from '../../domain/inventory';
-import type { LocationSummary, LocationSummaryRequest } from '../../shared/location-reports';
+import type { LocationPerformance, LocationSummary, LocationSummaryRequest } from '../../shared/location-reports';
 import { CatalogRepository } from '../products/repository';
 import { StockRepository } from '../stock/repository';
 import { PeriodLockService } from '../accounts/period-locks';
@@ -30,6 +33,16 @@ const currentBusinessDate = () =>
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+
+export function mayOperateLocation(actor: User, locationId: string): boolean {
+  return actor.role === 'OWNER' || actor.role === 'ADMIN' || !actor.locationIds?.length ||
+    actor.locationIds.includes(locationId);
+}
+
+function requireLocation(actor: User, locationId: string): void {
+  if (!mayOperateLocation(actor, locationId))
+    throw new DomainError('FORBIDDEN', 'Tu usuario no tiene permiso para operar en esta ubicación.');
+}
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -53,7 +66,8 @@ export class LocationTransferService {
     query: string;
     limit: number;
     offset: number;
-  }): import('../../shared/locations').LocationInventory {
+  }, actor?: User): import('../../shared/locations').LocationInventory {
+    if (actor) requireLocation(actor, input.locationId);
     this.location(input.locationId);
     const pattern = `%${normalizeSearch(input.query).replace(/[\\%_]/g, (value) => `\\${value}`)}%`;
     const where =
@@ -79,39 +93,68 @@ export class LocationTransferService {
     return { total, items };
   }
 
-  listLocations(): Location[] {
+  listLocations(actor?: User): Location[] {
     return (
       this.db
         .prepare(
-          'SELECT id,name,code,active,is_default AS isDefault,revision FROM locations ORDER BY is_default DESC,name',
+          'SELECT id,name,code,active,is_default AS isDefault,revision,kind,requests_enabled AS requestsEnabled FROM locations ORDER BY is_default DESC,name',
         )
-        .all() as (Omit<Location, 'active' | 'isDefault'> & {
+        .all() as (Omit<Location, 'active' | 'isDefault' | 'requestsEnabled'> & {
         active: number;
         isDefault: number;
+        requestsEnabled: number;
       })[]
     ).map((row) => ({
       ...row,
       active: Boolean(row.active),
       isDefault: Boolean(row.isDefault),
+      requestsEnabled: Boolean(row.requestsEnabled),
+      ...(actor ? { canOperate: mayOperateLocation(actor, row.id) } : {}),
     }));
   }
 
   summary(input: LocationSummaryRequest): LocationSummary {
     const rows = this.db
       .prepare(
-        `SELECT l.id,l.name,l.active, EXISTS(SELECT 1 FROM terminal_locations tl JOIN terminals t ON t.id=tl.terminal_id WHERE tl.location_id=l.id AND t.active=1) hasTerminal,
-      COALESCE((SELECT SUM(CASE WHEN s.status='COMPLETED' THEN s.total_cents ELSE 0 END) FROM sale_orders s WHERE s.location_id=l.id AND s.local_month=?),0)-
-      COALESCE((SELECT SUM(r.total_cents) FROM sale_returns r JOIN sale_orders s ON s.id=r.sale_id WHERE r.status='CONFIRMED' AND s.location_id=l.id AND r.local_month=?),0) net,
-      COALESCE((SELECT COUNT(*) FROM sale_orders s WHERE s.location_id=l.id AND s.local_month=? AND s.status='COMPLETED'),0) sales,
+        `WITH margin_lines AS (
+        SELECT s.location_id,i.net_cents AS net,i.cost_cents AS cost
+        FROM sale_order_items i JOIN sale_orders s ON s.id=i.sale_id
+        WHERE s.local_month=@month AND s.status='COMPLETED'
+        UNION ALL
+        SELECT s.location_id,-i.net_cents,-i.cost_cents
+        FROM sale_return_items i JOIN sale_returns r ON r.id=i.return_id
+        JOIN sale_orders s ON s.id=r.sale_id WHERE r.local_month=@month AND r.status='CONFIRMED'
+      ), margins AS (
+        SELECT location_id,SUM(CASE WHEN cost IS NOT NULL THEN net-cost ELSE 0 END) margin,
+        COUNT(CASE WHEN cost IS NULL THEN 1 END) missing_cost FROM margin_lines GROUP BY location_id
+      ), waste AS (
+        SELECT m.location_id,SUM(CASE WHEN p.sale_unit='UNIT' THEN -m.delta_base ELSE 0 END) waste_units,
+        SUM(CASE WHEN p.sale_unit='KG' THEN -m.delta_base ELSE 0 END) waste_grams
+        FROM stock_movements m JOIN products p ON p.id=m.product_id
+        WHERE m.kind='WASTE' AND m.business_date>=@month||'-01' AND m.business_date<date(@month||'-01','+1 month')
+        GROUP BY m.location_id
+      ), attributed_expenses AS (
+        SELECT location_id,SUM(amount_cents) expenses FROM expenses WHERE status='POSTED'
+          AND business_date>=@month||'-01' AND business_date<date(@month||'-01','+1 month') GROUP BY location_id
+      ), shifts AS (
+        SELECT location_id,SUM(difference_cents) cash_difference,COUNT(*) closed_shifts FROM register_shifts
+        WHERE status='CLOSED' AND strftime('%Y-%m',closed_at_utc,'-3 hours')=@month GROUP BY location_id
+      )
+      SELECT l.id,l.name,l.active,l.kind,m.margin,m.missing_cost,w.waste_units,w.waste_grams,
+      c.cash_difference,c.closed_shifts,e.expenses, EXISTS(SELECT 1 FROM terminal_locations tl JOIN terminals t ON t.id=tl.terminal_id WHERE tl.location_id=l.id AND t.active=1) hasTerminal,
+      COALESCE((SELECT SUM(CASE WHEN s.status='COMPLETED' THEN s.total_cents ELSE 0 END) FROM sale_orders s WHERE s.location_id=l.id AND s.local_month=@month),0)-
+      COALESCE((SELECT SUM(r.total_cents) FROM sale_returns r JOIN sale_orders s ON s.id=r.sale_id WHERE r.status='CONFIRMED' AND s.location_id=l.id AND r.local_month=@month),0) net,
+      COALESCE((SELECT COUNT(*) FROM sale_orders s WHERE s.location_id=l.id AND s.local_month=@month AND s.status='COMPLETED'),0) sales,
       COALESCE((SELECT SUM(CASE WHEN p.sale_unit='UNIT' THEN b.quantity_base ELSE 0 END) FROM location_inventory_balances b JOIN products p ON p.id=b.product_id WHERE b.location_id=l.id AND p.active=1 AND p.track_stock=1),0) units,
       COALESCE((SELECT SUM(CASE WHEN p.sale_unit='KG' THEN b.quantity_base ELSE 0 END) FROM location_inventory_balances b JOIN products p ON p.id=b.product_id WHERE b.location_id=l.id AND p.active=1 AND p.track_stock=1),0) grams,
       COALESCE((SELECT COUNT(*) FROM location_inventory_balances b JOIN products p ON p.id=b.product_id WHERE b.location_id=l.id AND p.active=1 AND p.track_stock=1 AND p.stock_initialized=1 AND b.quantity_base<=p.min_stock_base),0) low,
       COALESCE((SELECT COUNT(*) FROM stock_transfers t WHERE t.from_location_id=l.id AND t.status='IN_TRANSIT'),0) outgoing,
       COALESCE((SELECT COUNT(*) FROM stock_transfers t WHERE t.to_location_id=l.id AND t.status='IN_TRANSIT'),0) incoming
-      FROM locations l ORDER BY l.is_default DESC,l.name`,
+      FROM locations l LEFT JOIN margins m ON m.location_id=l.id LEFT JOIN waste w ON w.location_id=l.id
+      LEFT JOIN shifts c ON c.location_id=l.id LEFT JOIN attributed_expenses e ON e.location_id=l.id ORDER BY l.is_default DESC,l.name`,
       )
       .safeIntegers(true)
-      .all(input.month, input.month, input.month) as Record<string, bigint | string>[];
+      .all({ month: input.month }) as Record<string, bigint | string>[];
     const integer = (value: bigint | string | undefined) => {
       const number = Number(value ?? 0);
       if (!Number.isSafeInteger(number))
@@ -125,6 +168,15 @@ export class LocationTransferService {
         id: String(row.id),
         name: String(row.name),
         active: Boolean(integer(row.active)),
+        kind: String(row.kind) as Location['kind'],
+        marginCents: integer(row.margin),
+        missingCostLines: integer(row.missing_cost),
+        wasteUnits: integer(row.waste_units),
+        wasteGrams: integer(row.waste_grams),
+        cashDifferenceCents: integer(row.cash_difference),
+        closedShiftCount: integer(row.closed_shifts),
+        expensesCents: integer(row.expenses),
+        estimatedResultCents: integer(row.margin) - integer(row.expenses),
         hasTerminal: Boolean(integer(row.hasTerminal)),
         netCents,
         saleCount,
@@ -138,9 +190,29 @@ export class LocationTransferService {
     });
     const netCents = locations.reduce((sum, row) => sum + row.netCents, 0),
       saleCount = locations.reduce((sum, row) => sum + row.saleCount, 0);
+    const performanceKeys = ['marginCents', 'missingCostLines', 'wasteUnits', 'wasteGrams',
+      'cashDifferenceCents', 'closedShiftCount', 'expensesCents', 'estimatedResultCents'] as const;
+    const performance = Object.fromEntries(
+      performanceKeys.map((key) => [key, locations.reduce((sum, location) => sum + location[key], 0)]),
+    ) as unknown as LocationPerformance;
+    const unattributed = this.db.prepare(
+      `SELECT COUNT(*) n,COALESCE(SUM(difference_cents),0) difference FROM register_shifts
+      WHERE location_id IS NULL AND status='CLOSED' AND strftime('%Y-%m',closed_at_utc,'-3 hours')=?`,
+    ).get(input.month) as { n: number; difference: number };
+    const generalExpenses = (this.db.prepare(
+      `SELECT COALESCE(SUM(amount_cents),0) cents FROM expenses WHERE location_id IS NULL AND status='POSTED'
+        AND business_date>=@month||'-01' AND business_date<date(@month||'-01','+1 month')`,
+    ).get({ month: input.month }) as { cents: number }).cents;
     return {
       month: input.month,
+      generalExpensesCents: generalExpenses,
+      unattributedClosedShifts: unattributed.n,
       total: {
+        ...performance,
+        expensesCents: performance.expensesCents + generalExpenses,
+        estimatedResultCents: performance.estimatedResultCents - generalExpenses,
+        closedShiftCount: performance.closedShiftCount + unattributed.n,
+        cashDifferenceCents: performance.cashDifferenceCents + unattributed.difference,
         netCents,
         saleCount,
         averageCents: saleCount ? Math.round(netCents / saleCount) : 0,
@@ -157,21 +229,23 @@ export class LocationTransferService {
 
   saveLocation(raw: LocationSaveInput): Location {
     const input = LocationSaveSchema.parse(raw);
+    const current = input.id ? this.location(input.id) : undefined;
+    const kind = input.kind ?? current?.kind ?? 'STORE';
+    const requestsEnabled = kind === 'STORE' && (input.requestsEnabled ?? current?.requestsEnabled ?? false);
     const now = new Date().toISOString();
-    if (!input.id) {
+    if (!current) {
       const id = randomUUID();
       try {
         this.db
           .prepare(
-            'INSERT INTO locations(id,name,code,active,is_default,revision,created_at_utc,updated_at_utc) VALUES (?,?,?,?,0,1,?,?)',
+            'INSERT INTO locations(id,name,code,active,is_default,revision,created_at_utc,updated_at_utc,kind,requests_enabled) VALUES (?,?,?,?,0,1,?,?,?,?)',
           )
-          .run(id, input.name, input.code, Number(input.active), now, now);
+          .run(id, input.name, input.code, Number(input.active), now, now, kind, Number(requestsEnabled));
       } catch {
         throw new DomainError('VALIDATION', 'Ya existe una ubicación con ese nombre o código.');
       }
       return this.location(id);
     }
-    const current = this.location(input.id);
     if (!input.expectedRevision || input.expectedRevision !== current.revision)
       throw new DomainError(
         'REVISION_CONFLICT',
@@ -179,12 +253,24 @@ export class LocationTransferService {
       );
     if (current.isDefault && !input.active)
       throw new DomainError('VALIDATION', 'La ubicación principal debe permanecer activa.');
+    if (kind === 'WAREHOUSE' && this.db.prepare('SELECT 1 FROM terminal_locations WHERE location_id=?').get(current.id))
+      throw new DomainError('VALIDATION', 'Reasigná las cajas de esta ubicación antes de convertirla en depósito.');
+    if (!input.active || kind !== current.kind) {
+      const pending = this.db.prepare(
+        `SELECT 1 FROM stock_transfer_requests r
+        WHERE (r.from_location_id=@id OR r.to_location_id=@id) AND
+        ((r.closed_at_utc IS NULL AND EXISTS(SELECT 1 FROM stock_transfer_request_balances b
+        WHERE b.request_id=r.id AND b.covered_base<b.requested_base))
+        OR EXISTS(SELECT 1 FROM stock_transfers t WHERE t.request_id=r.id AND t.status='IN_TRANSIT')) LIMIT 1`,
+      ).get({ id: current.id });
+      if (pending) throw new DomainError('VALIDATION', 'Resolvé los pedidos internos pendientes antes de cambiar la ubicación.');
+    }
     try {
       const changed = this.db
         .prepare(
-          'UPDATE locations SET name=?,code=?,active=?,revision=revision+1,updated_at_utc=? WHERE id=? AND revision=?',
+          'UPDATE locations SET name=?,code=?,active=?,revision=revision+1,updated_at_utc=?,kind=?,requests_enabled=? WHERE id=? AND revision=?',
         )
-        .run(input.name, input.code, Number(input.active), now, input.id, input.expectedRevision);
+        .run(input.name, input.code, Number(input.active), now, kind, Number(requestsEnabled), current.id, input.expectedRevision);
       if (!changed.changes)
         throw new DomainError(
           'REVISION_CONFLICT',
@@ -194,13 +280,17 @@ export class LocationTransferService {
       if (error instanceof DomainError) throw error;
       throw new DomainError('VALIDATION', 'Ya existe una ubicación con ese nombre o código.');
     }
-    return this.location(input.id);
+    return this.location(current.id);
   }
 
   assignTerminal(raw: unknown): Location {
     const input = TerminalLocationSchema.parse(raw);
     const location = this.location(input.locationId);
     if (!location.active) throw new DomainError('INACTIVE', 'La ubicación está inactiva.');
+    if (location.kind === 'WAREHOUSE')
+      throw new DomainError('VALIDATION', 'Asigná la caja a un local de venta.');
+    if (this.db.prepare("SELECT 1 FROM register_shifts WHERE terminal_id=? AND status='OPEN' AND location_id IS NOT ?").get(input.terminalId, location.id))
+      throw new DomainError('VALIDATION', 'Cerrá el turno antes de cambiar la ubicación de la caja.');
     const terminal = this.db
       .prepare('SELECT id FROM terminals WHERE id=? AND active=1')
       .get(input.terminalId);
@@ -215,6 +305,7 @@ export class LocationTransferService {
 
   dispatch(raw: TransferDispatchInput, actor: User): StockTransfer {
     const input = TransferDispatchSchema.parse(raw);
+    requireLocation(actor, input.fromLocationId);
     const payloadHash = hash(input);
     const replay = this.replay(input.operationKey, payloadHash);
     if (replay) return replay;
@@ -226,6 +317,13 @@ export class LocationTransferService {
       const to = this.location(input.toLocationId);
       if (!from.active || !to.active)
         throw new DomainError('INACTIVE', 'Origen y destino deben estar activos.');
+      if (input.requestId) {
+        const request = this.requestDetail(input.requestId);
+        if (request.closedAt || request.fromLocationId !== from.id || request.toLocationId !== to.id)
+          throw new DomainError('VALIDATION', 'El traslado no corresponde a un pedido interno abierto.');
+        if (input.items.some((item) => item.quantityBase > (request.pendingBaseByProduct[item.productId] ?? 0)))
+          throw new DomainError('VALIDATION', 'La cantidad a enviar supera el pendiente del pedido.');
+      }
       const now = new Date().toISOString();
       const transferId = randomUUID();
       const number = (
@@ -235,9 +333,9 @@ export class LocationTransferService {
       ).n;
       this.db
         .prepare(
-          "INSERT INTO stock_transfers(id,number,from_location_id,to_location_id,status,note,dispatched_by,dispatched_by_name,dispatched_at_utc,revision) VALUES (?,?,?,?,'IN_TRANSIT',?,?,?,?,1)",
+          "INSERT INTO stock_transfers(id,number,from_location_id,to_location_id,status,note,dispatched_by,dispatched_by_name,dispatched_at_utc,revision,request_id) VALUES (?,?,?,?,'IN_TRANSIT',?,?,?,?,1,?)",
         )
-        .run(transferId, number, from.id, to.id, input.note, actor.id, actor.name, now);
+        .run(transferId, number, from.id, to.id, input.note, actor.id, actor.name, now, input.requestId ?? null);
       for (const line of input.items) {
         const product = this.catalog.get(line.productId);
         if (!product.trackStock || !product.stockInitialized)
@@ -314,6 +412,7 @@ export class LocationTransferService {
 
   receive(raw: TransferReceiveInput, actor: User): StockTransfer {
     const input = TransferReceiveSchema.parse(raw);
+    requireLocation(actor, this.detail(input.transferId).toLocationId);
     const payloadHash = hash(input);
     const replay = this.replay(input.operationKey, payloadHash);
     if (replay) return replay;
@@ -393,6 +492,7 @@ export class LocationTransferService {
 
   cancel(raw: TransferCancelInput, actor: User): StockTransfer {
     const input = TransferCancelSchema.parse(raw);
+    requireLocation(actor, this.detail(input.transferId).fromLocationId);
     const payloadHash = hash(input);
     const replay = this.replay(input.operationKey, payloadHash);
     if (replay) return replay;
@@ -454,24 +554,115 @@ export class LocationTransferService {
     return this.db.inTransaction ? work() : this.db.transaction(work).immediate();
   }
 
-  listTransfers(raw: unknown): StockTransfer[] {
+  createRequest(raw: unknown, actor: User): StockTransferRequest {
+    const input = TransferRequestSchema.parse(raw);
+    requireLocation(actor, input.toLocationId);
+    const payloadHash = hash(input);
+    const work = () => {
+      const prior = this.db.prepare(
+        'SELECT id,payload_hash FROM stock_transfer_requests WHERE operation_key=?',
+      ).get(input.operationKey) as { id: string; payload_hash: string } | undefined;
+      if (prior) {
+        if (prior.payload_hash !== payloadHash)
+          throw new DomainError('IDEMPOTENCY_CONFLICT', 'Ya existe otro pedido con esta clave.');
+        return this.requestDetail(prior.id);
+      }
+      const warehouse = this.location(input.fromLocationId);
+      const store = this.location(input.toLocationId);
+      if (warehouse.kind !== 'WAREHOUSE' || !warehouse.active || store.kind !== 'STORE' || !store.active || !store.requestsEnabled)
+        throw new DomainError('VALIDATION', 'Elegí un depósito activo y un local habilitado para pedir mercadería.');
+      const id = randomUUID();
+      this.db.prepare(
+        `INSERT INTO stock_transfer_requests
+        (id,number,operation_key,payload_hash,from_location_id,to_location_id,note,created_by,created_at_utc)
+        VALUES (?,(SELECT COALESCE(MAX(number),0)+1 FROM stock_transfer_requests),?,?,?,?,?,?,?)`,
+      ).run(id, input.operationKey, payloadHash, warehouse.id, store.id, input.note, actor.id, new Date().toISOString());
+      const insertLine = this.db.prepare(
+        'INSERT INTO stock_transfer_request_lines VALUES (?,?,?,?,?)',
+      );
+      for (const line of input.items) {
+        const product = this.catalog.get(line.productId);
+        if (!product.trackStock || !product.active)
+          throw new DomainError('VALIDATION', 'Elegí productos activos con control de stock.');
+        insertLine.run(id, product.id, product.name, product.saleUnit, line.quantityBase);
+      }
+      return this.requestDetail(id);
+    };
+    return this.db.inTransaction ? work() : this.db.transaction(work).immediate();
+  }
+
+  listRequests(actor: User): StockTransferRequest[] {
+    const scope = this.transferScope(actor);
+    const rows = this.db.prepare(`SELECT id FROM stock_transfer_requests WHERE ${scope.sql} ORDER BY number DESC LIMIT 100`)
+      .all(scope.parameters) as { id: string }[];
+    return rows.map(({ id }) => this.requestDetail(id));
+  }
+
+  closeRequest(raw: unknown, actor: User): StockTransferRequest {
+    const input = TransferRequestCloseSchema.parse(raw);
+    const request = this.requestDetail(input.requestId);
+    if (!mayOperateLocation(actor, request.fromLocationId)) requireLocation(actor, request.toLocationId);
+    this.db.prepare(
+      'UPDATE stock_transfer_requests SET closed_at_utc=?,closed_by=?,close_reason=? WHERE id=? AND closed_at_utc IS NULL',
+    ).run(new Date().toISOString(), actor.id, input.reason, input.requestId);
+    return this.requestDetail(input.requestId);
+  }
+
+  requestDetail(id: string): StockTransferRequest {
+    const request = this.db.prepare(
+      `SELECT r.id,r.number,r.from_location_id AS fromLocationId,f.name AS fromLocationName,
+       r.to_location_id AS toLocationId,d.name AS toLocationName,r.note,r.created_at_utc AS createdAt,
+       r.closed_at_utc AS closedAt,r.close_reason AS closeReason
+       FROM stock_transfer_requests r JOIN locations f ON f.id=r.from_location_id
+       JOIN locations d ON d.id=r.to_location_id WHERE r.id=?`,
+    ).get(id) as Omit<StockTransferRequest,'lines' | 'transfers' | 'pendingBaseByProduct'> | undefined;
+    if (!request) throw new DomainError('NOT_FOUND', 'No se encontró el pedido interno.');
+    const lines = this.db.prepare(
+      `SELECT product_id AS productId,product_name AS productName,unit,requested_base AS requestedBase,
+        dispatched_base AS dispatchedBase,covered_base AS coveredBase
+        FROM stock_transfer_request_balances WHERE request_id=? ORDER BY product_name,product_id`,
+    ).all(id) as StockTransferRequest['lines'];
+    const transfers = this.db.prepare(
+      'SELECT id,number,status FROM stock_transfers WHERE request_id=? ORDER BY number',
+    ).all(id) as StockTransferRequest['transfers'];
+    return {
+      ...request,
+      lines,
+      transfers,
+      pendingBaseByProduct: Object.fromEntries(lines.map((line) => [line.productId, line.requestedBase - line.coveredBase])),
+    };
+  }
+
+  private transferScope(actor?: User): { sql: string; parameters: Record<string, string> } {
+    if (!actor || ['OWNER','ADMIN'].includes(actor.role) || !actor.locationIds?.length)
+      return { sql: '1=1', parameters: {} };
+    return {
+      sql: '(from_location_id IN (SELECT value FROM json_each(@locations)) OR to_location_id IN (SELECT value FROM json_each(@locations)))',
+      parameters: { locations: JSON.stringify(actor.locationIds) },
+    };
+  }
+
+  listTransfers(raw: unknown, actor?: User): StockTransfer[] {
     const input = TransferListSchema.parse(raw);
-    const where = input.status === 'ALL' ? '' : 'WHERE status=?';
+    const scope = this.transferScope(actor);
+    const where = input.status === 'ALL' ? scope.sql : `${scope.sql} AND status=@status`;
     const rows = this.db
-      .prepare(`SELECT id FROM stock_transfers ${where} ORDER BY number DESC LIMIT ?`)
-      .all(...(input.status === 'ALL' ? [input.limit] : [input.status, input.limit])) as {
+      .prepare(`SELECT id FROM stock_transfers WHERE ${where} ORDER BY number DESC LIMIT @limit`)
+      .all({ ...scope.parameters, ...(input.status === 'ALL' ? {} : { status: input.status }), limit: input.limit }) as {
       id: string;
     }[];
     return rows.map((row) => this.detail(row.id));
   }
 
-  detail(id: string): StockTransfer {
+  detail(id: string, actor?: User): StockTransfer {
     const row = this.db
       .prepare(
         `SELECT t.*,f.name from_name,d.name to_name FROM stock_transfers t JOIN locations f ON f.id=t.from_location_id JOIN locations d ON d.id=t.to_location_id WHERE t.id=?`,
       )
       .get(id) as Record<string, unknown> | undefined;
     if (!row) throw new DomainError('NOT_FOUND', 'No se encontró el traslado.');
+    if (actor && !mayOperateLocation(actor, row.from_location_id as string))
+      requireLocation(actor, row.to_location_id as string);
     const items = (
       this.db
         .prepare(
@@ -493,6 +684,7 @@ export class LocationTransferService {
     return {
       id: row.id as string,
       number: row.number as number,
+      ...(row.request_id ? { requestId: row.request_id as string } : {}),
       fromLocationId: row.from_location_id as string,
       fromLocationName: row.from_name as string,
       toLocationId: row.to_location_id as string,
@@ -514,12 +706,13 @@ export class LocationTransferService {
   private location(id: string): Location {
     const row = this.db
       .prepare(
-        'SELECT id,name,code,active,is_default AS isDefault,revision FROM locations WHERE id=?',
+        'SELECT id,name,code,active,is_default AS isDefault,revision,kind,requests_enabled AS requestsEnabled FROM locations WHERE id=?',
       )
       .get(id) as
-      | (Omit<Location, 'active' | 'isDefault'> & {
+      | (Omit<Location, 'active' | 'isDefault' | 'requestsEnabled'> & {
           active: number;
           isDefault: number;
+        requestsEnabled: number;
         })
       | undefined;
     if (!row) throw new DomainError('NOT_FOUND', 'No se encontró la ubicación.');
@@ -527,6 +720,7 @@ export class LocationTransferService {
       ...row,
       active: Boolean(row.active),
       isDefault: Boolean(row.isDefault),
+      requestsEnabled: Boolean(row.requestsEnabled),
     };
   }
   private replay(key: string, payloadHash: string): StockTransfer | undefined {

@@ -29,7 +29,7 @@ desde Usuarios. Los permisos se verifican en backend; no hay contraseña predete
 
 ```powershell
 npm run dev         # Electron + React + SQLite en Windows
-npm run docker:up   # React en http://localhost:5173
+npm run docker:up   # Web y API en http://localhost:5173
 npm run check       # tipos, lint, tests y compilación
 npm run test:e2e    # prueba de escritorio
 ```
@@ -37,7 +37,8 @@ npm run test:e2e    # prueba de escritorio
 En Productos: **F2** busca, **F3** crea, **Ctrl + S** guarda y **Esc** vuelve.
 La app arranca con el catálogo vacío; los productos se cargan manualmente o desde
 un CSV UTF-8. [Ejemplo de formato](resources/productos-ejemplo.csv).
-Docker permite ejecutar la aplicación web completa con API y almacenamiento persistente.
+Docker ejecuta la web y la API en un solo contenedor con almacenamiento persistente.
+Después del primer arranque, usá **Start** y **Stop** en `el-bocha-perla-1` desde Docker Desktop.
 
 [Instalación, Docker, comandos y empaquetado](docs/entorno-desarrollo.md).
 

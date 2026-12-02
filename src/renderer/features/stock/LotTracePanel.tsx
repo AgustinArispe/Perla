@@ -3,9 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { api, errorMessage, unwrap } from '../../api';
 import { formatStock } from '../../../domain/inventory';
 import type { StockBalance } from '../../../shared/stock';
+import { formatMoney } from '../../../domain/values';
+import type { LotTraceEntry } from '../../../shared/lots';
 import { downloadExcel } from '../../web-client';
 
 export function LotTracePanel({ lotId, unit }: { lotId: string; unit: StockBalance['unit'] }) {
+  const [document, setDocument] = useState<LotTraceEntry>();
   const [cursor, setCursor] = useState<string | undefined>();
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -82,7 +85,13 @@ export function LotTracePanel({ lotId, unit }: { lotId: string; unit: StockBalan
               {formatStock(event.quantityBase, unit)} ·{' '}
               {new Date(event.createdAt).toLocaleString('es-AR')} · {event.actorName}
               {' · '}{event.locationName ?? 'Ubicación desconocida'}
-              {event.documentId ? ` · Documento ${event.documentId}` : ''}
+              {event.documentId && event.documentKind && (
+                <button type="button" className="button quiet small" aria-expanded={document?.id === event.id}
+                  onClick={() => setDocument(document?.id === event.id ? undefined : event)}>
+                  {event.documentKind === 'PURCHASE' ? 'Recepción' : event.documentKind === 'TRANSFER' ? 'Traslado' : event.documentKind === 'RETURN' ? 'Devolución' : 'Venta'} N.º {event.documentNumber}
+                </button>
+              )}
+              {document?.id === event.id && <TraceDocument entry={document} />}
             </li>
           ))}
         </ul>
@@ -99,4 +108,35 @@ export function LotTracePanel({ lotId, unit }: { lotId: string; unit: StockBalan
       )}
     </section>
   );
+}
+
+function TraceDocument({ entry }: { entry: LotTraceEntry }) {
+  const document = useQuery({
+    queryKey: ['lot-document', entry.documentKind, entry.documentId, entry.documentNumber],
+    queryFn: async () => {
+      const id = entry.documentId!;
+      if (entry.documentKind === 'PURCHASE') {
+        const purchase = unwrap(await api().purchases.detail(id));
+        return { title: purchase.supplierName, detail: `${purchase.businessDate} · ${formatMoney(purchase.totalCents)}` };
+      }
+      if (entry.documentKind === 'TRANSFER') {
+        const transfer = unwrap(await api().transfers.detail(id));
+        return {
+          title: `${transfer.fromLocationName} → ${transfer.toLocationName}`,
+          detail: { IN_TRANSIT: 'En tránsito', RECEIVED: 'Recibido', CANCELLED: 'Cancelado' }[transfer.status],
+        };
+      }
+      if (entry.documentKind === 'RETURN') {
+        const returned = unwrap(await api().sales.returns(id)).find((item) => item.number === entry.documentNumber);
+        if (!returned) throw new Error('No se encontró la devolución asociada.');
+        return { title: `Devolución N.º ${returned.number}`, detail: formatMoney(returned.totalCents) };
+      }
+      const sale = unwrap(await api().sales.detail(id));
+      return { title: `Venta N.º ${sale.number}`, detail: `${sale.businessDate} · ${formatMoney(sale.totalCents)}` };
+    },
+    retry: false,
+  });
+  if (document.isPending) return <p role="status">Cargando comprobante…</p>;
+  if (document.isError) return <p role="alert">{errorMessage(document.error)}</p>;
+  return <p><strong>{document.data.title}</strong> · {document.data.detail}</p>;
 }

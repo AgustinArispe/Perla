@@ -24,6 +24,8 @@ type Page = { items: Document[]; nextCursor: string | null };
 type Line = { product: Product; quantity: string; price: string };
 type Detail = {
   document: Document;
+  deliveries?: { id: string; number: number; noteId: string | null; noteNumber: number | null;
+    date: string; status: string; totalCents: number; balanceCents: number }[];
   lines: {
     id: string;
     productId: string;
@@ -71,9 +73,11 @@ export function CommercialOrdersPanel({
 }) {
   const client = useQueryClient();
   const [kind, setKind] = useState<Kind>(initialKind ?? (quotationsEnabled ? 'QUOTE' : 'ORDER'));
-  useEffect(() => {
+  const [previousInitialKind, setPreviousInitialKind] = useState(initialKind);
+  if (previousInitialKind !== initialKind) {
+    setPreviousInitialKind(initialKind);
     if (initialKind) setKind(initialKind);
-  }, [initialKind]);
+  }
   const [customers, setCustomers] = useState<Record<Kind, Customer | null>>({
     QUOTE: null,
     ORDER: null,
@@ -217,7 +221,8 @@ export function CommercialOrdersPanel({
             type="button"
             aria-pressed={kind === 'QUOTE'}
             onClick={() => {
-              onKindChange ? onKindChange('QUOTE') : setKind('QUOTE');
+              if (onKindChange) onKindChange('QUOTE');
+              else setKind('QUOTE');
               setConvertedOrder(null);
               setCursor(null);
               setSelected(null);
@@ -231,7 +236,8 @@ export function CommercialOrdersPanel({
             type="button"
             aria-pressed={kind === 'ORDER'}
             onClick={() => {
-              onKindChange ? onKindChange('ORDER') : setKind('ORDER');
+              if (onKindChange) onKindChange('ORDER');
+              else setKind('ORDER');
               setConvertedOrder(null);
               setCursor(null);
               setSelected(null);
@@ -253,7 +259,8 @@ export function CommercialOrdersPanel({
           <button
             type="button"
             onClick={() => {
-              onKindChange ? onKindChange('ORDER') : setKind('ORDER');
+              if (onKindChange) onKindChange('ORDER');
+              else setKind('ORDER');
               setCursor(null);
               setSelected(convertedOrder);
               setConvertedOrder(null);
@@ -409,6 +416,18 @@ export function CommercialOrdersPanel({
               customerId={accountCustomerId}
               onClose={() => setAccountCustomerId(null)}
             />
+          )}
+          {Boolean(detail.data?.deliveries?.length) && (
+            <section aria-label="Entregas y saldo del pedido">
+              <h4>Entregas y saldo del pedido</h4>
+              {detail.data?.deliveries?.map((delivery) => (
+                <details key={delivery.id}>
+                  <summary>Venta N.º {delivery.number}{delivery.noteNumber ? ` · Remito N.º ${delivery.noteNumber}` : ''}</summary>
+                  <p>{delivery.date} · {formatMoney(delivery.totalCents)} · {delivery.status === 'VOIDED'
+                    ? 'Anulada' : `Por cobrar ${formatMoney(delivery.balanceCents)}`}</p>
+                </details>
+              ))}
+            </section>
           )}
           {detail.data?.lines.map((line) => (
             <div key={line.id}>

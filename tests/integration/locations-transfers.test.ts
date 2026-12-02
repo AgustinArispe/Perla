@@ -394,3 +394,64 @@ describe('ubicaciones y traslados', () => {
     }
   });
 });
+
+test('cuatro kioscos y dos depósitos conservan el saldo y los permisos de un pedido parcial', () => {
+  const f = fixture();
+  try {
+    const call = (op: string, body: unknown, token = f.token) => f.app.dispatch(op, body, token);
+    const stores = Array.from({ length: 4 }, (_, index) =>
+      call('locations.save', {
+        name: `Kiosco ${index + 1}`, code: `K0${index + 1}`, kind: 'STORE', requestsEnabled: true,
+      }) as { id: string },
+    );
+    const warehouses = Array.from({ length: 2 }, (_, index) =>
+      call('locations.save', {
+        name: `Depósito ${index + 1}`, code: `D0${index + 1}`, kind: 'WAREHOUSE',
+      }) as { id: string },
+    );
+    const main = (call('locations.list', {}) as { id: string }[])[0]!;
+    const stock = call('transfers.dispatch', {
+      operationKey: randomUUID(), fromLocationId: main.id, toLocationId: warehouses[0]!.id,
+      items: [{ productId: f.product.id, quantityBase: 10 }],
+    }) as { id: string };
+    call('transfers.receive', {
+      operationKey: randomUUID(), transferId: stock.id,
+      items: [{ productId: f.product.id, receivedBase: 10 }],
+    });
+    const auth = new AuthService(f.db);
+    auth.saveUser(f.token, {
+      username: 'encargado', name: 'Encargado del kiosco', password, role: 'SUPERVISOR', active: true,
+      locationIds: [stores[0]!.id],
+    });
+    const branchToken = auth.login({ username: 'encargado', password }).sessionToken;
+    const requestInput = { operationKey: randomUUID(), fromLocationId: warehouses[0]!.id, toLocationId: stores[0]!.id,
+      items: [{ productId: f.product.id, quantityBase: 7 }] };
+    const request = call('transfers.request', requestInput, branchToken) as { id: string };
+    expect(call('transfers.request', requestInput, branchToken)).toEqual(request);
+    expect(() => call('locations.inventory', {
+      locationId: stores[1]!.id, query: '', limit: 10, offset: 0,
+    }, branchToken)).toThrow(/permiso/);
+    const dispatchInput = { ...requestInput, requestId: request.id, operationKey: randomUUID(),
+      items: [{ productId: f.product.id, quantityBase: 5 }] };
+    expect(() => call('transfers.dispatch', dispatchInput, branchToken)).toThrow(/permiso/);
+    const dispatch = call('transfers.dispatch', dispatchInput) as { id: string };
+    expect(call('transfers.dispatch', dispatchInput)).toEqual(dispatch);
+    expect(() => call('transfers.dispatch', {
+      ...dispatchInput, operationKey: randomUUID(),
+    })).toThrow(/supera el pendiente/);
+    call('transfers.receive', {
+      transferId: dispatch.id, operationKey: randomUUID(),
+      items: [{ productId: f.product.id, receivedBase: 4 }],
+    }, branchToken);
+    expect(call('transfers.requests', {}, branchToken)).toMatchObject([{
+      pendingBaseByProduct: { [f.product.id]: 3 },
+      transfers: [{ id: dispatch.id, status: 'RECEIVED' }],
+    }]);
+    expect(call('locations.inventory', { locationId: stores[0]!.id, query: '', limit: 10, offset: 0 }, branchToken))
+      .toMatchObject({ items: [{ quantityBase: 4 }] });
+    expect(call('locations.inventory', { locationId: warehouses[0]!.id, query: '', limit: 10, offset: 0 }))
+      .toMatchObject({ items: [{ quantityBase: 5 }] });
+  } finally {
+    f.db.close();
+  }
+});

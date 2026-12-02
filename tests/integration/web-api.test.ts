@@ -33,6 +33,7 @@ it('producciÃ³n entrega cookie __Host privada y segura, CSP estricta y protecciÃ
     expect(response.headers['x-frame-options']).toBe('SAMEORIGIN');
     const csp = String(response.headers['content-security-policy']);
     expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain('upgrade-insecure-requests');
     expect(csp).not.toContain('unsafe-eval');
     expect(csp).toContain("object-src 'none'");
     expect(response.headers['cache-control']).toBe('no-store');
@@ -42,6 +43,22 @@ it('producciÃ³n entrega cookie __Host privada y segura, CSP estricta y protecciÃ
     await f.app.close();
     f.runtime.close();
     rmSync(f.directory, { recursive: true, force: true });
+  }
+});
+
+it('HTTP conserva la CSP sin forzar HTTPS para los recursos locales', async () => {
+  const app = await createServer(
+    { origin: 'http://localhost:5173', production: false, trustProxy: false, logger: false },
+    { request: async () => ({ ok: true, value: { database: 'ready' } }) },
+  );
+  try {
+    const response = await app.inject({ url: '/api/v1/health' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(response.headers['content-security-policy']).not.toContain('upgrade-insecure-requests');
+    expect(response.headers['strict-transport-security']).toBeUndefined();
+  } finally {
+    await app.close();
   }
 });
 

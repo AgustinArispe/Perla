@@ -127,6 +127,8 @@ import {
   TransferDispatchSchema,
   TransferListSchema,
   TransferReceiveSchema,
+  TransferRequestSchema,
+  TransferRequestCloseSchema,
 } from './locations';
 import { LocationSummaryRequestSchema } from './location-reports';
 import {
@@ -430,6 +432,9 @@ export const RequestSchemas = {
   'locations.save': LocationSaveSchema,
   'locations.assignTerminal': TerminalLocationSchema,
   'locations.summary': LocationSummaryRequestSchema,
+  'transfers.requests': z.strictObject({}),
+  'transfers.request': TransferRequestSchema,
+  'transfers.closeRequest': TransferRequestCloseSchema,
   'transfers.list': TransferListSchema,
   'transfers.detail': z.strictObject({ transferId: z.uuid() }),
   'transfers.dispatch': TransferDispatchSchema,

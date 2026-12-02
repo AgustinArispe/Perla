@@ -302,6 +302,9 @@ export interface BochaApi {
     summary(month: string): Promise<Result<LocationSummary>>;
   };
   transfers: {
+    requests(): Promise<Result<import('./locations').StockTransferRequest[]>>;
+    request(input: Omit<TransferDispatchInput, 'requestId'>): Promise<Result<import('./locations').StockTransferRequest>>;
+    closeRequest(input: { requestId: string; reason: string }): Promise<Result<import('./locations').StockTransferRequest>>;
     list(input: {
       status?: 'ALL' | 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
       limit?: number;

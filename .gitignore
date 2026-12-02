@@ -33,3 +33,5 @@ backups/
 !src/renderer/features/backups/
 !src/renderer/features/backups/*.tsx
 .impeccable/
+
+.DS_Store

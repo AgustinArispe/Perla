@@ -40,10 +40,19 @@ export async function createServer(
     connectionTimeout: 10000,
   });
   await app.register(cookie);
-  await app.register(helmet);
+  const publicUrl = new URL(config.origin);
+  await app.register(
+    helmet,
+    publicUrl.protocol === 'http:'
+      ? {
+          contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null } },
+          strictTransportSecurity: false,
+        }
+      : {},
+  );
   const name = config.production ? '__Host-bocha' : 'bocha_session',
     key = config.csrfKey ?? randomBytes(32),
-    host = new URL(config.origin).host;
+    host = publicUrl.host;
   // Login limits use the parsed username as part of their key. Running the
   // limiter in preHandler keeps several tills behind the same router from
   // consuming one shared allowance while preserving per-account protection.
@@ -648,6 +657,9 @@ export async function createServer(
   route('POST', '/api/v1/locations', 'locations.save');
   route('POST', '/api/v1/locations/terminal', 'locations.assignTerminal');
   route('GET', '/api/v1/locations/summary', 'locations.summary', query);
+  route('GET', '/api/v1/transfers/requests', 'transfers.requests', () => ({}));
+  route('POST', '/api/v1/transfers/requests', 'transfers.request');
+  route('POST', '/api/v1/transfers/requests/close', 'transfers.closeRequest');
   route('GET', '/api/v1/transfers', 'transfers.list', (r) => ({ limit: 30, ...query(r) }));
   route('GET', '/api/v1/transfers/:id', 'transfers.detail', (r) => ({ transferId: params(r).id }));
   route('POST', '/api/v1/transfers', 'transfers.dispatch');

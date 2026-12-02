@@ -10,6 +10,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserSaveSchema, type Role, type User } from '../../../shared/auth';
 import { roleLabel } from '../../../domain/permissions';
 import { api, unwrap, errorMessage } from '../../api';
+import type { FeatureStatus } from '../../../shared/features';
+import { webValue } from '../../web-client';
 import { Dialog } from '../../components/Dialog';
 export function UserList({ currentRole }: { currentRole: Role }) {
   const health = useQuery({
@@ -284,6 +286,16 @@ function UserForm({
     queryKey: ['business-units'],
     queryFn: () => api().businessUnits.status().then(unwrap),
   });
+  const locationConfig = useQuery({
+    queryKey: ['business-features'],
+    queryFn: () => webValue<FeatureStatus>('/settings/features'),
+    retry: false,
+  });
+  const locations = useQuery({
+    queryKey: ['locations'],
+    queryFn: () => api().locations.list().then(unwrap),
+    enabled: Boolean(locationConfig.data?.enabled.LOCATIONS_TRANSFERS),
+  });
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [role, setRole] = useState<Role>(user?.role ?? 'SELLER');
@@ -303,6 +315,9 @@ function UserForm({
         active: data.get('active') === 'on',
         ...(units.data?.enabled
           ? { businessUnitId: String(data.get('businessUnitId') || '') || null }
+          : {}),
+        ...(locations.data && (role === 'SELLER' || role === 'SUPERVISOR')
+          ? { locationIds: data.getAll('locationId').map(String) }
           : {}),
         ...(password ? { password } : {}),
       });
@@ -366,6 +381,18 @@ function UserForm({
                   ? 'Vendedor: atiende ventas y las tareas habilitadas para su perfil.'
                   : 'Administrador del sistema: gestiona la configuración y los accesos autorizados.'}
         </p>
+        {(role === 'SELLER' || role === 'SUPERVISOR') && locations.data && (
+          <fieldset className="plain-fields">
+            <legend>Ubicaciones asignadas</legend>
+            <p className="muted">Marcá dónde puede operar. Sin selección conserva el acceso general de su rol.</p>
+            {locations.data.filter((location) => location.active || user?.locationIds?.includes(location.id)).map((location) => (
+              <label key={location.id} className="checkbox-label">
+                <input type="checkbox" name="locationId" value={location.id} defaultChecked={user?.locationIds?.includes(location.id) ?? false} />
+                {location.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
         {units.data?.enabled && (
           <label className="field">
             Unidad operativa

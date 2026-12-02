@@ -98,6 +98,17 @@ export function PurchaseDetail({
                 </div>
               )}
             </div>
+            {Boolean(purchase.linkedInvoices?.length) && (
+              <section aria-label="Facturas vinculadas">
+                <h3>Facturas vinculadas</h3>
+                {purchase.linkedInvoices?.map((invoice) => (
+                  <details key={invoice.id}>
+                    <summary>Factura N.º {invoice.externalNumber ?? invoice.number} · {invoice.businessDate}</summary>
+                    <p>{formatMoney(invoice.totalCents)} · {invoice.status === 'REVERSED' ? 'Anulada' : `Saldo ${formatMoney(invoice.balanceCents)}`}</p>
+                  </details>
+                ))}
+              </section>
+            )}
             <div className="purchase-detail-lines">
               {purchase.items.map((item) => (
                 <div key={item.id}>

@@ -274,6 +274,9 @@ export const webApi: BochaApi = {
     summary: (month) => get('/locations/summary', { month }),
   },
   transfers: {
+    requests: () => get('/transfers/requests'),
+    request: (input) => post('/transfers/requests', input),
+    closeRequest: (input) => post('/transfers/requests/close', input),
     list: (input) => get('/transfers', input),
     detail: (id) => get('/transfers/' + encodeURIComponent(id)),
     dispatch: (input) => post('/transfers', input),

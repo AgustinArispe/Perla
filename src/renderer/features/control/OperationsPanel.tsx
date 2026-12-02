@@ -14,6 +14,8 @@ import type {
 import { parseQuantity, formatMoney } from '../../../domain/values';
 import { webValue } from '../../web-client';
 import { api, unwrap } from '../../api';
+import { LotTracePanel } from '../stock/LotTracePanel';
+import { lotIdFromLink } from '../stock/lot-links';
 import { Dialog } from '../../components/Dialog';
 import { downloadControlExcel } from './client';
 import type { WebSession } from '../../../shared/web';
@@ -56,6 +58,8 @@ export function OperationsPanel({
     [lot, setLot] = useState<ExpiryRow | null>(null),
     [review, setReview] = useState<CashDifference | null>(null),
     [note, setNote] = useState('');
+  const [lotScan, setLotScan] = useState('');
+  const [lotScanError, setLotScanError] = useState('');
   const applyKey = useRef(crypto.randomUUID()),
     scanRef = useRef<HTMLInputElement>(null);
   const metadata = useQuery({
@@ -78,12 +82,12 @@ export function OperationsPanel({
   });
   const expiryFilters = {
     bucket: expiryBucket,
-    ...(location ? { locationId: location } : {}),
+    ...(location && !lotFilter ? { locationId: location } : {}),
     ...(lotFilter ? { lotId: lotFilter } : {}),
   };
   const expiries = useQuery({
     queryKey: ['control', 'expiries', expiryFilters, page],
-    queryFn: () => request<ControlPage<ExpiryRow>>('expiries', { ...expiryFilters, page }),
+    queryFn: () => request<ControlPage<ExpiryRow>>('expiries', { ...expiryFilters, page: lotFilter ? 1 : page }),
     enabled: tab === 'expiry',
   });
   const cashFilters = { status: cashStatus, ...(shiftFilter ? { shiftId: shiftFilter } : {}) };
@@ -389,6 +393,20 @@ export function OperationsPanel({
         {tab === 'expiry' && (
           <>
             {expiries.isPending && <PerlaLoading size="compact" label="Consultando vencimientos…" />}
+            <form className="header-actions" onSubmit={(event) => {
+              event.preventDefault();
+              const lotId = lotIdFromLink(lotScan);
+              setLotScanError(lotId ? '' : 'Escaneá una etiqueta de lote de Perla.');
+              if (!lotId) return;
+              setLotFilter(lotId);
+              setLocation('');
+              setExpiryBucket('ALL');
+              setPage(1);
+            }}>
+              <label className="field">Escanear etiqueta de lote<input value={lotScan} onChange={(event) => setLotScan(event.target.value)} /></label>
+              <button type="submit" className="button secondary" disabled={!lotScan.trim()}>Buscar lote</button>
+              {lotScanError && <p role="alert">{lotScanError}</p>}
+            </form>
             {lotFilter && (
               <button
                 className="button secondary"
@@ -465,13 +483,21 @@ export function OperationsPanel({
                   </strong>
                   <p>
                     {row.locationName} · {amount(row.quantityBase, row.unit)} · Vence{' '}
-                    {row.expiresOn} ·{' '}
+                    {row.expiresOn ?? 'sin fecha'} ·{' '}
                     {row.status === 'BLOCKED'
                       ? 'Bloqueado'
-                      : row.expiresOn < new Date().toLocaleDateString('sv-SE')
+                      : row.expiresOn && row.expiresOn < new Date().toLocaleDateString('sv-SE')
                         ? 'Vencido'
                         : 'Próximo / activo'}
                   </p>
+                  {row.projectedUnsoldBase === null && <small>Historial insuficiente para estimar la salida.</small>}
+                  {row.projectedUnsoldBase !== undefined && row.projectedUnsoldBase !== null && (
+                    <small>
+                      {row.projectedUnsoldBase > 0
+                        ? `Podría quedar sin vender: ${amount(row.projectedUnsoldBase, row.unit)}`
+                        : 'La venta reciente cubriría este lote'} · Últimos 28 días
+                    </small>
+                  )}
                 </div>
                 <button className="button secondary" onClick={() => setLot(row)}>
                   Abrir lote
@@ -652,7 +678,8 @@ export function OperationsPanel({
             <h2>{lot.productName}</h2>
             <p>Ubicación: {lot.locationName}</p>
             <p>Cantidad: {amount(lot.quantityBase, lot.unit)}</p>
-            <p>Vencimiento: {lot.expiresOn}</p>
+            <p>Vencimiento: {lot.expiresOn ?? 'Sin vencimiento'}</p>
+            <LotTracePanel lotId={lot.lotId} unit={lot.unit} />
             <p>Bloquear el lote impide venderlo en todas sus ubicaciones.</p>
             {error && <p className="alert error">{error}</p>}
           </div>

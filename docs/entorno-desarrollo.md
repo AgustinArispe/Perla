@@ -10,15 +10,12 @@ En PowerShell, desde `C:\Proyectos\GestionProductos`:
 # Aplicación de escritorio, con SQLite real y recarga automática
 npm run dev
 
-# Alternativa: interfaz React en Docker
+# Alternativa: aplicación web en Docker
 npm run docker:up
 # Abrir http://localhost:5173
 ```
 
-La pantalla inicial enumera los módulos pendientes. En escritorio muestra el estado
-de la conexión real a SQLite; el navegador muestra una vista previa sin acceso a
-la base. Caja, catálogo, stock, productos por peso, histórico, dashboard y backups
-siguen pendientes en sus respectivas specs.
+La aplicación web se conecta a la API y usa su base SQLite persistente.
 
 ## Herramientas y dependencias
 
@@ -58,17 +55,23 @@ Usar `npm run setup` o `scripts/setup.ps1` para instalar y comprobar en un solo 
 ## Docker
 
 ```powershell
-docker compose up --build -d --wait web
-docker compose logs -f web
+docker compose up --build -d --wait perla
+docker compose logs -f perla
 npm run docker:check
 npm run docker:down
 ```
 
-`web` publica Vite en `127.0.0.1:5173`, con recarga al editar archivos. Usa polling
-para detectar cambios desde Windows. `check` corre tipos, lint, pruebas SQLite y
-compilaciones. Cada servicio usa su propio volumen de `node_modules` Linux; las
-dependencias Windows permanecen en el host. El entrypoint compara el lockfile y
-actualiza el volumen cuando cambian las dependencias.
+Antes del primer arranque, copiá `.env.example` a `.env` y configurá `BOCHA_BACKUP_KEY`
+con una clave aleatoria de 32 bytes en hexadecimal. `perla` publica la web compilada
+y la API en `http://localhost:5173`. Después de crearlo, podés iniciar y detener
+`el-bocha-perla-1` desde Docker Desktop. SQLite y las copias se guardan en el
+volumen `dev_api_data`. `npm run docker:down` detiene el contenedor y permite volver
+a iniciarlo desde Docker Desktop. Para incorporar cambios de código, ejecutá de
+nuevo `npm run docker:up`.
+
+Para trabajar con recarga automática, seguí la [guía del frontend](frontend-web.md).
+`check` corre tipos, lint, pruebas SQLite y compilaciones. Usa un volumen separado
+para las dependencias Linux, que el entrypoint actualiza al cambiar el lockfile.
 
 Electron usa su propio Vite en `127.0.0.1:5174`, para poder correr junto a Docker.
 

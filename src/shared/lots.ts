@@ -17,6 +17,8 @@ export interface LotTraceEntry {
   actorName: string;
   createdAt: string;
   documentId: string | null;
+  documentNumber?: number | null;
+  documentKind?: 'PURCHASE' | 'SALE' | 'RETURN' | 'TRANSFER' | null;
   locationId: string | null;
   locationName: string | null;
 }

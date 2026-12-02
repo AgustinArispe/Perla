@@ -2,6 +2,9 @@ import { z } from "zod";
 import { IdSchema } from "./catalog";
 import { MAX_QUANTITY } from "../domain/values";
 
+export const LocationKindSchema = z.enum(["STORE", "WAREHOUSE"]);
+export type LocationKind = z.infer<typeof LocationKindSchema>;
+
 export const LocationSaveSchema = z.strictObject({
   id: IdSchema.optional(),
   expectedRevision: z.number().int().positive().optional(),
@@ -13,6 +16,8 @@ export const LocationSaveSchema = z.strictObject({
     .max(24)
     .transform((value) => value.toUpperCase()),
   active: z.boolean().default(true),
+  kind: LocationKindSchema.optional(),
+  requestsEnabled: z.boolean().optional(),
 });
 export const LocationInventorySchema = z.strictObject({
   locationId: IdSchema,
@@ -39,7 +44,7 @@ const transferItem = z.strictObject({
   productId: IdSchema,
   quantityBase: z.number().int().min(1).max(MAX_QUANTITY),
 });
-export const TransferDispatchSchema = z
+const transferRoute = z
   .strictObject({
     operationKey: IdSchema,
     fromLocationId: IdSchema,
@@ -62,6 +67,29 @@ export const TransferDispatchSchema = z
         message: "Cada producto debe aparecer una sola vez.",
       });
   });
+export const TransferDispatchSchema = transferRoute.safeExtend({ requestId: IdSchema.optional() });
+export const TransferRequestSchema = transferRoute;
+export const TransferRequestCloseSchema = z.strictObject({
+  requestId: IdSchema,
+  reason: z.string().trim().min(3).max(240),
+});
+
+export interface StockTransferRequest {
+  id: string;
+  number: number;
+  fromLocationId: string;
+  fromLocationName: string;
+  toLocationId: string;
+  toLocationName: string;
+  note: string;
+  createdAt: string;
+  closedAt: string | null;
+  closeReason: string | null;
+  pendingBaseByProduct: Record<string, number>;
+  lines: { productId: string; productName: string; unit: "UNIT" | "KG"; requestedBase: number; dispatchedBase: number; coveredBase: number }[];
+  transfers: { id: string; number: number; status: StockTransfer["status"] }[];
+}
+
 export const TransferReceiveSchema = z.strictObject({
   transferId: IdSchema,
   operationKey: IdSchema,
@@ -95,6 +123,9 @@ export interface Location {
   code: string;
   active: boolean;
   isDefault: boolean;
+  kind: LocationKind;
+  requestsEnabled: boolean;
+  canOperate?: boolean;
   revision: number;
 }
 export interface TransferItem {
@@ -111,6 +142,7 @@ export interface TransferItem {
 }
 export interface StockTransfer {
   id: string;
+  requestId?: string;
   number: number;
   fromLocationId: string;
   fromLocationName: string;

@@ -636,6 +636,8 @@ export class FeatureService {
         'transfers.detail',
         'transfers.receive',
         'transfers.cancel',
+        'transfers.requests',
+        'transfers.closeRequest',
         'locations.list',
         'locations.inventory',
         'locations.summary',
@@ -1043,6 +1045,10 @@ export class FeatureService {
             );
         }
         if (requestedTransferMode === 'OFF' && oldTransferMode !== 'OFF') {
+          if (this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='view' AND name='stock_transfer_request_balances'").get() &&
+              this.db.prepare(`SELECT 1 FROM stock_transfer_requests r JOIN stock_transfer_request_balances b ON b.request_id=r.id
+                WHERE r.closed_at_utc IS NULL AND b.covered_base<b.requested_base LIMIT 1`).get())
+            throw new DomainError('VALIDATION', 'Cerrá o completá los pedidos internos antes de desactivar Ubicaciones y traslados.');
           const inTransit = (
             this.db
               .prepare("SELECT COUNT(*) n FROM stock_transfers WHERE status='IN_TRANSIT'")

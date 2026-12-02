@@ -44,6 +44,7 @@ export const UserSaveSchema = z
     active: z.boolean(),
     password: PasswordSchema.optional(),
     businessUnitId: z.uuid().nullable().optional(),
+    locationIds: z.array(z.uuid()).max(100).optional(),
   })
   .refine(
     (v) => Boolean(v.id) === Boolean(v.expectedRevision) && (Boolean(v.id) || Boolean(v.password)),
@@ -61,6 +62,7 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordSchema>;
 export type UnlockUserInput = z.infer<typeof UnlockUserSchema>;
 export interface User {
   businessUnitId?: string | null;
+  locationIds?: string[];
   id: string;
   username: string;
   name: string;
@@ -75,6 +77,7 @@ export interface AuthStatus {
   user: User | null;
 }
 export const UserSchema = z.strictObject({
+  locationIds: z.array(z.uuid()).optional(),
   businessUnitId: z.uuid().nullable().optional(),
   id: z.uuid(),
   username: z.string(),

@@ -1,3 +1,4 @@
+import { LocationSummary } from './LocationSummary';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeader } from '../../components/PageHeader';
 import { ExportButton } from '../../components/ExportButton';
@@ -38,6 +39,7 @@ export function DashboardPage({
   locationsEnabled?: boolean;
   expensesEnabled?: boolean;
 }) {
+  const [showLocationReport, setShowLocationReport] = useState(false);
   const [showExpenseHistory, setShowExpenseHistory] = useState(false);
   const [month, setMonth] = useRememberedState(
     'results',
@@ -230,9 +232,15 @@ export function DashboardPage({
             Explorar períodos
           </button>
           {exploring && <PeriodComparison key={month} monthlyReport={data} />}
+          {locationsEnabled && (
+            <details className="dashboard-panel" onToggle={(event) => setShowLocationReport(event.currentTarget.open)}>
+              <summary>Comparar locales y depósitos</summary>
+              {showLocationReport && <LocationSummary month={month} />}
+            </details>
+          )}
           {expensesEnabled && (
             <Suspense fallback={<PerlaLoading label="Cargando gastos…" />}>
-              <ExpensesPanel />
+              <ExpensesPanel locationsEnabled={locationsEnabled} />
             </Suspense>
           )}
           {!expensesEnabled && data.operatingResult && (

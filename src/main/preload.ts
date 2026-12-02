@@ -130,6 +130,9 @@ const api: BochaApi = {
     summary: (month) => invoke('locations.summary', { month }),
   },
   transfers: {
+    requests: () => invoke('transfers.requests', {}),
+    request: (input) => invoke('transfers.request', input),
+    closeRequest: (input) => invoke('transfers.closeRequest', input),
     list: (input) => invoke('transfers.list', input),
     detail: (transferId) => invoke('transfers.detail', { transferId }),
     dispatch: (input) => invoke('transfers.dispatch', input),

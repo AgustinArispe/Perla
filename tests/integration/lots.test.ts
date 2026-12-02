@@ -240,7 +240,7 @@ describe('lotes FEFO', () => {
       const lot = f.lots.receive({
         productId: f.product.id,
         code: 'ANULA-01',
-        expiresOn: '2026-12-01',
+        expiresOn: null,
         quantityBase: 500,
         operationKey: randomUUID(),
         actor: f.actor,
@@ -349,7 +349,7 @@ describe('lotes FEFO', () => {
       const lot = f.lots.receive({
         productId: f.product.id,
         code: 'VENTA-01',
-        expiresOn: '2026-12-01',
+        expiresOn: null,
         quantityBase: 500,
         operationKey: randomUUID(),
         actor: f.actor,

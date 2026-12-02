@@ -1,3 +1,4 @@
+import type { User } from '../shared/auth';
 import { ControlExportRequestSchema } from '../shared/control';
 import { ControlService } from '../worker/control/service';
 import {
@@ -200,7 +201,14 @@ export class ServerRuntime implements Executor {
     if (!row?.terminal_id)
       throw new DomainError('VALIDATION', 'Seleccioná una caja para continuar.');
 
+    this.assertTerminalLocation(this.auth.requireUser(token), row.terminal_id);
     return row.terminal_id;
+  }
+
+  private assertTerminalLocation(actor: User, terminalId: string): void {
+    if (['OWNER', 'ADMIN'].includes(actor.role) || !actor.locationIds?.length) return;
+    if (!actor.locationIds.includes(this.locationForTerminal(terminalId)))
+      throw new DomainError('FORBIDDEN', 'La caja no pertenece a una ubicación asignada a tu usuario.');
   }
 
   private locationForTerminal(terminalId: string): string {
@@ -412,12 +420,13 @@ export class ServerRuntime implements Executor {
     }
 
     if (operation === 'auth.terminal') {
-      this.auth.requireUser(token);
+      const actor = this.auth.requireUser(token);
 
       const { terminalId } = SelectTerminalSchema.parse(payload);
 
       if (!this.database.prepare('SELECT 1 FROM terminals WHERE id=? AND active=1').get(terminalId))
         throw new DomainError('NOT_FOUND', 'La caja no está disponible.');
+      this.assertTerminalLocation(actor, terminalId);
 
       this.database
 

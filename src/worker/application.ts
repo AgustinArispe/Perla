@@ -119,7 +119,7 @@ import {
   CustomerSetActiveSchema,
 } from '../shared/customers';
 import { CustomerService } from './customers/service';
-import { LocationTransferService } from './locations/service';
+import { LocationTransferService, mayOperateLocation } from './locations/service';
 import {
   LocationSaveSchema,
   TerminalLocationSchema,
@@ -204,6 +204,8 @@ const mutations = new Set([
   'locations.save',
   'locations.assignTerminal',
   'transfers.dispatch',
+  'transfers.request',
+  'transfers.closeRequest',
   'transfers.receive',
   'transfers.cancel',
 ]);
@@ -353,9 +355,21 @@ export class Application {
         })),
       };
     };
+    const allowedLocations = ['OWNER', 'ADMIN'].includes(actor.role) ? undefined : actor.locationIds;
+    const requireLocation = (locationId?: string | null) => {
+      if (!allowedLocations?.length) return;
+      const id = locationId ?? (this.db.prepare('SELECT id FROM locations WHERE is_default=1').get() as { id: string }).id;
+      if (!mayOperateLocation(actor, id))
+        throw new DomainError('FORBIDDEN', 'Tu usuario no puede operar en esta ubicación.');
+    };
     const ownSale = (sale: SaleDetail | null) => {
       if (sale && actor.role === 'SELLER' && sale.actorUserId !== actor.id)
         throw new DomainError('FORBIDDEN', 'SÃ³lo podÃ©s recuperar tus propias ventas.');
+      if (sale && allowedLocations?.length) {
+        const record = this.db.prepare('SELECT location_id AS locationId FROM sale_orders WHERE id=?')
+          .get(sale.id) as { locationId: string | null };
+        requireLocation(record.locationId);
+      }
       return redactSale(sale);
     };
     const execute = (): unknown => {
@@ -462,6 +476,7 @@ export class Application {
             );
           this.features.assertOperation('deliveryNotes.create', actor.role);
           const delivery = RequestSchemas[operation].parse(payload);
+          requireLocation(delivery.locationId);
           if (delivery.advance) this.features.assertOperation('customerAdvances.apply', actor.role);
           return new CommercialDeliveryService(
             this.db,
@@ -526,6 +541,7 @@ export class Application {
           const reservations = new DraftReservations(this.db);
           if (operation === 'commercialOrders.reserve') {
             const input = RequestSchemas[operation].parse(payload);
+            requireLocation(input.locationId);
             return reservations.reserve(
               input.lineId,
               input.locationId,
@@ -537,6 +553,7 @@ export class Application {
             );
           }
           const input = RequestSchemas[operation].parse(payload);
+          requireLocation(input.locationId);
           return reservations.release(
             input.lineId,
             input.locationId,
@@ -1093,10 +1110,13 @@ export class Application {
         case 'stock.search':
           return this.stock.search(StockSearchSchema.parse(payload));
         case 'stock.opening':
+          requireLocation();
           return this.stock.opening(StockCountSchema.parse(payload));
         case 'stock.count':
+          requireLocation();
           return this.stock.count(StockCountSchema.parse(payload));
         case 'stock.record':
+          requireLocation();
           return this.stock.record(StockRecordSchema.parse(payload));
         case 'stock.listLow': {
           const input = z
@@ -1112,19 +1132,26 @@ export class Application {
         case 'lots.status':
           return this.lots.status(productIdSchema.parse(payload).productId);
         case 'lots.trace':
-          return traceLot(this.db, RequestSchemas['lots.trace'].parse(payload));
+          return traceLot(this.db, RequestSchemas['lots.trace'].parse(payload),
+            ['OWNER', 'ADMIN'].includes(actor.role) ? undefined : actor.locationIds);
         case 'lots.enable': {
           const productId = productIdSchema.parse(payload).productId;
           this.lots.enable(productId, actor);
           return this.lots.status(productId);
         }
         case 'lots.reconcile': {
+          requireLocation();
           const input = LotReconcileSchema.parse(payload);
           this.lots.reconcile({ ...input, actor });
           return this.lots.status(input.productId);
         }
         case 'lots.setBlocked': {
           const input = LotSetBlockedSchema.parse(payload);
+          if (allowedLocations?.length) {
+            const affected = this.db.prepare('SELECT location_id AS id FROM location_lot_balances WHERE lot_id=? AND quantity_base>0')
+              .all(input.lotId) as { id: string }[];
+            for (const location of affected) requireLocation(location.id);
+          }
           return this.lots.setBlocked(input.lotId, input.blocked, actor);
         }
         case 'sales.quote': {
@@ -1137,6 +1164,7 @@ export class Application {
         }
         case 'sales.complete': {
           const input = CheckoutSchema.parse(payload);
+          requireLocation(input.locationId);
           ownSale(this.sales.findByCheckoutKey(input.checkoutKey));
           if (actor.role === 'SELLER' && input.negativeStockOverride)
             throw new DomainError(
@@ -1160,17 +1188,32 @@ export class Application {
         case 'sales.detail':
           return ownSale(this.sales.detail(saleIdSchema.parse(payload).saleId));
         case 'sales.list':
-          return this.sales.list(SalesSearchSchema.parse(payload));
-        case 'sales.previewVoid':
-          return this.sales.previewVoid(saleIdSchema.parse(payload).saleId);
-        case 'sales.void':
-          return this.sales.void(VoidSchema.parse(payload), actor);
-        case 'sales.previewReturn':
-          return this.returns.preview(saleIdSchema.parse(payload).saleId);
-        case 'sales.return':
-          return this.returns.confirm(ReturnConfirmSchema.parse(payload), actor);
-        case 'sales.returns':
-          return this.returns.listForSale(saleIdSchema.parse(payload).saleId);
+          return this.sales.list(SalesSearchSchema.parse(payload), allowedLocations);
+        case 'sales.previewVoid': {
+          const { saleId } = saleIdSchema.parse(payload);
+          if (allowedLocations?.length) ownSale(this.sales.detail(saleId));
+          return this.sales.previewVoid(saleId);
+        }
+        case 'sales.void': {
+          const input = VoidSchema.parse(payload);
+          if (allowedLocations?.length) ownSale(this.sales.detail(input.saleId));
+          return this.sales.void(input, actor);
+        }
+        case 'sales.previewReturn': {
+          const { saleId } = saleIdSchema.parse(payload);
+          if (allowedLocations?.length) ownSale(this.sales.detail(saleId));
+          return this.returns.preview(saleId);
+        }
+        case 'sales.return': {
+          const input = ReturnConfirmSchema.parse(payload);
+          if (allowedLocations?.length) ownSale(this.sales.detail(input.saleId));
+          return this.returns.confirm(input, actor);
+        }
+        case 'sales.returns': {
+          const { saleId } = saleIdSchema.parse(payload);
+          if (allowedLocations?.length) ownSale(this.sales.detail(saleId));
+          return this.returns.listForSale(saleId);
+        }
         case 'receipts.create': {
           const input = ReceiptCreateSchema.parse(payload);
           ownSale(this.sales.detail(input.saleId));
@@ -1226,20 +1269,26 @@ export class Application {
         case 'customerAccounts.collect':
           return this.customers.collect(CustomerCollectionInputSchema.parse(payload), actor);
         case 'locations.inventory':
-          return this.locations.inventory(LocationInventorySchema.parse(payload));
+          return this.locations.inventory(LocationInventorySchema.parse(payload), actor);
         case 'locations.list':
-          return this.locations.listLocations();
+          return this.locations.listLocations(actor);
         case 'locations.save':
           return this.locations.saveLocation(LocationSaveSchema.parse(payload));
         case 'locations.assignTerminal':
           return this.locations.assignTerminal(TerminalLocationSchema.parse(payload));
         case 'locations.summary':
           return this.locations.summary(LocationSummaryRequestSchema.parse(payload));
+        case 'transfers.requests':
+          return this.locations.listRequests(actor);
+        case 'transfers.request':
+          return this.locations.createRequest(payload, actor);
+        case 'transfers.closeRequest':
+          return this.locations.closeRequest(payload, actor);
         case 'transfers.list':
-          return this.locations.listTransfers(TransferListSchema.parse(payload));
+          return this.locations.listTransfers(TransferListSchema.parse(payload), actor);
         case 'transfers.detail':
           return this.locations.detail(
-            z.strictObject({ transferId: z.uuid() }).parse(payload).transferId,
+            z.strictObject({ transferId: z.uuid() }).parse(payload).transferId, actor,
           );
         case 'transfers.dispatch':
           return this.locations.dispatch(TransferDispatchSchema.parse(payload), actor);
@@ -1263,10 +1312,13 @@ export class Application {
           return this.purchases.findByReceiptKey(
             z.strictObject({ receiptKey: z.uuid() }).parse(payload).receiptKey,
           );
-        case 'purchases.detail':
-          return this.purchases.detail(
-            z.strictObject({ purchaseId: z.uuid() }).parse(payload).purchaseId,
-          );
+        case 'purchases.detail': {
+          const id = z.strictObject({ purchaseId: z.uuid() }).parse(payload).purchaseId;
+          const purchase = this.purchases.detail(id);
+          if (!this.supplierInvoices || !['OWNER', 'ADMIN'].includes(actor.role)) return purchase;
+          const linkedInvoices = this.purchases.linkedInvoices(id);
+          return linkedInvoices.length ? { ...purchase, linkedInvoices } : purchase;
+        }
         case 'purchases.list':
           return this.purchases.list(PurchaseSearchSchema.parse(payload));
         case 'purchases.previewVoid':

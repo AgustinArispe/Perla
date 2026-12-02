@@ -435,6 +435,17 @@ export class PurchaseService {
       : null;
   }
 
+  linkedInvoices(purchaseId: string): NonNullable<PurchaseDetail['linkedInvoices']> {
+    return this.db.prepare(
+      `SELECT f.id,f.number,f.external_number AS externalNumber,f.business_date AS businessDate,
+        f.total_cents AS totalCents,f.balance_cents AS balanceCents,f.status
+        FROM supplier_invoices f WHERE f.legacy_purchase_id=? OR f.id IN (
+          SELECT l.invoice_id FROM purchase_items p JOIN invoice_receipt_allocations a ON a.purchase_item_id=p.id
+          JOIN supplier_invoice_lines l ON l.id=a.invoice_line_id WHERE p.purchase_id=?
+        ) ORDER BY f.business_date DESC,f.number DESC`,
+    ).all(purchaseId, purchaseId) as NonNullable<PurchaseDetail['linkedInvoices']>;
+  }
+
   detail(id: string): PurchaseDetail {
     const row = this.db.prepare('SELECT * FROM purchases WHERE id=?').get(id) as
       PurchaseRow | undefined;

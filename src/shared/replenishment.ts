@@ -59,11 +59,17 @@ export const OrderReceiveSchema = OrderChangeSchema.extend({
     .array(
       z.strictObject({
         lineId: IdSchema,
-        quantityBase: quantity,
+        quantityBase: quantity.min(0),
         unitCostCents: z.number().int().min(1).max(MAX_MONEY),
         expectedProductRevision: revision,
         lotCode: z.string().trim().min(1).max(80).optional(),
         expiresOn: z.iso.date().nullable().optional(),
+        observed: z.strictObject({
+          quantityBase: quantity,
+          lotCode: z.string().trim().min(1).max(80),
+          expiresOn: z.iso.date().nullable().optional(),
+          reason: z.string().trim().min(3).max(240),
+        }).optional(),
       }),
     )
     .min(1)
@@ -71,7 +77,16 @@ export const OrderReceiveSchema = OrderChangeSchema.extend({
 }).refine(
   (v) => new Set(v.lines.map((l) => l.lineId)).size === v.lines.length,
   'No repitas renglones.',
+).refine(
+  (v) => v.lines.every((line) => line.quantityBase > 0 || line.observed),
+  'Ingresá una cantidad aceptada u observada.',
 );
+export const OrderResolveObservationSchema = OrderChangeSchema.extend({
+  observationId: IdSchema,
+  disposition: z.enum(['ACCEPTED', 'REJECTED']),
+  reason: z.string().trim().min(3).max(240),
+  businessDate: z.iso.date(),
+});
 export const OrderListSchema = z.strictObject({
   locationId: IdSchema.optional(),
   supplierId: IdSchema.optional(),
@@ -101,9 +116,21 @@ export interface ReplenishmentLine {
   receivedBase: number;
   cancelledBase: number;
   pendingBase: number;
+  observedBase?: number;
   estimatedCostCents: number | null;
   productRevision: number;
   currentProductRevision: number;
+}
+export interface ReceiptObservation {
+  id: string;
+  lineId: string;
+  quantityBase: number;
+  lotCode: string;
+  expiresOn: string | null;
+  reason: string;
+  state: 'HELD' | 'ACCEPTED' | 'REJECTED';
+  resolution: string | null;
+  purchaseId: string | null;
 }
 export interface ReplenishmentOrder {
   id: string;
@@ -117,6 +144,8 @@ export interface ReplenishmentOrder {
   revision: number;
   createdAt: string;
   lines: ReplenishmentLine[];
+  observations?: ReceiptObservation[];
+  receipts?: { id: string; number: number; date: string }[];
 }
 export interface Suggestion {
   productId: string;

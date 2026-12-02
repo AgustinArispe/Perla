@@ -230,6 +230,10 @@ export interface PurchaseDetail {
   actorName: string;
   items: PurchaseItem[];
   events: PurchaseEvent[];
+  linkedInvoices?: {
+    id: string; number: number; externalNumber: string | null;
+    businessDate: string; totalCents: number; balanceCents: number; status: string;
+  }[];
 }
 
 export type PurchaseSummary = Omit<PurchaseDetail, 'items' | 'events'>;

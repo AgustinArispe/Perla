@@ -203,7 +203,7 @@ export const purchaseHistoryOperations = new Set([
   'purchases.previewVoid',
   'purchases.void',
 ]);
-export const transferHistoryOperations = new Set(['transfers.list', 'transfers.detail']);
+export const transferHistoryOperations = new Set(['transfers.list', 'transfers.detail', 'transfers.requests']);
 
 export function featureForOperation(operation: string): FeatureKey | null {
   if (operation.startsWith('presentations.')) return 'PRODUCT_PRESENTATIONS';

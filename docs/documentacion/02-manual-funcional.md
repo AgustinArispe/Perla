@@ -166,6 +166,8 @@ En ventas, la asignación automática prioriza los lotes que vencen antes entre 
 
 La vista de vencimientos se filtra por período y ubicación y se pagina. Desde un resultado se abre el lote para revisar la situación. Bloquear una partida no equivale a eliminar sus unidades físicas: requiere después la decisión comercial o movimiento que corresponda.
 
+La revisión de vencimientos estima cuánto podría quedar sin vender usando las ventas netas de los últimos 28 días en esa ubicación y las partidas que salen primero. Cuando hay movimientos en menos de tres días, se indica que el historial es insuficiente. Desde los movimientos del lote se pueden consultar los comprobantes asociados. En la versión web, **Etiqueta de lote** descarga el QR para abrir la consulta desde el navegador.
+
 ## 16. Proveedores y recepción de compras
 
 Un proveedor conserva identidad y datos de contacto operativos. Puede desactivarse sin borrar sus compras y deudas previas. Desde Compras se selecciona el proveedor, se agregan productos por búsqueda o escaneo, se indican cantidades y costos y se revisa el total.
@@ -180,15 +182,21 @@ La reposición evalúa una ubicación, sus existencias, ventas observadas, calen
 
 El pedido pasa por preparación y confirmación, y puede tener fecha esperada. Se registran recepciones parciales, cantidades recibidas y cantidades pendientes. Recibir un pedido reutiliza el circuito de compras para que las existencias, costos, lotes y obligaciones mantengan una misma lógica.
 
+En el detalle de un pedido confirmado, **Registrar mercadería observada** permite separar un lote con diferencias de la cantidad aceptada. La cantidad observada queda fuera del stock vendible hasta que se resuelva. **Aceptar e ingresar al stock** registra la recepción y **Rechazar mercadería** vuelve a dejar esa cantidad pendiente de entrega. Los casos abiertos aparecen en Inicio desde **Mercadería por revisar**.
+
 Los pedidos vencidos o sin fecha y los traslados en tránsito se muestran como información para decidir. El cálculo no presupone que toda mercadería en camino llegará dentro del horizonte elegido. También indica existencias de otras ubicaciones para considerar un traslado antes de comprar.
 
 ## 18. Ubicaciones y traslados
 
 Cada ubicación es un lugar de mercadería. Una terminal puede estar asignada al salón de ventas mientras una cámara o depósito conserva reserva. Una ubicación no se trata como una empresa con facturación propia independiente de toda la instalación.
 
+En **Ubicaciones**, configurá cada lugar como **Local de venta** o **Depósito**. En **Configuración**, asigná las cajas a los locales. En **Usuarios**, podés indicar en qué ubicaciones opera cada vendedor o supervisor.
+
 Al preparar un traslado se eligen origen, destino y artículos, revisando lo disponible en origen. Despachar mueve la mercadería a un estado en tránsito; recibir registra lo que efectivamente llegó y sus diferencias según el contrato. Cancelar sigue un circuito específico de reversión. No debe repetirse el despacho para “forzar” que aparezca la recepción.
 
 El historial conserva cada envío y sus productos. Un filtro por estado permite distinguir recibido, cancelado y en tránsito. La exportación del stock por varias ubicaciones identifica el lugar de cada existencia, para no confundir unidades de distintos depósitos.
+
+Activá **Puede pedir mercadería a depósitos** en los locales que se abastecen internamente. Desde **Pedir mercadería**, elegí el depósito y cargá los artículos. El responsable del depósito puede preparar envíos parciales desde **Pedidos internos**. Cada envío genera un traslado vinculado que el local recibe. Las cantidades todavía sin enviar y las diferencias de recepción se conservan en el pendiente.
 
 ## 19. Clientes y cuentas corrientes
 
@@ -213,6 +221,8 @@ Antes de usar una promoción en producción conviene probar: cantidad menor al u
 ## 22. Resultados y exportaciones
 
 El resumen mensual muestra ventas netas, cantidad de ventas, ticket promedio, evolución diaria, medios de pago, productos destacados, margen y situación de mercadería. El resumen semanal conserva versiones para comparar lo que se informó en un momento con un recálculo posterior.
+
+Con Ubicaciones y traslados activo, **Comparar locales y depósitos** muestra cada lugar o una selección. El resultado estimado usa el margen con costo conocido y descuenta los gastos registrados. En Gastos, elegí un local o depósito para atribuirlo. Los gastos generales se muestran en el consolidado.
 
 El botón Exportar Excel toma los filtros del contexto y permite ajustarlos, incluidas selecciones múltiples donde corresponden. Exporta todas las coincidencias hasta el límite permitido, no sólo la página visible. La hoja de filtros explica qué se incluyó. El capítulo 09 detalla cada fórmula y las diferencias entre ventas, efectivo, crédito y rentabilidad.
 

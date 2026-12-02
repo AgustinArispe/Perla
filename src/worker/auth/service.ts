@@ -47,7 +47,14 @@ export class AuthService {
     const row = this.db.prepare(`SELECT ${publicColumns} FROM users WHERE id=?`).get(id) as
       (Omit<User, 'active'> & { active: number }) | undefined;
     if (!row) throw new DomainError('NOT_FOUND', 'La cuenta no existe.');
-    return { ...row, active: Boolean(row.active) };
+    const assignedLocations = this.db.prepare("SELECT 1 FROM sqlite_master WHERE name='user_operating_locations'").get()
+      ? this.db.prepare('SELECT location_id AS id FROM user_operating_locations WHERE user_id=? ORDER BY location_id').all(id) as { id: string }[]
+      : [];
+    return {
+      ...row,
+      active: Boolean(row.active),
+      ...(assignedLocations.length ? { locationIds: assignedLocations.map((location) => location.id) } : {}),
+    };
   }
   private isSystemAdmin(id: string): boolean {
     return Boolean(
@@ -329,6 +336,15 @@ export class AuthService {
           this.db
             .prepare('UPDATE users SET business_unit_id=? WHERE id=?')
             .run(input.businessUnitId, id);
+        if (input.locationIds) {
+          this.db.prepare('DELETE FROM user_operating_locations WHERE user_id=?').run(id);
+          const insertLocation = this.db.prepare('INSERT INTO user_operating_locations VALUES (?,?)');
+          for (const locationId of new Set(input.locationIds)) {
+            if (!this.db.prepare('SELECT 1 FROM locations WHERE id=? AND active=1').get(locationId))
+              throw new DomainError('VALIDATION', 'Una ubicación asignada dejó de estar disponible.');
+            insertLocation.run(id, locationId);
+          }
+        }
         recordAudit(this.db, actor, 'users.save', id);
         return this.user(id);
       })

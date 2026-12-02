@@ -655,3 +655,40 @@ describe('reposición y pedidos', () => {
     }
   });
 });
+
+test('la recepción separa faltante, mercadería aceptada y lote observado hasta resolverlo', () => {
+  const f = fixture();
+  try {
+    const draft = f.call('create', {
+      locationId: f.locationId, supplierId: f.supplier.id, operationKey: randomUUID(),
+      lines: [{ productId: f.product.id, quantityBase: 20, expectedProductRevision: f.product.revision }],
+    }) as ReplenishmentOrder;
+    const order = f.call('confirm', {
+      orderId: draft.id, expectedRevision: draft.revision, operationKey: randomUUID(),
+    }) as ReplenishmentOrder;
+    const input = {
+      orderId: order.id, expectedRevision: order.revision, operationKey: randomUUID(), businessDate: '2026-10-07',
+      lines: [{ lineId: order.lines[0]!.id, quantityBase: 16, unitCostCents: 150,
+        expectedProductRevision: f.product.revision,
+        observed: { quantityBase: 2, lotCode: 'OBS-01', reason: 'Embalaje húmedo' },
+      }],
+    };
+    const received = f.call('receive', input) as ReplenishmentOrder;
+    expect(f.call('receive', input)).toEqual(received);
+    expect(received.lines[0]).toMatchObject({ receivedBase: 16, observedBase: 2, pendingBase: 2 });
+    expect(f.db.prepare('SELECT quantity_base FROM location_inventory_balances WHERE location_id=? AND product_id=?')
+      .get(f.locationId, f.product.id)).toEqual({ quantity_base: 19 });
+    const resolve = {
+      orderId: order.id, expectedRevision: received.revision, operationKey: randomUUID(), businessDate: '2026-10-07',
+      observationId: received.observations![0]!.id, disposition: 'ACCEPTED', reason: 'Verificación completada',
+    };
+    const resolved = f.call('resolveObservation', resolve) as ReplenishmentOrder;
+    expect(f.call('resolveObservation', resolve)).toEqual(resolved);
+    expect(resolved.lines[0]).toMatchObject({ receivedBase: 18, pendingBase: 2 });
+    expect(resolved.observations).toMatchObject([{ state: 'ACCEPTED', lotCode: 'OBS-01' }]);
+    expect(f.db.prepare('SELECT quantity_base FROM location_inventory_balances WHERE location_id=? AND product_id=?')
+      .get(f.locationId, f.product.id)).toEqual({ quantity_base: 21 });
+  } finally {
+    f.db.close();
+  }
+});

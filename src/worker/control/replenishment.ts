@@ -13,6 +13,7 @@ import {
   OrderCreateSchema,
   OrderListSchema,
   OrderReceiveSchema,
+  OrderResolveObservationSchema,
   SuggestionQuerySchema,
   type ReplenishmentCalendar,
   type ReplenishmentOrder,
@@ -30,6 +31,8 @@ import { CashService, operationHash } from '../operations/cash';
 import type { StockRecordInput } from '../../shared/stock';
 import { nextBalance, stockState } from '../../domain/inventory';
 import { FeatureService } from '../features/service';
+import { mayOperateLocation } from '../locations/service';
+import { PeriodLockService } from '../accounts/period-locks';
 import { FeatureKeySchema } from '../../shared/features';
 
 const today = () =>
@@ -110,7 +113,9 @@ export class ReplenishmentService {
     const resolving = [
       'list',
       'detail',
+      'observed',
       'receive',
+      'resolveObservation',
       'cancel',
       'reschedule',
       'locations',
@@ -124,7 +129,7 @@ export class ReplenishmentService {
       throw new DomainError('FORBIDDEN', 'Reposición está desactivada para el negocio.');
     if (['create', 'confirm', 'receive'].includes(action) && !this.enabled('SUPPLIERS_PURCHASES'))
       throw new DomainError('FORBIDDEN', 'Proveedores y compras está desactivada.');
-    if (action === 'receive' && !this.enabled('STOCK_CONTROL'))
+    if (['receive','resolveObservation'].includes(action) && !this.enabled('STOCK_CONTROL'))
       throw new DomainError('FORBIDDEN', 'Activá Stock antes de recibir pedidos pendientes.');
     let result: unknown;
     switch (action) {
@@ -134,9 +139,25 @@ export class ReplenishmentService {
       case 'list':
         result = this.list(OrderListSchema.parse(input));
         break;
-      case 'detail':
-        result = this.detail(z.strictObject({ orderId: IdSchema }).parse(input).orderId);
+      case 'detail': {
+        const order = this.detail(z.strictObject({ orderId: IdSchema }).parse(input).orderId);
+        if (!mayOperateLocation(actor, order.locationId))
+          throw new DomainError('FORBIDDEN', 'Tu usuario no puede consultar este pedido.');
+        result = order;
         break;
+      }
+      case 'observed': {
+        z.strictObject({}).parse(input);
+        const locations = ['OWNER', 'ADMIN'].includes(actor.role) ? [] : actor.locationIds ?? [];
+        result = this.db.prepare(
+          `SELECT o.id,o.number,l.name AS locationName,COUNT(*) AS observations
+          FROM replenishment_receipt_observations obs JOIN replenishment_order_lines line ON line.id=obs.line_id
+          JOIN replenishment_orders o ON o.id=line.order_id JOIN locations l ON l.id=o.location_id
+          WHERE obs.state='HELD' AND (json_array_length(@locations)=0 OR o.location_id IN (SELECT value FROM json_each(@locations)))
+          GROUP BY o.id ORDER BY MIN(obs.created_at_utc),o.id LIMIT 10`,
+        ).all({ locations: JSON.stringify(locations) });
+        break;
+      }
       case 'locations':
         z.strictObject({}).parse(input);
         result = this.db
@@ -227,6 +248,8 @@ export class ReplenishmentService {
         const v = OrderCancelSchema.parse(input);
         result = this.mutate(action, v, actor, () => {
           const order = this.checked(v.orderId, v.expectedRevision);
+          if ((order.observations ?? []).some((item) => item.state === 'HELD'))
+            throw new DomainError('VALIDATION', 'Resolvé la mercadería observada antes de cancelar el pendiente.');
           if (['RECEIVED', 'CANCELLED'].includes(order.status))
             throw new DomainError('VALIDATION', 'No queda cantidad pendiente.');
           this.db
@@ -246,6 +269,11 @@ export class ReplenishmentService {
       case 'receive': {
         const v = OrderReceiveSchema.parse(input);
         result = this.mutate(action, v, actor, () => this.receive(v, actor));
+        break;
+      }
+      case 'resolveObservation': {
+        const v = OrderResolveObservationSchema.parse(input);
+        result = this.mutate(action, v, actor, () => this.resolveObservation(v, actor));
         break;
       }
       case 'reschedule': {
@@ -444,6 +472,9 @@ export class ReplenishmentService {
     const order = this.checked(v.orderId, v.expectedRevision);
     if (!['ORDERED', 'PARTIAL'].includes(order.status))
       throw new DomainError('VALIDATION', 'Confirmá el pedido antes de recibir.');
+    if (!mayOperateLocation(actor, order.locationId))
+      throw new DomainError('FORBIDDEN', 'Tu usuario no puede recibir en esta ubicación.');
+    new PeriodLockService(this.db).assertOpen(v.businessDate);
     const catalog = new CatalogRepository(this.db);
     const purchases = new PurchaseService(
       this.db,
@@ -462,7 +493,19 @@ export class ReplenishmentService {
     const lines = v.lines.map((line) => {
       const original = order.lines.find((l) => l.id === line.lineId);
       if (!original) throw new DomainError('VALIDATION', 'El renglón no pertenece al pedido.');
-      if (line.quantityBase > original.pendingBase) {
+      const incoming = line.quantityBase + (line.observed?.quantityBase ?? 0);
+      if (line.observed) {
+        const product = catalog.get(original.productId);
+        if (!product.active || product.revision !== line.expectedProductRevision)
+          throw new DomainError('REVISION_CONFLICT', 'El producto observado cambió. Revisá el renglón.');
+        this.db.prepare(
+          `INSERT INTO replenishment_receipt_observations
+           (id,line_id,quantity_base,unit_cost_cents,lot_code,expires_on,reason,business_date,created_by,created_at_utc)
+           VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        ).run(randomUUID(), original.id, line.observed.quantityBase, line.unitCostCents, line.observed.lotCode,
+          line.observed.expiresOn ?? null, line.observed.reason, v.businessDate, actor.id, new Date().toISOString());
+      }
+      if (incoming > original.pendingBase) {
         if (!v.allowOverReceipt)
           throw new DomainError(
             'VALIDATION',
@@ -472,7 +515,7 @@ export class ReplenishmentService {
           .prepare(
             'UPDATE replenishment_order_lines SET ordered_base=received_base+cancelled_base+? WHERE id=?',
           )
-          .run(line.quantityBase, original.id);
+          .run(incoming + (original.observedBase ?? 0), original.id);
       }
       return {
         lineId: line.lineId,
@@ -483,8 +526,8 @@ export class ReplenishmentService {
         ...(line.lotCode ? { lotCode: line.lotCode } : {}),
         ...(line.expiresOn !== undefined ? { expiresOn: line.expiresOn } : {}),
       };
-    });
-    const purchase = purchases.receive(
+    }).filter((line) => line.quantityBase > 0);
+    const purchase = lines.length ? purchases.receive(
       {
         receiptKey: v.operationKey,
         supplierId: order.supplierId,
@@ -492,8 +535,8 @@ export class ReplenishmentService {
         lines,
       },
       actor,
-    );
-    for (const item of purchase.items) {
+    ) : null;
+    for (const item of purchase?.items ?? []) {
       this.db
         .prepare('UPDATE replenishment_order_lines SET received_base=received_base+? WHERE id=?')
         .run(item.quantityBase, item.lineId);
@@ -515,6 +558,46 @@ export class ReplenishmentService {
       .run(pending ? 'PARTIAL' : 'RECEIVED', order.id);
     return this.detail(order.id);
   }
+  private resolveObservation(v: z.infer<typeof OrderResolveObservationSchema>, actor: User) {
+    const order = this.checked(v.orderId, v.expectedRevision);
+    if (!mayOperateLocation(actor, order.locationId))
+      throw new DomainError('FORBIDDEN', 'Tu usuario no puede operar en esta ubicación.');
+    new PeriodLockService(this.db).assertOpen(v.businessDate);
+    const observation = this.db.prepare(
+      `SELECT o.*,l.product_id FROM replenishment_receipt_observations o
+        JOIN replenishment_order_lines l ON l.id=o.line_id WHERE o.id=? AND l.order_id=? AND o.state='HELD'`,
+    ).get(v.observationId, order.id) as {
+      line_id: string; product_id: string; quantity_base: number; unit_cost_cents: number;
+      lot_code: string; expires_on: string | null;
+    } | undefined;
+    if (!observation) throw new DomainError('VALIDATION', 'La observación ya fue resuelta o no pertenece al pedido.');
+    this.db.prepare(
+      'UPDATE replenishment_receipt_observations SET state=?,resolution=?,resolved_by=?,resolved_at_utc=? WHERE id=?',
+    ).run(v.disposition, v.reason, actor.id, new Date().toISOString(), v.observationId);
+    if (v.disposition === 'ACCEPTED') {
+      if (!this.enabled('SUPPLIERS_PURCHASES'))
+        throw new DomainError('FORBIDDEN', 'Activá Compras antes de aceptar la mercadería.');
+      this.receive({
+        ...v,
+        allowOverReceipt: false,
+        lines: [{
+          lineId: observation.line_id,
+          quantityBase: observation.quantity_base,
+          unitCostCents: observation.unit_cost_cents,
+          expectedProductRevision: new CatalogRepository(this.db).get(observation.product_id).revision,
+          lotCode: observation.lot_code,
+          expiresOn: observation.expires_on,
+        }],
+      }, actor);
+      this.db.prepare(
+        'UPDATE replenishment_receipt_observations SET purchase_id=(SELECT id FROM purchases WHERE receipt_key=?) WHERE id=?',
+      ).run(v.operationKey, v.observationId);
+    } else {
+      this.db.prepare('UPDATE replenishment_orders SET revision=revision+1 WHERE id=?').run(order.id);
+    }
+    return this.detail(order.id);
+  }
+
   private detail(id: string): ReplenishmentOrder {
     const row = this.db
       .prepare(
@@ -527,7 +610,25 @@ export class ReplenishmentService {
         'SELECT l.id,l.product_id AS productId,l.name,l.unit,l.product_revision AS productRevision,p.revision AS currentProductRevision,l.ordered_base AS orderedBase,l.received_base AS receivedBase,l.cancelled_base AS cancelledBase,l.ordered_base-l.received_base-l.cancelled_base AS pendingBase,l.estimated_cost_cents AS estimatedCostCents FROM replenishment_order_lines l JOIN products p ON p.id=l.product_id WHERE l.order_id=? ORDER BY l.rowid',
       )
       .all(id) as ReplenishmentOrder['lines'];
-    return { ...row, lines };
+    const observations = this.db.prepare(
+      `SELECT o.id,o.line_id AS lineId,o.quantity_base AS quantityBase,o.lot_code AS lotCode,o.expires_on AS expiresOn,
+        o.reason,o.state,o.resolution,o.purchase_id AS purchaseId
+        FROM replenishment_receipt_observations o JOIN replenishment_order_lines l ON l.id=o.line_id
+        WHERE l.order_id=? ORDER BY o.created_at_utc,o.id`,
+    ).all(id) as NonNullable<ReplenishmentOrder['observations']>;
+    for (const line of lines) {
+      const observedBase = observations.filter((item) => item.lineId === line.id && item.state === 'HELD')
+        .reduce((sum, item) => sum + item.quantityBase, 0);
+      if (observedBase) {
+        line.observedBase = observedBase;
+        line.pendingBase -= observedBase;
+      }
+    }
+    const receipts = this.db.prepare(
+      `SELECT DISTINCT p.id,p.number,p.business_date AS date FROM purchases p JOIN purchase_items i ON i.purchase_id=p.id
+        JOIN replenishment_order_lines l ON l.id=i.replenishment_order_line_id WHERE l.order_id=? ORDER BY p.number`,
+    ).all(id) as NonNullable<ReplenishmentOrder['receipts']>;
+    return { ...row, lines, ...(observations.length ? { observations } : {}), ...(receipts.length ? { receipts } : {}) };
   }
   private list(v: z.infer<typeof OrderListSchema>, all = false) {
     const where =
@@ -560,6 +661,8 @@ export class ReplenishmentService {
         l.ordered_base AS orderedBase,l.received_base AS receivedBase,
         l.cancelled_base AS cancelledBase,
         l.ordered_base-l.received_base-l.cancelled_base AS pendingBase,
+        COALESCE((SELECT SUM(obs.quantity_base) FROM replenishment_receipt_observations obs
+          WHERE obs.line_id=l.id AND obs.state='HELD'),0) AS observedBase,
         l.estimated_cost_cents AS estimatedCostCents
       FROM selected x JOIN replenishment_orders o ON o.id=x.id
       JOIN suppliers s ON s.id=o.supplier_id JOIN locations loc ON loc.id=o.location_id
@@ -580,6 +683,7 @@ export class ReplenishmentService {
         receivedBase: number;
         cancelledBase: number;
         pendingBase: number;
+        observedBase: number;
         estimatedCostCents: number | null;
       }
     >;
@@ -613,7 +717,8 @@ export class ReplenishmentService {
           orderedBase: row.orderedBase,
           receivedBase: row.receivedBase,
           cancelledBase: row.cancelledBase,
-          pendingBase: row.pendingBase,
+          pendingBase: row.pendingBase - row.observedBase,
+          ...(row.observedBase ? { observedBase: row.observedBase } : {}),
           estimatedCostCents: row.estimatedCostCents,
         });
     }

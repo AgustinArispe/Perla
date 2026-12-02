@@ -74,12 +74,14 @@ export interface ExpiryRow {
   productId: string;
   productName: string;
   code: string;
-  expiresOn: string;
+  expiresOn: string | null;
   locationId: string;
   locationName: string;
   quantityBase: number;
   status: string;
   unit: 'UNIT' | 'KG';
+  projectedUnsoldBase?: number | null;
+  salesHistoryDays?: number;
 }
 export interface ControlMetadata {
   locations: { id: string; name: string }[];

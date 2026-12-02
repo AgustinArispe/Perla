@@ -55,6 +55,8 @@ export const activityOperations: Record<string, string> = {
   'lots.enable': 'Control de lotes habilitado',
   'lots.reconcile': 'Existencias de lotes conciliadas',
   'lots.setBlocked': 'Bloqueo de lote actualizado',
+  'transfers.request': 'Pedido interno registrado',
+  'transfers.closeRequest': 'Pendiente de pedido interno cerrado',
   'transfers.dispatch': 'Traslado enviado',
   'locations.assignTerminal': 'Ubicación de caja asignada',
   'customers.setActive': 'Estado del cliente actualizado',

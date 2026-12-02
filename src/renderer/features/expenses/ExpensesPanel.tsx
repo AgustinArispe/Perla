@@ -12,7 +12,13 @@ const today = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
     new Date(),
   );
-export function ExpensesPanel({ historyOnly = false }: { historyOnly?: boolean }) {
+export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }: { historyOnly?: boolean; locationsEnabled?: boolean }) {
+  const [locationId, setLocationId] = useState('');
+  const locations = useQuery({
+    queryKey: ['locations'],
+    queryFn: () => webValue<{ id: string; name: string; active: boolean }[]>('/locations'),
+    enabled: locationsEnabled && !historyOnly,
+  });
   const client = useQueryClient();
   const [postKey, setPostKey] = useRememberedState(
     'expenses-draft',
@@ -162,6 +168,7 @@ export function ExpensesPanel({ historyOnly = false }: { historyOnly?: boolean }
         businessDate: date,
         category,
         description,
+        ...(locationsEnabled && locationId ? { locationId } : {}),
         ...(reference.trim() ? { reference: reference.trim() } : {}),
         amountCents: cents,
         ...(payNow
@@ -256,6 +263,14 @@ export function ExpensesPanel({ historyOnly = false }: { historyOnly?: boolean }
       {!historyOnly && (
         <>
           <form onSubmit={(event) => void submit(event)}>
+            {locationsEnabled && (
+              <label>Ubicación <select value={locationId} onChange={(event) => setLocationId(event.target.value)}>
+                <option value="">Gasto general</option>
+                {locations.data?.filter((location) => location.active).map((location) => (
+                  <option key={location.id} value={location.id}>{location.name}</option>
+                ))}
+              </select></label>
+            )}
             <label>
               Fecha{' '}
               <input

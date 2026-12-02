@@ -274,6 +274,8 @@ export class ExpenseService {
             .get(input.partyId)
         )
           throw new DomainError('VALIDATION', 'El proveedor no existe o está inactivo.');
+        if (input.locationId && !this.db.prepare('SELECT 1 FROM locations WHERE id=? AND active=1').get(input.locationId))
+          throw new DomainError('VALIDATION', 'Elegí una ubicación activa para el gasto.');
         const id = randomUUID();
         this.db
           .prepare(
@@ -295,6 +297,7 @@ export class ExpenseService {
             actor.name,
             new Date().toISOString(),
           );
+        if (input.locationId) this.db.prepare('UPDATE expenses SET location_id=? WHERE id=?').run(input.locationId,id);
         recordAudit(this.db, actor, 'expenses.post', id);
         if (input.payment) {
           this.pay(

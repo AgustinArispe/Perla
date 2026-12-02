@@ -85,7 +85,7 @@ export class OperationalControlService {
       }
       case 'countGet': {
         const session = this.get(z.object({ sessionId: id }).parse(raw).sessionId);
-        this.assertLocation(session.locationId);
+        this.assertLocation(session.locationId, actor);
         return session;
       }
       case 'countLine':
@@ -100,7 +100,7 @@ export class OperationalControlService {
             .get()
         )
           throw new DomainError('FORBIDDEN', 'La función de lotes está desactivada.');
-        return this.expiries(raw);
+        return this.expiries(raw, actor);
       case 'cashDifferences':
         return this.cash(raw, actor);
       case 'cashReview':
@@ -157,19 +157,21 @@ export class OperationalControlService {
         throw new DomainError('VALIDATION', 'Acción de control desconocida.');
     }
   }
-  private page(sql: string, params: (string | number)[], p: { page: number; limit: number }) {
+  private page<Item = unknown>(sql: string, params: (string | number)[], p: { page: number; limit: number }) {
     const total = (
       this.db.prepare(`SELECT COUNT(*) n FROM (${sql})`).get(...params) as { n: number }
     ).n;
     return {
       items: this.db
         .prepare(`${sql} LIMIT ? OFFSET ?`)
-        .all(...params, p.limit, (p.page - 1) * p.limit),
+        .all(...params, p.limit, (p.page - 1) * p.limit) as Item[],
       total,
       ...p,
     };
   }
-  private assertLocation(locationId: string) {
+  private assertLocation(locationId: string, actor?: User) {
+    if (actor?.locationIds?.length && !['OWNER','ADMIN'].includes(actor.role) && !actor.locationIds.includes(locationId))
+      throw new DomainError('FORBIDDEN', 'Tu usuario no puede operar en esta ubicación.');
     const l = this.db
       .prepare('SELECT active,is_default FROM locations WHERE id=?')
       .get(locationId) as { active: number; is_default: number } | undefined;
@@ -187,7 +189,7 @@ export class OperationalControlService {
   }
   private start(raw: unknown, actor: User) {
     const p = z.object({ locationId: id, categoryId: id.optional() }).parse(raw);
-    this.assertLocation(p.locationId);
+    this.assertLocation(p.locationId, actor);
     if (
       p.categoryId &&
       !this.db.prepare('SELECT 1 FROM product_categories WHERE id=? AND active=1').get(p.categoryId)
@@ -316,7 +318,7 @@ export class OperationalControlService {
     return this.db
       .transaction(() => {
         const s = this.get(p.sessionId);
-        this.assertLocation(s.locationId);
+        this.assertLocation(s.locationId, actor);
         if (s.revision !== p.expectedRevision)
           throw new DomainError(
             'REVISION_CONFLICT',
@@ -382,7 +384,7 @@ export class OperationalControlService {
         }
         new PeriodLockService(this.db).assertOpen(date());
         const s = this.get(p.sessionId);
-        this.assertLocation(s.locationId);
+        this.assertLocation(s.locationId, actor);
         if (s.revision !== p.expectedRevision)
           throw new DomainError(
             'REVISION_CONFLICT',
@@ -557,7 +559,7 @@ export class OperationalControlService {
         );
     }
   }
-  private expiries(raw: unknown) {
+  private expiries(raw: unknown, actor?: User) {
     const p = ControlPageSchema.extend({
         bucket: z.enum(['EXPIRED', 'WEEK', 'MONTH', 'ALL']).default('WEEK'),
         locationId: id.optional(),
@@ -567,7 +569,7 @@ export class OperationalControlService {
       today = p.today ?? date(),
       end = p.bucket === 'MONTH' ? monthEnd(today) : weekEnd(today);
     const params: (string | number)[] = [],
-      where = ['b.quantity_base>0', 'l.expires_on IS NOT NULL'];
+      where = p.lotId ? ['l.id IS NOT NULL'] : ['b.quantity_base>0', 'l.expires_on IS NOT NULL'];
     if (p.bucket === 'EXPIRED') {
       where.push('l.expires_on<?');
       params.push(today);
@@ -583,11 +585,52 @@ export class OperationalControlService {
       where.push('l.id=?');
       params.push(p.lotId);
     }
-    return this.page(
+    if (actor?.locationIds?.length && !['OWNER', 'ADMIN'].includes(actor.role)) {
+      where.push('b.location_id IN (SELECT value FROM json_each(?))');
+      params.push(JSON.stringify(actor.locationIds));
+    }
+    const result = this.page<import('../../shared/operational-control').ExpiryRow>(
       `SELECT l.id lotId,l.product_id productId,p.name productName,p.sale_unit unit,l.code,l.expires_on expiresOn,l.status,b.location_id locationId,loc.name locationName,b.quantity_base quantityBase FROM inventory_lots l JOIN products p ON p.id=l.product_id JOIN location_lot_balances b ON b.lot_id=l.id JOIN locations loc ON loc.id=b.location_id WHERE ${where.join(' AND ')} ORDER BY l.expires_on,l.id,b.location_id`,
       params,
       p,
     );
+    const demand = this.db.prepare(`
+      SELECT COALESCE(SUM(quantity),0) net,COUNT(DISTINCT business_date) historyDays
+      FROM (
+        SELECT i.quantity_base AS quantity,s.business_date
+        FROM sale_order_items i JOIN sale_orders s ON s.id=i.sale_id
+        WHERE i.product_id=@productId AND s.location_id=@locationId AND s.status='COMPLETED'
+          AND s.business_date>=date(@today,'-28 days') AND s.business_date<@today
+        UNION ALL
+        SELECT -ri.quantity_base,r.business_date FROM sale_return_items ri
+        JOIN sale_returns r ON r.id=ri.return_id JOIN sale_orders s ON s.id=r.sale_id
+        JOIN sale_order_items i ON i.id=ri.sale_item_id
+        WHERE i.product_id=@productId AND s.location_id=@locationId AND r.status='CONFIRMED'
+          AND r.business_date>=date(@today,'-28 days') AND r.business_date<@today
+      )`);
+    const ahead = this.db.prepare(`
+      SELECT COALESCE(SUM(b.quantity_base),0) base FROM inventory_lots l
+      JOIN location_lot_balances b ON b.lot_id=l.id
+      WHERE l.product_id=@productId AND b.location_id=@locationId AND l.status='ACTIVE'
+        AND l.expires_on>=@today
+        AND (l.expires_on,l.created_at_utc,l.id)<(@expiresOn,
+          (SELECT created_at_utc FROM inventory_lots WHERE id=@lotId),@lotId)`);
+    return {
+      ...result,
+      items: result.items.map((row) => {
+        if (row.status !== 'ACTIVE' || !row.expiresOn || row.expiresOn < today) return row;
+        const bind = { productId: row.productId, locationId: row.locationId, today };
+        const history = demand.get(bind) as { net: number; historyDays: number };
+        const days = Math.round((Date.parse(row.expiresOn) - Date.parse(today)) / 86_400_000);
+        const aheadBase = (ahead.get({ ...bind, expiresOn: row.expiresOn, lotId: row.lotId }) as { base: number }).base;
+        const expectedForLot = Math.max(0, Math.floor(history.net * days / 28) - aheadBase);
+        return {
+          ...row,
+          salesHistoryDays: history.historyDays,
+          projectedUnsoldBase: history.historyDays >= 3 ? Math.max(0, row.quantityBase - expectedForLot) : null,
+        };
+      }),
+    };
   }
   private cash(raw: unknown, actor: User) {
     const p = ControlPageSchema.extend({

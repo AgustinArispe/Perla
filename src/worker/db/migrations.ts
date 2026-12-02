@@ -52,6 +52,8 @@ import supplierReturns51 from './migrations/051_supplier_returns_draft.sql?raw';
 import wholesale52 from './migrations/052_wholesale_draft.sql?raw';
 import funds53 from './migrations/053_funds_draft.sql?raw';
 import commercialPlans54 from './migrations/054_commercial_plans_draft.sql?raw';
+import branchSupply55 from './migrations/055_branch_supply.sql?raw';
+import purchaseObservations56 from './migrations/056_purchase_observations.sql?raw';
 import { DomainError } from '../../shared/errors';
 
 export interface Migration {
@@ -119,6 +121,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 52, sql: wholesale52 },
   { version: 53, sql: funds53 },
   { version: 54, sql: commercialPlans54 },
+  { version: 55, sql: branchSupply55 },
+  { version: 56, sql: purchaseObservations56 },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
 const rawChecksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

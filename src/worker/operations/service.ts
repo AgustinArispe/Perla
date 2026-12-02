@@ -56,7 +56,8 @@ export class OperationsService {
           })
           .immediate();
       case 'terminals.list':
-      case 'terminals.active':
+      case 'terminals.active': {
+        const locations = ['OWNER','ADMIN'].includes(actor.role) ? undefined : actor.locationIds;
         return this.db
           .prepare(
             terminalSql +
@@ -64,10 +65,12 @@ export class OperationsService {
               ' ORDER BY t.name,t.id',
           )
           .all()
+          .filter((row) => !locations?.length || locations.includes((row as { locationId: string }).locationId))
           .map((row) => ({
             ...(row as Record<string, unknown>),
             active: Boolean((row as { active: number }).active),
           }));
+      }
       case 'terminals.save':
         return this.db
           .transaction(() => {

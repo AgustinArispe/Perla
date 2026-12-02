@@ -1,3 +1,4 @@
+import { lotIdFromLink } from './features/stock/lot-links';
 import { PageHeading, WorkspaceTabs } from './components/PageHeader';
 import { PerlaLoading } from './components/PerlaLoading';
 import './features/settings/business-units.css';
@@ -178,6 +179,7 @@ function WorkspaceEntry(props: {
       ? 'Resumen mensual'
       : props.user.role === 'SELLER'
         ? 'Caja'
+        : lotIdFromLink(window.location.href) ? 'Controles'
         : sections.some(([, title]) => title === start)
           ? (start as Section)
           : 'Inicio';
@@ -199,7 +201,10 @@ function Workspace({
     action: string;
     id?: string;
     locationId?: string;
-  }>({ action: '' });
+  }>(() => {
+    const lotId = initialSection === 'Controles' ? lotIdFromLink(window.location.href) : '';
+    return lotId ? { action: 'expiries', id: lotId } : { action: '' };
+  });
   const [activityDetailed, setActivityDetailed] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false),
     [sessionError, setSessionError] = useState('');
@@ -707,14 +712,21 @@ function Workspace({
                 <ControlHome
                   entries={visibleNavigation}
                   onOpen={(target, label) => void openArea(target as Section, label)}
+                  {...(permitted.has('Reposición') ? {
+                    onObservation: (orderId: string) => {
+                      void openArea('Reposición', 'Pedidos a proveedores').then(() =>
+                        setControlTarget({ action: 'order', id: orderId }),
+                      );
+                    },
+                  } : {})}
                 />
               ) : currentSection === 'Reposición' ? (
                 <ReplenishmentPanel
                   embedded
                   onBack={() => void navigate('Inicio')}
-                  key={activeArea}
+                  key={activeArea + (controlTarget.action === 'order' ? controlTarget.id ?? '' : '')}
                   initial={{
-                    productId: controlTarget.id,
+                    ...(controlTarget.action === 'order' ? { orderId: controlTarget.id } : { productId: controlTarget.id }),
                     locationId: controlTarget.locationId,
                     ...(activeArea === 'Pedidos a proveedores' ||
                     activeArea === 'Pedidos' ||

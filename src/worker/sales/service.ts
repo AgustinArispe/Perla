@@ -896,7 +896,7 @@ export class SalesService {
       })
       .immediate();
   }
-  list(raw: SalesSearchInput): SalePage {
+  list(raw: SalesSearchInput, locationIds?: string[]): SalePage {
     const input = SalesSearchSchema.parse(raw);
     const filter = JSON.stringify([
       input.fromDate ?? '',
@@ -919,8 +919,9 @@ export class SalesService {
         );
       }
     }
+    const scope = locationIds?.length ? JSON.stringify(locationIds) : null;
     const where =
-      " WHERE (? IS NULL OR business_date>=?) AND (? IS NULL OR business_date<=?) AND (?='ALL' OR status=?) AND (? IS NULL OR business_unit_id=?)";
+      " WHERE (? IS NULL OR business_date>=?) AND (? IS NULL OR business_date<=?) AND (?='ALL' OR status=?) AND (? IS NULL OR business_unit_id=?) AND (? IS NULL OR location_id IN (SELECT value FROM json_each(?)))";
     const args = [
       input.fromDate ?? null,
       input.fromDate ?? null,
@@ -930,6 +931,8 @@ export class SalesService {
       input.status,
       input.businessUnitId ?? null,
       input.businessUnitId ?? null,
+      scope,
+      scope,
     ];
     const total = (
       this.db.prepare(`SELECT COUNT(*) AS n FROM sale_orders${where}`).get(...args) as { n: number }

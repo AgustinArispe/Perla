@@ -25,6 +25,7 @@ export const ExpensePostSchema = z.strictObject({
   description: z.string().trim().min(1).max(240),
   amountCents: z.number().int().min(1).max(9999999999),
   partyId: z.uuid().nullable().optional(),
+  locationId: z.uuid().optional(),
   reference: z.string().trim().min(1).max(240).nullable().optional(),
   payment: z
     .strictObject({

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Icon } from '../../components/Icon';
 import { navigationGroups } from '../../navigation';
 import { controlValue } from './client';
@@ -48,9 +49,10 @@ const groupCopy: Record<string, string> = {
   Gestión: 'Gestioná tu negocio',
   Administración: 'Personalizá Perla',
 };
-export function ControlHome({ entries, onOpen }: {
+export function ControlHome({ entries, onOpen, onObservation }: {
   entries: readonly MenuEntry[];
   onOpen: (target: string, label: string) => void;
+  onObservation?: (orderId: string) => void;
 }) {
   const [search, setSearch] = useState('');
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -63,6 +65,7 @@ export function ControlHome({ entries, onOpen }: {
       <label className="home-menu-search"><Icon name="search" size={20} /><span className="sr-only">Buscar en el menú</span><input type="search" aria-label="Buscar en el menú" placeholder="Buscá una tarea o herramienta…" value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') setSearch(''); }} />{search && <button type="button" className="home-menu-clear" aria-label="Limpiar búsqueda" onClick={() => setSearch('')}><Icon name="close" size={18} /></button>}</label>
     </header>
     {!term && <nav className="home-menu-sections" aria-label="Secciones del menú">{navigationGroups.filter(group => visible.some(entry => entry.group === group)).map(group => <a key={group} href={'#home-section-' + navigationGroups.indexOf(group)}>{group}</a>)}</nav>}
+    {!term && onObservation && <ObservationShortcuts onOpen={onObservation} />}
     <nav aria-label="Menú de inicio">
       {navigationGroups.map((group, index) => {
         const items = visible.filter(entry => entry.group === group);
@@ -81,6 +84,29 @@ export function ControlHome({ entries, onOpen }: {
     </nav>
     {!visible.length && <div className="home-menu-empty" role="status"><p>No encontramos esa herramienta. Probá con otro nombre.</p><button type="button" className="button secondary" onClick={() => setSearch('')}>Ver todo el menú</button></div>}
   </div>;
+}
+
+function ObservationShortcuts({ onOpen }: { onOpen: (orderId: string) => void }) {
+  const observed = useQuery({
+    queryKey: ['control', 'replenishment', 'observed'],
+    queryFn: () => controlValue<{ id: string; number: number; locationName: string; observations: number }[]>(
+      'replenishment', 'observed', {},
+    ),
+    retry: false,
+  });
+  if (!observed.data?.length) return null;
+  return (
+      <section className="dashboard-panel" aria-labelledby="home-observations">
+        <h2 id="home-observations">Mercadería por revisar</h2>
+        <div className="header-actions">
+          {observed.data?.map((order) => (
+            <button type="button" className="button secondary" key={order.id} onClick={() => onOpen(order.id)}>
+              Pedido N.º {order.number} · {order.locationName} · {order.observations} {order.observations === 1 ? 'lote' : 'lotes'}
+            </button>
+          ))}
+        </div>
+      </section>
+  );
 }
 
 export function WorkspacePreference({ owner }: { owner: boolean }) {

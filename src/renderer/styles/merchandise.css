@@ -296,3 +296,19 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.locations-page .internal-stock-request {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+.locations-page .internal-stock-request :is(h3, p, ul) {
+  margin: 0;
+}
+.locations-page .internal-stock-request ul {
+  padding-inline-start: 18px;
+}
+.locations-page .internal-stock-request .header-actions {
+  justify-content: flex-start;
+  gap: 8px;
+}

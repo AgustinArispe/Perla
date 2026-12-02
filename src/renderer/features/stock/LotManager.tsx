@@ -7,6 +7,7 @@ import { parseQuantity, quantityInput } from '../../../domain/values';
 import { api, errorMessage, unwrap } from '../../api';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
+import { LotLabel } from './LotLabel';
 import { LotTracePanel } from './LotTracePanel';
 
 type InitialLot = { id: string; code: string; expiresOn: string; quantity: string };
@@ -15,6 +16,7 @@ export function LotManager({ balance, onClose }: { balance: StockBalance; onClos
   const client = useQueryClient();
   const [error, setError] = useState('');
   const [traceLotId, setTraceLotId] = useState<string | null>(null);
+  const [labelId, setLabelId] = useState<string>();
   const [initialLots, setInitialLots] = useState<InitialLot[]>([
     {
       id: crypto.randomUUID(),
@@ -180,6 +182,11 @@ export function LotManager({ balance, onClose }: { balance: StockBalance; onClos
                   <button type="button" className="button secondary small" onClick={() => setTraceLotId(traceLotId === lot.id ? null : lot.id)}>
                     {traceLotId === lot.id ? 'Ocultar movimientos' : 'Ver movimientos'}
                   </button>
+                  {(window.location.protocol === 'http:' || window.location.protocol === 'https:') && (
+                    <button type="button" className="button secondary small" aria-expanded={labelId === lot.id}
+                      onClick={() => setLabelId(labelId === lot.id ? undefined : lot.id)}>Etiqueta de lote</button>
+                  )}
+                  {labelId === lot.id && <LotLabel id={lot.id} code={lot.code} product={balance.name} expiresOn={lot.expiresOn} />}
                   {traceLotId === lot.id && <LotTracePanel lotId={lot.id} unit={balance.unit} />}
                 </article>
               );
