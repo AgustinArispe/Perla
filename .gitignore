@@ -35,3 +35,9 @@ backups/
 .impeccable/
 
 .DS_Store
+
+# Resultados locales de Playwright y borradores comerciales reemplazados
+/output/qa/
+/output/pdf/Perla-gestion-comercial.pdf
+/output/pdf/Perla-para-tu-comercio.pdf
+/output/pdf/Perla-presentacion-planes.pdf

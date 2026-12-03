@@ -53,6 +53,8 @@ Después del primer arranque, usá **Start** y **Stop** en `el-bocha-perla-1` de
 - [Contratos comunes](docs/contratos.md)
 - [Spec Kit instalado y uso](docs/spec-kit.md)
 - [Presupuesto comercial](output/pdf/Perla-Negra-Presupuesto.pdf)
+- [Presentación comercial de los planes Perla](output/pdf/Perla-presentacion-comercial.pdf)
+- [Presupuesto de Perla Negra para El Bocha](output/pdf/El-Bocha-Presupuesto-Perla-Negra.pdf)
 
 Stack: React + TypeScript + Vite + Electron + Fastify + SQLite. La instalación web
 central admite varias cajas y ubicaciones con una única instancia de API; la aplicación
