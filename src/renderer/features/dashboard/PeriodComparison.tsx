@@ -1,3 +1,4 @@
+import { ComparisonRows } from './Management';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { ExportButton } from '../../components/ExportButton';
 import { useState } from 'react';
@@ -9,14 +10,21 @@ import { AnimatedValue } from './AnimatedValue';
 
 const dateLabel = (value: string) =>
   new Intl.DateTimeFormat('es-AR', {
+    year: 'numeric',
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
   }).format(new Date(`${value}T12:00:00Z`));
 
-export function PeriodComparison({ monthlyReport }: { monthlyReport?: MonthlyReport }) {
+export function PeriodComparison({
+  monthlyReport,
+  initialPeriod,
+}: {
+  monthlyReport?: MonthlyReport;
+  initialPeriod?: ComparisonRequest['preset'];
+}) {
   const [preset, setPreset] = useState<ComparisonRequest['preset']>(
-    monthlyReport ? 'CUSTOM' : 'MONTH',
+    initialPeriod ?? (monthlyReport ? 'CUSTOM' : 'MONTH'),
   );
   const today = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'America/Argentina/Buenos_Aires',
@@ -26,6 +34,13 @@ export function PeriodComparison({ monthlyReport }: { monthlyReport?: MonthlyRep
   }).format(new Date());
   const [from, setFrom] = useState(monthlyReport?.period.from ?? `${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(monthlyReport?.period.to ?? today);
+  function recent(start: number, end = 0) {
+    const date = (days: number) =>
+      new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10);
+    setFrom(date(start));
+    setTo(date(end));
+    setPreset('CUSTOM');
+  }
   const input: ComparisonRequest = preset === 'CUSTOM' ? { preset, from, to } : { preset };
   const valid = preset !== 'CUSTOM' || (Boolean(from) && Boolean(to) && from <= to);
   const query = useQuery({
@@ -70,6 +85,18 @@ export function PeriodComparison({ monthlyReport }: { monthlyReport?: MonthlyRep
               {label}
             </button>
           ))}
+          <button onClick={() => recent(1, 1)}>Ayer</button>
+          <button onClick={() => recent(6)}>Últimos 7 días</button>
+          <button onClick={() => recent(29)}>Últimos 30 días</button>
+          <button
+            onClick={() => {
+              setFrom(today.slice(0, 4) + '-01-01');
+              setTo(today);
+              setPreset('CUSTOM');
+            }}
+          >
+            Este año
+          </button>
         </div>
       </div>
       {preset === 'CUSTOM' && (
@@ -95,6 +122,7 @@ export function PeriodComparison({ monthlyReport }: { monthlyReport?: MonthlyRep
           </label>
         </div>
       )}
+      {!valid && <p role="alert">Revisá las fechas del período.</p>}
       {!data && query.isError && (
         <div className="alert error" role="alert">
           {errorMessage(query.error)}
@@ -143,6 +171,7 @@ export function PeriodComparison({ monthlyReport }: { monthlyReport?: MonthlyRep
           </div>
         </div>
       )}
+      {data && <ComparisonRows a={data.current} b={data.previous} />}
     </section>
   );
 }

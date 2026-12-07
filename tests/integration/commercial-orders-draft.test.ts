@@ -1,3 +1,6 @@
+import { creditCustomer } from './fixtures/credit-customer';
+import {FiscalService} from '../../src/server/fiscal/service';
+import type {FiscalRow} from '../../src/shared/fiscal';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import { openDatabase } from '../../src/worker/db/connection';
@@ -175,7 +178,7 @@ test('no apaga pedidos cuando hay pedidos abiertos o reservas pendientes', () =>
   }
 });
 
-test('una seña cubre entrega sin consumir límite de crédito y reintentos no duplican', () => {
+test('el remito rechaza la aplicación de señas y conserva el anticipo', () => {
   const db = openDatabase(':memory:');
   try {
     const owner = new AuthService(db).bootstrap({
@@ -251,31 +254,9 @@ test('una seña cubre entrega sin consumir límite de crédito y reintentos no d
       onAccountCents: 200,
       advance: { paymentId: advance.paymentId, amountCents: 200 },
     };
-    const result = delivery.deliver(input, owner);
-    expect(delivery.deliver(input, owner).sale.id).toBe(result.sale.id);
-    expect(new AdvanceService(db).available(advance.paymentId)).toBe(100);
-    expect(
-      db.prepare('SELECT debt_balance_cents n FROM sales WHERE id=?').get(result.sale.id),
-    ).toEqual({ n: 0 });
-    expect(db.prepare('SELECT count(*) n FROM account_payment_allocations').get()).toEqual({
-      n: 1,
-    });
-    const second = {
-      ...input,
-      operationKey: randomUUID(),
-      expectedRevision: result.orderRevision,
-      advance: { paymentId: advance.paymentId, amountCents: 100 },
-    };
-    expect(() => delivery.deliver(second, owner)).toThrow(/cuenta corriente|autorizado/i);
-    expect(new AdvanceService(db).available(advance.paymentId)).toBe(100);
-    db.prepare('UPDATE parties SET credit_enabled=1, credit_limit_cents=100 WHERE id=?').run(
-      customerId,
-    );
-    const secondResult = delivery.deliver(second, owner);
-    expect(
-      db.prepare('SELECT debt_balance_cents n FROM sales WHERE id=?').get(secondResult.sale.id),
-    ).toEqual({ n: 100 });
-    expect(new AdvanceService(db).available(advance.paymentId)).toBe(0);
+    expect(() => delivery.deliver(input, owner)).toThrow(/Cobranzas/);
+    expect(new AdvanceService(db).available(advance.paymentId)).toBe(300);
+    expect(db.prepare('SELECT count(*) n FROM sales').get()).toEqual({ n: 0 });
   } finally {
     db.close();
   }
@@ -504,7 +485,7 @@ test('entrega parcial consume el lote reservado aun cuando otro vence antes', ()
       new DraftRepository(db),
       () => true,
       lots,
-      () => true,
+      () => true, undefined, undefined, new CustomerService(db,new CashService(db)), () => true,
     );
     const delivery = new CommercialDeliveryService(db, sales, new DeliveryNoteService(db));
     const input = {
@@ -514,7 +495,7 @@ test('entrega parcial consume el lote reservado aun cuando otro vence antes', ()
       locationId,
       recipient: 'Cliente',
       items: [{ lineId: line.id, quantityBase: 1 }],
-      payments: [{ method: 'DEBIT' as const, amountCents: 80 }],
+      customerId: creditCustomer(db), payments: [],
     };
     db.prepare("UPDATE inventory_lots SET status='BLOCKED' WHERE id=?").run(reservedLot!.id);
     expect(() => delivery.deliver(input, owner)).toThrow(/lote reservado/i);
@@ -600,7 +581,7 @@ test('entrega parcial a cuenta respeta límite del cliente y crea deuda una vez'
       recipient: 'Cliente',
       items: [{ lineId: line.id, quantityBase: 1 }],
       payments: [],
-      onAccountCents: 80,
+
     };
     expect(() => delivery.deliver(input, owner)).toThrow();
     expect(db.prepare('SELECT count(*) n FROM sales').get()).toEqual({ n: 0 });
@@ -629,19 +610,9 @@ test('entrega parcial a cuenta respeta límite del cliente y crea deuda una vez'
       payments: [{ method: 'CASH' as const, amountCents: 80 }],
       onAccountCents: 0,
     };
-    const cashSale = delivery.deliver(cashInput, owner, terminalId);
-    expect(delivery.deliver(cashInput, owner, terminalId).sale.id).toBe(cashSale.sale.id);
+    expect(() => delivery.deliver(cashInput, owner, terminalId)).toThrow(/Cobranzas/);
     expect(cash.detail(shift.id, owner).status).toBe('OPEN');
-    expect(
-      db.prepare('SELECT register_shift_id FROM sales WHERE id=?').get(cashSale.sale.id),
-    ).toEqual({ register_shift_id: shift.id });
-    expect(
-      db
-        .prepare(
-          "SELECT SUM(p.amount_cents) amount FROM sale_order_payments p JOIN sales s ON s.id=p.sale_id WHERE s.register_shift_id=? AND p.method='CASH'",
-        )
-        .get(shift.id),
-    ).toEqual({ amount: 80 });
+    expect(customers.get(customer.id).balanceCents).toBe(80);
   } finally {
     db.close();
   }
@@ -798,19 +769,22 @@ test('entrega parcial usa precio acordado y crea venta y remito atómicamente', 
       operationKey: randomUUID(),
     });
     const orders = new CommercialOrderService(db);
-    const order = orders.createOrder(
+    const quote = orders.createQuote(
       {
         operationKey: randomUUID(),
         customerId: null,
+        validUntil: '2099-12-31',
         lines: [{ productId: p.id, quantityBase: 6, unitPriceCents: 80 }],
       },
       owner,
     );
+    orders.acceptQuote(quote.id,quote.revision,owner);
+    const order = orders.convertQuote(quote.id,randomUUID(),owner);
     const confirmed = orders.confirmOrder(order.id, order.revision, owner);
     const line = db
       .prepare('SELECT id FROM commercial_lines WHERE document_id=?')
       .get(order.id) as { id: string };
-    const sales = new SalesService(db, catalog, stock, new DraftRepository(db));
+    const sales = new SalesService(db, catalog, stock, new DraftRepository(db), undefined, undefined, undefined, undefined, undefined, new CustomerService(db,new CashService(db)), () => true);
     const service = new CommercialDeliveryService(db, sales, new DeliveryNoteService(db));
     const reservation = new DraftReservations(db).reserve(
       line.id,
@@ -827,7 +801,7 @@ test('entrega parcial usa precio acordado y crea venta y remito atómicamente', 
       locationId: '00000000-0000-4000-8000-000000000022',
       recipient: 'Cliente',
       items: [{ lineId: line.id, quantityBase: 2 }],
-      payments: [{ method: 'DEBIT' as const, amountCents: 160 }],
+      customerId: creditCustomer(db), payments: [],
     };
     const otherLocation = randomUUID();
     db.prepare(
@@ -848,14 +822,14 @@ test('entrega parcial usa precio acordado y crea venta y remito atómicamente', 
         {
           ...request,
           items: [{ lineId: line.id, quantityBase: 5 }],
-          payments: [{ method: 'DEBIT', amountCents: 400 }],
+          payments: [],
         },
         owner,
       ),
     ).toThrow(/reservad/i);
     db.prepare('DELETE FROM stock_reservations WHERE location_id=?').run(otherLocation);
     db.prepare('UPDATE stock_reservations SET quantity_base=6 WHERE line_id=?').run(line.id);
-    expect(() => service.deliver({ ...request, onAccountCents: 160, payments: [] }, owner)).toThrow(
+    expect(() => service.deliver({ ...request, customerId: undefined, payments: [] }, owner)).toThrow(
       /cliente/i,
     );
     expect(() =>
@@ -866,7 +840,7 @@ test('entrega parcial usa precio acordado y crea venta y remito atómicamente', 
     expect(db.prepare('SELECT count(*) n FROM sales').get()).toEqual({ n: 0 });
     expect(() =>
       service.deliver({ ...request, payments: [{ method: 'CASH', amountCents: 160 }] }, owner),
-    ).toThrow(/efectivo/i);
+    ).toThrow(/Cobranzas/i);
     const result = service.deliver(request, owner);
     expect(() =>
       orders.reduceLine(order.id, line.id, 1, result.orderRevision, 'Cambio acordado', owner),
@@ -874,6 +848,12 @@ test('entrega parcial usa precio acordado y crea venta y remito atómicamente', 
     expect(result.sale.totalCents).toBe(160);
     expect(result.sale.items[0]?.unitPriceCents).toBe(80);
     expect(result.sale.actorUserId).toBe(owner.id);
+    const related = new DeliveryNoteService(db).detail(result.note.id, owner).relatedDocuments;
+    expect(related).toHaveLength(2);
+    expect(related).toEqual(expect.arrayContaining([
+      expect.objectContaining({kind:'PED',id:order.id,lines:[{name:'Producto',quantity:6,unit:'UNIT',price:80}]}),
+      expect.objectContaining({kind:'COT',id:quote.id,lines:[{name:'Producto',quantity:6,unit:'UNIT',price:80}]}),
+    ]));
     expect(result.note.sourceId).toBe(result.sale.id);
     expect(stock.get(p.id).quantityBase).toBe(8);
     expect(new DraftReservations(db).available(p.id, request.locationId)).toBe(4);
@@ -887,7 +867,7 @@ test('entrega parcial usa precio acordado y crea venta y remito atómicamente', 
           operationKey: randomUUID(),
           expectedRevision: result.orderRevision,
           items: [{ lineId: line.id, quantityBase: 5 }],
-          payments: [{ method: 'DEBIT', amountCents: 400 }],
+          payments: [],
         },
         owner,
       ),
@@ -1138,4 +1118,53 @@ test('presupuesto enviado puede rechazarse y no convertirse', () => {
   } finally {
     db.close();
   }
+});
+
+test('adjudica por renglón y reparte la ORC sin duplicar saldos al reintentar o cancelar',async()=>{
+ const db=openDatabase(':memory:');
+ try{
+ const owner=new AuthService(db).bootstrap({name:'Dueña',username:'jefe',password:'Prueba-Perla-2026!'}).user;
+ const customer={id:creditCustomer(db)};
+ const product=new CatalogRepository(db).save({sku:'PR-60',barcode:null,name:'Producto',saleUnit:'UNIT',priceCents:123,category:null,active:true,trackStock:true,minStockBase:0});
+ const service=new CommercialOrderService(db);
+ const query=new CommercialOrderQueries(db);
+ const quote=service.createQuote({customerId:customer.id,validUntil:'2099-01-01',conditions:'A 30 días',operationKey:randomUUID(),lines:[{productId:product.id,quantityBase:10,unitPriceCents:119,presentation:'Caja cerrada'}]},owner);
+ const accepted=service.acceptQuote(quote.id,quote.revision,owner);
+ const lineId=(query.detail(quote.id,owner).lines[0] as {id:string}).id;
+ const key=randomUUID();
+ const award={revision:accepted.revision,items:[{lineId,quantity:7}]};
+ const order=service.allocate(quote.id,key,award,owner,'OC-1');
+ expect(service.allocate(quote.id,key,award,owner,'OC-1').id).toBe(order.id);
+ expect(()=>service.allocate(quote.id,randomUUID(),{revision:accepted.revision+1,items:[{lineId,quantity:4}]},owner,'OC-2')).toThrow(/saldo/);
+ expect(query.detail(order.id,owner).document).toMatchObject({conditions:'A 30 días',customerReference:'OC-1'});
+ const item=query.detail(order.id,owner).lines[0] as {id:string};
+ expect(item).toMatchObject({quantityBase:7,presentation:'Caja cerrada',unitPriceCents:119});
+ const ped=service.allocate(order.id,randomUUID(),{revision:1,items:[{lineId:item.id,quantity:4}]},owner);
+ expect(query.detail(order.id,owner).lines[0]).toMatchObject({allocatedBase:4,deliveredBase:0,reservedBase:0});
+ service.cancelOrder(ped.id,ped.revision,'Cancelación solicitada',owner);
+ expect(query.detail(order.id,owner).lines[0]).toMatchObject({allocatedBase:0});
+ expect(()=>service.convertQuote(quote.id,randomUUID(),owner)).toThrow(/adjudicaciones/);
+ const catalog=new CatalogRepository(db);
+ const stock=new StockService(db,catalog);
+ stock.opening({productId:product.id,countedBase:20,expectedRevision:0,expectedProductRevision:product.revision,reason:'Inicio',operationKey:randomUUID()});
+ const shipment=service.allocate(order.id,randomUUID(),{revision:2,items:[{lineId:item.id,quantity:5}]},owner);
+ const confirmed=service.confirmOrder(shipment.id,shipment.revision,owner);
+ const shipLine=(query.detail(shipment.id,owner).lines[0] as {id:string}).id;
+ const locationId='00000000-0000-4000-8000-000000000022';
+ const reserved=new DraftReservations(db).reserve(shipLine,locationId,3,randomUUID(),confirmed.revision,owner);
+ expect(query.detail(order.id,owner).lines[0]).toMatchObject({allocatedBase:5,reservedBase:3});
+ db.prepare("UPDATE business_features SET enabled=1 WHERE feature_key='DELIVERY_NOTES_SALES'").run();
+ const notes=new DeliveryNoteService(db);
+ const shipping=new CommercialDeliveryService(db,new SalesService(db,catalog,stock,new DraftRepository(db),undefined,undefined,undefined,undefined,undefined,new CustomerService(db,new CashService(db)),()=>true),notes);
+ const result=shipping.deliver({orderId:shipment.id,expectedRevision:reserved.orderRevision,operationKey:randomUUID(),locationId,recipient:'Cliente',items:[{lineId:shipLine,quantityBase:2}],payments:[]},owner);
+ expect(query.detail(order.id,owner).lines[0]).toMatchObject({allocatedBase:5,reservedBase:1,deliveredBase:2});
+ expect(notes.detail(result.note.id,owner).relatedDocuments?.map(d=>d.id).sort()).toEqual([quote.id,order.id,shipment.id].sort());
+ const fiscal=new FiscalService(db);
+ await fiscal.execute(owner,'configure',{name:'Comercio',cuit:'20123456786',start:'2020-01-01',address:'Centro 123',iibb:'Exento',point:1,tax:'MONO',environment:'homologacion',enabled:false});
+ const invoice=await fiscal.execute(owner,'draft',{sourceId:result.sale.id,receiver:{condition:5,docType:99,doc:'0',name:'Consumidor final',address:'NR'},rateIds:{}}) as FiscalRow;
+ expect(invoice.payload.remittance?.id).toBe(result.note.id);
+ expect(invoice.payload.commercialOrigins?.map(d=>d.id).sort()).toEqual([quote.id,order.id,shipment.id].sort());
+ expect(notes.detail(result.note.id,owner).invoices?.[0]?.id).toBe(invoice.id);
+ expect(db.pragma('foreign_key_check')).toEqual([]);
+ }finally{db.close()}
 });

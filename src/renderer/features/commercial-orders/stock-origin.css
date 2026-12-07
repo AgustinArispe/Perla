@@ -1,0 +1,54 @@
+.stock-origin,
+.origin-editor header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.stock-origin {
+  border: 1px solid #c7d6d8;
+  background: #eff5f5;
+  padding: 0.8rem 1rem;
+  border-radius: 0.6rem;
+  margin-block: 0.7rem;
+}
+.stock-origin small,
+.origin-editor small,
+.origin-editor header span {
+  display: block;
+  color: #475f68;
+  font-size: 0.875rem;
+}
+fieldset.dialog-body.origin-editor {
+  padding: clamp(16px, 3vw, 24px);
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  border: 0;
+}
+.origin-editor section {
+  display: grid;
+  gap: 0.65rem;
+  border-top: 1px solid #d5e0e1;
+  padding-top: 0.85rem;
+  min-width: 0;
+}
+.origin-editor button {
+  justify-self: start;
+}
+.origin-fields {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+.origin-fields label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-weight: 600;
+}
+.origin-fields select {
+  min-width: 0;
+  width: 100%;
+}

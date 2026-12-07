@@ -75,8 +75,13 @@ export class PreparedOrderService {
   private authorize(actor: User, create = false) {
     if (!['SELLER', 'SUPERVISOR', 'OWNER', 'ADMIN'].includes(actor.role))
       throw new DomainError('FORBIDDEN', 'Tu perfil no puede usar órdenes.');
-    if (create && !new FeatureService(this.db).isEnabled('PREPARED_ORDERS'))
-      throw new DomainError('FORBIDDEN', 'Órdenes para caja está desactivado.');
+    if (create) {
+      const features = new FeatureService(this.db).status();
+      if ((features.plan && features.plan.code !== 'LEGACY') || features.enabled.CUSTOMER_ORDERS)
+        throw new DomainError('FORBIDDEN', 'Usá el circuito de ventas vigente. Las órdenes anteriores siguen disponibles para consulta, cancelación y cobro.');
+      if (!features.enabled.PREPARED_ORDERS)
+        throw new DomainError('FORBIDDEN', 'Órdenes para caja está desactivado.');
+    }
   }
   byNumber(number: number, actor: User) {
     this.authorize(actor);
@@ -106,7 +111,7 @@ export class PreparedOrderService {
     return { items, total };
   }
   create(raw: PreparedOrderCreate, actor: User): PreparedOrder {
-    this.authorize(actor, true);
+    this.authorize(actor);
     const input = PreparedOrderCreateSchema.parse(raw);
     const work = () => {
       const payloadHash = hash(input);
@@ -121,6 +126,7 @@ export class PreparedOrderService {
           );
         return this.byNumber(old.number, actor);
       }
+      this.authorize(actor, true);
       const body = DraftBodySchema.parse({ ...input.body, checkoutKey: randomUUID() });
       const quote = this.quote(body);
       const items = body.lines.map((line) => {

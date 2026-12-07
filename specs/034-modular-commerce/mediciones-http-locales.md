@@ -14,7 +14,7 @@ En una sesión, tras el calentamiento anterior, se contabilizaron las solicitude
 Reproducción, con builds web y API existentes:
 
 ```powershell
-npx playwright test --config playwright.http-benchmark.config.ts --reporter=line
+npx playwright test --config tests/playwright/playwright.http-benchmark.config.ts --reporter=line
 ```
 
 El servidor usa un directorio temporal y un puerto dedicado; no se conecta a la base del negocio ni a Railway. Esta referencia con base vacía no representa una tienda real, una tablet, red remota ni varias personas a la vez. No hay comparación anterior/posterior y no permite concluir que se cumpla el objetivo de no aumentar más de 10 % la latencia de Caja. Las pruebas SQL con catálogo sintético más grande están en `mediciones-locales-2026-11-13.md`.

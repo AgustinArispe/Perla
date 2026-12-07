@@ -1,8 +1,9 @@
+import { activeCustomers } from '../../components/catalogPicker';
+import { activeCatalog } from '../../components/catalogPicker';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog } from '../../components/Dialog';
 import { EntityPicker } from '../../components/EntityPicker';
-import { api, unwrap } from '../../api';
 import { webValue } from '../../web-client';
 import { formatMoney } from '../../../domain/values';
 import { addPriceListItem, type EditablePriceItem } from './price-list-editor';
@@ -265,9 +266,8 @@ export function PriceListsManager({
               value={customer}
               onChange={setCustomer}
               queryKey="price-list-customer"
-              load={async (query) =>
-                unwrap(await api().customers.search({ query, activeOnly: true, limit: 30 })).items
-              }
+              local
+              load={activeCustomers}
             />
             <button
               className="button secondary"
@@ -340,9 +340,8 @@ export function PriceListsManager({
             setPresentationCursor(undefined);
           }}
           queryKey="price-list-product"
-          load={async (query) =>
-            unwrap(await api().products.search({ query, activeOnly: true, limit: 30 })).items
-          }
+          local
+          load={async () => await activeCatalog()}
         />
         {presentationsEnabled && product && (
           <div>

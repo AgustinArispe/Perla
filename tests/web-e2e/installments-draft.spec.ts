@@ -94,6 +94,7 @@ test('programar cuotas actualiza la agenda sin duplicar el total', async ({ page
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await openModule(page, 'Resumen mensual');
   const panel = page.getByRole('region', { name: 'Gastos operativos' });
+  await panel.getByRole('button', { name: 'Nuevo gasto' }).click();
   await panel.getByLabel('Categoría', { exact: true }).fill('Servicios');
   await panel.getByLabel('Descripción').fill('Cuotas luz prueba');
   await panel.getByLabel('Importe').first().fill('1');

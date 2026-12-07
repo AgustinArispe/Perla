@@ -1,3 +1,7 @@
+import { QuickFilters } from '../documents/QuickFilters';
+import {DocumentLines} from '../documents/DocumentLines';
+import {formatStock} from '../../../domain/inventory';
+import { DocumentHeader } from '../documents/DocumentHeader';
 import '../order-workflow.css';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeading } from '../../components/PageHeader';
@@ -149,7 +153,7 @@ export function ReplenishmentPanel({
     retry: false,
   });
   const orderFilters = {
-    ...(destination ? { locationId: destination } : {}),
+    ...(locationId ? { locationId } : {}),
     status,
     offset: orderOffset,
     limit: 50,
@@ -206,7 +210,7 @@ export function ReplenishmentPanel({
     <label className="field">
       Ubicación
       <select
-        value={destination}
+        value={view === 'orders' ? locationId : destination}
         onChange={(e) => {
           setLocation(e.target.value);
           setOffset(0);
@@ -215,6 +219,7 @@ export function ReplenishmentPanel({
           setCalendarOpen(false);
         }}
       >
+        {view === 'orders' && <option value="">Todas las ubicaciones</option>}
         {locations.data?.map((location) => (
           <option key={location.id} value={location.id}>
             {location.name}
@@ -274,7 +279,7 @@ export function ReplenishmentPanel({
         </div>
       )}
       {notice && <p role="alert">{notice}</p>}
-      {view === 'orders' && <div className="filters">{locationField}</div>}
+
       {locations.error && <p role="alert">{errorMessage(locations.error)}</p>}
       {rule && (
         <form
@@ -760,30 +765,23 @@ export function ReplenishmentPanel({
             </>
           )}
         </>
-      ) : (
+      ) : order ? null : (
         <>
-          <div className="order-workflow-intro">
-            <h2>Órdenes de compra</h2>
-            <p>Revisá pedidos a proveedores y registrá la mercadería cuando llegue.</p>
-          </div>
+          <DocumentHeader code="PED" area="Compras a proveedores" title="Pedidos a proveedores">
+            <button className="button primary" onClick={() => setView('suggestions')}>
+              Preparar pedido
+            </button>
+          </DocumentHeader>
           <div className="filters order-workflow-filters">
-            <label className="field">
-              Estado
-              <select
-                value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value);
-                  setOrderOffset(0);
-                }}
-              >
-                <option value="ALL">Todos</option>
-                {Object.entries(stateLabels).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {locationField}
+            <QuickFilters
+              value={status}
+              options={{ ALL: 'Todos', ...stateLabels }}
+              onChange={(v) => {
+                setStatus(v);
+                setOrderOffset(0);
+              }}
+            />
             <button
               className="button secondary"
               disabled={busy}
@@ -809,7 +807,7 @@ export function ReplenishmentPanel({
             </p>
           ) : (
             orders.data && (
-              <div className="table-scroll order-workflow-table">
+              <div className="register-grid">
                 <table>
                   <thead>
                     <tr>
@@ -901,9 +899,10 @@ export function ReplenishmentPanel({
                 setInitialOrderId('');
               }}
             >
-              Cerrar
+              Volver al listado
             </button>
           </PageHeading>
+          {order.quoteReference && <p>Cotización del proveedor · {order.quoteReference}</p>}
           <div className="order-workflow-context">
             <span className="order-workflow-status" data-state={order.status}>
               {stateLabels[order.status]}
@@ -950,88 +949,83 @@ export function ReplenishmentPanel({
               </button>
             </details>
           )}
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Producto</th>
-                  <th>Pedido</th>
-                  <th>Recibido</th>
-                  <th>Pendiente de llegar</th>
-                  {(showObservations || order.lines.some((line) => line.observedBase)) && <th>En observación</th>}
-                  {['ORDERED', 'PARTIAL'].includes(order.status) && (
-                    <>
-                      <th>Recibir ahora</th>
-                      <th>Costo confirmado (ARS)</th>
-                      <th>Lote</th>
-                      <th>Vence</th>
-                    </>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {order.lines.map((l) => (
-                  <tr key={l.id}>
-                    <td>{l.name}</td>
-                    <td>{quantityInput(l.orderedBase, l.unit)}</td>
-                    <td>{quantityInput(l.receivedBase, l.unit)}</td>
-                    <td>{quantityInput(l.pendingBase, l.unit)}</td>
-                    {(showObservations || order.lines.some((line) => line.observedBase)) && <td>{quantityInput(l.observedBase ?? 0, l.unit)}</td>}
-                    {['ORDERED', 'PARTIAL'].includes(order.status) && (
-                      <>
-                        <td>
-                          <input
-                            aria-label={`Recibir ${l.name}`}
-                            inputMode="decimal"
-                            style={{ width: '6rem' }}
-                            value={receiptQty[l.id] ?? ''}
-                            onChange={(e) =>
-                              setReceiptQty((q) => ({ ...q, [l.id]: e.target.value }))
-                            }
-                          />
-                        </td>
-                        <td>
-                          <input
-                            aria-label={`Costo de ${l.name}`}
-                            inputMode="decimal"
-                            value={receiptCost[l.id] ?? ''}
-                            onChange={(e) =>
-                              setReceiptCost((q) => ({ ...q, [l.id]: e.target.value }))
-                            }
-                          />
-                        </td>
-                        <td>
-                          <input
-                            aria-label={`Lote de ${l.name}`}
-                            value={lots[l.id] ?? ''}
-                            onChange={(e) => setLots((q) => ({ ...q, [l.id]: e.target.value }))}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            aria-label={`Vencimiento de ${l.name}`}
-                            type="date"
-                            value={expiries[l.id] ?? ''}
-                            onChange={(e) => setExpiries((q) => ({ ...q, [l.id]: e.target.value }))}
-                          />
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DocumentLines
+            purchase
+            items={order.lines.map((l) => ({
+              id: l.id,
+              name: l.name,
+              sku: l.sku,
+              unit: l.unit,
+              quantity: l.orderedBase,
+              price: l.estimatedCostCents,
+              attributes: {
+                Recibido: formatStock(l.receivedBase, l.unit),
+                Pendiente: formatStock(l.pendingBase, l.unit),
+                ...(showObservations || order.lines.some((line) => line.observedBase)
+                  ? { 'En observación': formatStock(l.observedBase ?? 0, l.unit) }
+                  : {}),
+              },
+              actions: ['ORDERED', 'PARTIAL'].includes(order.status) && (
+                <div className="receipt-fields">
+                  <label className="field">
+                    Recibir ahora
+                    <input
+                      aria-label={`Recibir ${l.name}`}
+                      inputMode="decimal"
+
+                      value={receiptQty[l.id] ?? ''}
+                      onChange={(e) => setReceiptQty((q) => ({ ...q, [l.id]: e.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    Costo confirmado (ARS)
+                    <input
+                      aria-label={`Costo de ${l.name}`}
+                      inputMode="decimal"
+                      value={
+                        receiptCost[l.id] ??
+                        (l.estimatedCostCents ? moneyInput(l.estimatedCostCents) : '')
+                      }
+                      onChange={(e) => setReceiptCost((q) => ({ ...q, [l.id]: e.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    Lote
+                    <input
+                      aria-label={`Lote de ${l.name}`}
+                      value={lots[l.id] ?? ''}
+                      onChange={(e) => setLots((q) => ({ ...q, [l.id]: e.target.value }))}
+                    />
+                  </label>
+                  <label className="field">
+                    Vencimiento
+                    <input
+                      aria-label={`Vencimiento de ${l.name}`}
+                      type="date"
+                      value={expiries[l.id] ?? ''}
+                      onChange={(e) => setExpiries((q) => ({ ...q, [l.id]: e.target.value }))}
+                    />
+                  </label>
+                </div>
+              ),
+            }))}
+          />
           {Boolean(order.receipts?.length) && (
             <div className="header-actions">
               {order.receipts?.map((receipt) => (
-                <button className="button secondary small" key={receipt.id} onClick={() => setOpenReceipt(receipt.id)}>
+                <button
+                  className="button secondary small"
+                  key={receipt.id}
+                  onClick={() => setOpenReceipt(receipt.id)}
+                >
                   Abrir recepción N.º {receipt.number}
                 </button>
               ))}
             </div>
           )}
-          {openReceipt && <PurchaseDetail purchaseId={openReceipt} onClose={() => setOpenReceipt(undefined)} />}
+          {openReceipt && (
+            <PurchaseDetail purchaseId={openReceipt} onClose={() => setOpenReceipt(undefined)} />
+          )}
           {Boolean(order.observations?.length) && (
             <section className="transfer-lines" aria-label="Mercadería observada">
               <h3>Mercadería observada</h3>
@@ -1039,27 +1033,68 @@ export function ReplenishmentPanel({
                 const line = order.lines.find((entry) => entry.id === item.lineId);
                 return (
                   <div key={item.id} className="plain-fields">
-                    <strong>{line?.name} · Lote {item.lotCode} · {quantityInput(item.quantityBase, line?.unit ?? 'UNIT')}</strong>
-                    <p>{item.reason} · {item.state === 'HELD' ? 'Pendiente de revisión' : item.state === 'ACCEPTED' ? 'Aceptada' : 'Rechazada'}</p>
+                    <strong>
+                      {line?.name} · Lote {item.lotCode} ·{' '}
+                      {quantityInput(item.quantityBase, line?.unit ?? 'UNIT')}
+                    </strong>
+                    <p>
+                      {item.reason} ·{' '}
+                      {item.state === 'HELD'
+                        ? 'Pendiente de revisión'
+                        : item.state === 'ACCEPTED'
+                          ? 'Aceptada'
+                          : 'Rechazada'}
+                    </p>
                     {item.resolution && <p>{item.resolution}</p>}
                     {item.state === 'HELD' && (
                       <>
-                        <label className="field">Motivo de la resolución
-                          <input value={resolutionReasons[item.id] ?? ''} maxLength={240}
-                            onChange={(event) => setResolutionReasons((current) => ({ ...current, [item.id]: event.target.value }))} />
+                        <label className="field">
+                          Motivo de la resolución
+                          <input
+                            value={resolutionReasons[item.id] ?? ''}
+                            maxLength={240}
+                            onChange={(event) =>
+                              setResolutionReasons((current) => ({
+                                ...current,
+                                [item.id]: event.target.value,
+                              }))
+                            }
+                          />
                         </label>
                         <div className="header-actions">
                           {(['ACCEPTED', 'REJECTED'] as const).map((disposition) => (
-                            <button key={disposition} className="button secondary small"
-                              disabled={busy || (resolutionReasons[item.id]?.trim().length ?? 0) < 3}
-                              onClick={() => perform(async () => {
-                                const input = { orderId: order.id, expectedRevision: order.revision, observationId: item.id,
-                                  disposition, reason: resolutionReasons[item.id], businessDate };
-                                loadOrder(await controlValue<ReplenishmentOrder>('replenishment', 'resolveObservation', {
-                                  ...input, operationKey: operationKey('resolveObservation', input),
-                                }));
-                              })}>
-                              {disposition === 'ACCEPTED' ? 'Aceptar e ingresar al stock' : 'Rechazar mercadería'}
+                            <button
+                              key={disposition}
+                              className="button secondary small"
+                              disabled={
+                                busy || (resolutionReasons[item.id]?.trim().length ?? 0) < 3
+                              }
+                              onClick={() =>
+                                perform(async () => {
+                                  const input = {
+                                    orderId: order.id,
+                                    expectedRevision: order.revision,
+                                    observationId: item.id,
+                                    disposition,
+                                    reason: resolutionReasons[item.id],
+                                    businessDate,
+                                  };
+                                  loadOrder(
+                                    await controlValue<ReplenishmentOrder>(
+                                      'replenishment',
+                                      'resolveObservation',
+                                      {
+                                        ...input,
+                                        operationKey: operationKey('resolveObservation', input),
+                                      },
+                                    ),
+                                  );
+                                })
+                              }
+                            >
+                              {disposition === 'ACCEPTED'
+                                ? 'Aceptar e ingresar al stock'
+                                : 'Rechazar mercadería'}
                             </button>
                           ))}
                         </div>
@@ -1122,20 +1157,38 @@ export function ReplenishmentPanel({
                   onChange={(e) => setBusinessDate(e.target.value)}
                 />
               </label>
-              <details open={showObservations} onToggle={(event) => setShowObservations(event.currentTarget.open)}>
+              <details
+                open={showObservations}
+                onToggle={(event) => setShowObservations(event.currentTarget.open)}
+              >
                 <summary>Registrar mercadería observada</summary>
-                <p>Ingresá en la tabla solo lo aceptado. Lo observado queda separado hasta que lo revises.</p>
+                <p>
+                  Ingresá en la tabla solo lo aceptado. Lo observado queda separado hasta que lo
+                  revises.
+                </p>
                 {order.lines.map((line) => (
                   <fieldset key={line.id} className="plain-fields">
                     <legend>{line.name}</legend>
                     {(['amount', 'lot', 'expiry', 'reason'] as const).map((field) => (
                       <label key={field} className="field">
-                        {{ amount: 'Cantidad observada', lot: 'Lote observado', expiry: 'Vencimiento', reason: 'Motivo' }[field]}
-                        <input type={field === 'expiry' ? 'date' : 'text'}
+                        {
+                          {
+                            amount: 'Cantidad observada',
+                            lot: 'Lote observado',
+                            expiry: 'Vencimiento',
+                            reason: 'Motivo',
+                          }[field]
+                        }
+                        <input
+                          type={field === 'expiry' ? 'date' : 'text'}
                           value={observed[line.id]?.[field] ?? ''}
-                          onChange={(event) => setObserved((current) => ({
-                            ...current, [line.id]: { ...current[line.id], [field]: event.target.value },
-                          }))} />
+                          onChange={(event) =>
+                            setObserved((current) => ({
+                              ...current,
+                              [line.id]: { ...current[line.id], [field]: event.target.value },
+                            }))
+                          }
+                        />
                       </label>
                     ))}
                   </fieldset>
@@ -1166,17 +1219,28 @@ export function ReplenishmentPanel({
                         .filter((l) => receiptQty[l.id]?.trim() || observed[l.id]?.amount?.trim())
                         .map((l) => ({
                           lineId: l.id,
-                          quantityBase: receiptQty[l.id]?.trim() ? parseQuantity(receiptQty[l.id]!, l.unit) : 0,
-                          unitCostCents: parseArs(receiptCost[l.id] ?? ''),
+                          quantityBase: receiptQty[l.id]?.trim()
+                            ? parseQuantity(receiptQty[l.id]!, l.unit)
+                            : 0,
+                          unitCostCents: parseArs(
+                            receiptCost[l.id] ??
+                              (l.estimatedCostCents ? moneyInput(l.estimatedCostCents) : ''),
+                          ),
                           expectedProductRevision: l.currentProductRevision,
                           ...(lots[l.id] ? { lotCode: lots[l.id] } : {}),
                           ...(expiries[l.id] ? { expiresOn: expiries[l.id] } : {}),
-                          ...(observed[l.id]?.amount?.trim() ? { observed: {
-                            quantityBase: parseQuantity(observed[l.id]!.amount!, l.unit),
-                            lotCode: observed[l.id]?.lot ?? '',
-                            ...(observed[l.id]?.expiry ? { expiresOn: observed[l.id]?.expiry } : {}),
-                            reason: observed[l.id]?.reason ?? '',
-                          } } : {}),
+                          ...(observed[l.id]?.amount?.trim()
+                            ? {
+                                observed: {
+                                  quantityBase: parseQuantity(observed[l.id]!.amount!, l.unit),
+                                  lotCode: observed[l.id]?.lot ?? '',
+                                  ...(observed[l.id]?.expiry
+                                    ? { expiresOn: observed[l.id]?.expiry }
+                                    : {}),
+                                  reason: observed[l.id]?.reason ?? '',
+                                },
+                              }
+                            : {}),
                         })),
                     };
                     loadOrder(
@@ -1185,7 +1249,9 @@ export function ReplenishmentPanel({
                         operationKey: operationKey('receive', input),
                       }),
                     );
-                    setNotice('Recepción registrada. Revisá los saldos y las observaciones del pedido.');
+                    setNotice(
+                      'Recepción registrada. Revisá los saldos y las observaciones del pedido.',
+                    );
                   })
                 }
               >

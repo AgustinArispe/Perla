@@ -1,5 +1,5 @@
 import { PerlaLoading } from '../../components/PerlaLoading';
-import {ExportButton} from '../../components/ExportButton';
+import { ExportButton } from '../../components/ExportButton';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatMoney, quantityInput } from '../../../domain/values';
@@ -31,8 +31,7 @@ export function PurchaseDetail({
   });
   const account = useQuery({
     queryKey: ['supplier-account', detail.data?.supplierId],
-    queryFn: async () =>
-      unwrap(await api().supplierAccounts.detail(detail.data!.supplierId)),
+    queryFn: async () => unwrap(await api().supplierAccounts.detail(detail.data!.supplierId)),
     enabled: accountsEnabled && Boolean(detail.data?.supplierId),
     retry: false,
   });
@@ -61,7 +60,8 @@ export function PurchaseDetail({
       wide
       busy={confirming}
     >
-      <div className="dialog-body purchase-detail"><ExportButton dataset="purchaseDetail" filters={{purchaseId}} />
+      <div className="dialog-body purchase-detail">
+        <ExportButton dataset="purchaseDetail" filters={{ purchaseId }} />
         {detail.isPending && <PerlaLoading size="compact" label="Cargando compra…" />}
         {detail.isError && <div className="alert error">{errorMessage(detail.error)}</div>}
         {purchase && (
@@ -103,8 +103,16 @@ export function PurchaseDetail({
                 <h3>Facturas vinculadas</h3>
                 {purchase.linkedInvoices?.map((invoice) => (
                   <details key={invoice.id}>
-                    <summary>Factura N.º {invoice.externalNumber ?? invoice.number} · {invoice.businessDate}</summary>
-                    <p>{formatMoney(invoice.totalCents)} · {invoice.status === 'REVERSED' ? 'Anulada' : `Saldo ${formatMoney(invoice.balanceCents)}`}</p>
+                    <summary>
+                      Factura N.º {invoice.externalNumber ?? invoice.number} ·{' '}
+                      {invoice.businessDate}
+                    </summary>
+                    <p>
+                      {formatMoney(invoice.totalCents)} ·{' '}
+                      {invoice.status === 'REVERSED'
+                        ? 'Anulada'
+                        : `Saldo ${formatMoney(invoice.balanceCents)}`}
+                    </p>
                   </details>
                 ))}
               </section>
@@ -143,17 +151,20 @@ export function PurchaseDetail({
               <div className="purchase-void-box">
                 {preview.data?.reversible ? (
                   <>
-                    <label className="field">
-                      <span>Motivo de anulación</span>
-                      <input value={reason} onChange={(event) => setReason(event.target.value)} />
-                    </label>
-                    <button
-                      className="button danger"
-                      disabled={reason.trim().length < 3 || confirming}
-                      onClick={() => void voidPurchase()}
-                    >
-                      Anular compra
-                    </button>
+                    <div className="reason-inline">
+                      <label className="field">
+                        <span>Motivo de anulación</span>
+                        <input value={reason} onChange={(event) => setReason(event.target.value)} />
+                      </label>
+                      <button
+                        type="button"
+                        className="button danger"
+                        disabled={reason.trim().length < 3 || confirming}
+                        onClick={() => void voidPurchase()}
+                      >
+                        Anular compra
+                      </button>
+                    </div>
                   </>
                 ) : preview.data ? (
                   <div className="alert info">

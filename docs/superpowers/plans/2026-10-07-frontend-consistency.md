@@ -102,7 +102,7 @@ Pruebas: `tests/web-e2e/customer-credit-circuit.spec.ts`, `tests/web-e2e/excel-e
 ## 6. Cierre visual y funcional
 
 - [ ] Ejecutar `npm run typecheck`, `npm run lint`, `npm run build:web` y los circuitos afectados con su configuración de entorno correspondiente.
-- [ ] Para la demo local existente, ejecutar los tests compatibles con `npx playwright test --config playwright.local-ux.config.ts`; inspeccionar previamente sus proyectos y alcance para no mezclar fixtures de otros entornos.
+- [ ] Para la demo local existente, ejecutar los tests compatibles con `npx playwright test --config tests/playwright/playwright.local-ux.config.ts`; inspeccionar previamente sus proyectos y alcance para no mezclar fixtures de otros entornos.
 - [ ] Revisar todas las pantallas a 390, 768, 1024, 1440 y 1920 px y a 200% de zoom. Cubrir también datos extremos, importes grandes, nombres largos, listas vacías, errores y carga.
 - [ ] Verificar contraste/foco/etiquetas/teclado, más revisión visual manual. No considerar suficiente que compile.
 - [ ] Comparar búsqueda, escaneo y cierre antes/después con la misma base. Investigar cualquier regresión repetible; no presentar un benchmark aislado como garantía general.

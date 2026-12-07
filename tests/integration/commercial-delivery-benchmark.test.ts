@@ -1,3 +1,6 @@
+import { CustomerService } from '../../src/worker/customers/service';
+import { CashService } from '../../src/worker/operations/cash';
+import { creditCustomer } from './fixtures/credit-customer';
 import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
 import { resolve, sep } from 'node:path';
@@ -52,7 +55,7 @@ test('entrega de 50 líneas: medición aislada y reconciliación', () => {
       catalog,
       new StockService(db, catalog),
       new DraftRepository(db),
-      () => true,
+      () => true, undefined, undefined, undefined, undefined, new CustomerService(db,new CashService(db)), () => true,
     );
     const delivery = new CommercialDeliveryService(db, sales, new DeliveryNoteService(db));
     const times: number[] = [];
@@ -62,7 +65,7 @@ test('entrega de 50 líneas: medición aislada y reconciliación', () => {
       const order = orders.createOrder(
         {
           operationKey: randomUUID(),
-          customerId: null,
+          customerId: creditCustomer(db),
           lines: products.map((p) => ({ productId: p.id, quantityBase: 1, unitPriceCents: 100 })),
         },
         actor,
@@ -80,7 +83,7 @@ test('entrega de 50 líneas: medición aislada y reconciliación', () => {
           locationId: '00000000-0000-4000-8000-000000000022',
           recipient: 'Cliente',
           items: items.map((i) => ({ lineId: i.id, quantityBase: 1 })),
-          payments: [{ method: 'DEBIT', amountCents: 5000 }],
+          payments: [],
         },
         actor,
       );

@@ -1,3 +1,6 @@
+import { QuickFilters } from '../documents/QuickFilters';
+import { activeSuppliers } from '../../components/catalogPicker';
+import { activeCatalog } from '../../components/catalogPicker';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EntityPicker } from '../../components/EntityPicker';
@@ -33,15 +36,16 @@ export function SupplierInvoicesPanel() {
   const [kind, setKind] = useState('B');
   const [number, setNumber] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
+  const [status,setStatus]=useState("");
   const [cursor, setCursor] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Invoice | null>(null);
   const list = useQuery({
-    queryKey: ['supplier-invoices', supplier?.id, cursor],
+    queryKey: ['supplier-invoices', supplier?.id, status, cursor],
     queryFn: () =>
       webValue<{ items: Invoice[]; nextCursor: number | null }>(
-        `/supplier-invoices?${new URLSearchParams({ ...(supplier ? { supplierId: supplier.id } : {}), ...(cursor ? { cursor: String(cursor) } : {}) })}`,
+        `/supplier-invoices?${new URLSearchParams({ ...(status ? { status } : {}), ...(supplier ? { supplierId: supplier.id } : {}), ...(cursor ? { cursor: String(cursor) } : {}) })}`,
       ),
     retry: false,
   });
@@ -91,9 +95,8 @@ export function SupplierInvoicesPanel() {
           setSupplier(value);
           setCursor(null);
         }}
-        load={async (query) =>
-          unwrap(await api().suppliers.search({ query, status: 'ACTIVE', limit: 30 })).items
-        }
+        local
+        load={activeSuppliers}
       />
       <label>
         Fecha <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -114,11 +117,8 @@ export function SupplierInvoicesPanel() {
         onChange={(product) => {
           if (product) setLines((current) => [...current, { product, quantity: '1', amount: '' }]);
         }}
-        load={async (query) =>
-          unwrap(
-            await api().products.search({ query, status: 'ACTIVE', activeOnly: true, limit: 30 }),
-          ).items
-        }
+        local
+        load={async () => await activeCatalog()}
       />
       {lines.map((line, index) => (
         <div key={`${line.product.id}-${index}`}>
@@ -161,6 +161,20 @@ export function SupplierInvoicesPanel() {
         Registrar factura
       </button>
       <h3>Facturas registradas</h3>
+      <QuickFilters
+        value={status}
+        options={{
+          '': 'Todas',
+          OPEN: 'Con saldo',
+          PAID: 'Pagadas',
+          REVERSED: 'Anuladas',
+        }}
+        onChange={(v) => {
+          setStatus(v);
+          setCursor(null);
+        }}
+      />
+      {list.data?.items.length===0 && <p>Sin coincidencias.</p>}
       {list.error && <p role="alert">{errorMessage(list.error)}</p>}
       {list.data?.items.map((invoice) => (
         <div key={invoice.id}>

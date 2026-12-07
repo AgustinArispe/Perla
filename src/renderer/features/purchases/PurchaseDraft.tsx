@@ -1,3 +1,5 @@
+import { activeSuppliers } from '../../components/catalogPicker';
+import { activeCatalog } from '../../components/catalogPicker';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { EntityPicker } from '../../components/EntityPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -261,15 +263,8 @@ export function PurchaseDraft({
                   supplierId: item?.id ?? null,
                 }));
               }}
-              load={async (query) =>
-                unwrap(
-                  await api().suppliers.search({
-                    query,
-                    status: 'ACTIVE',
-                    limit: 30,
-                  }),
-                ).items
-              }
+              local
+              load={activeSuppliers}
               detail={(item) => item.phone ?? ''}
             />
 
@@ -302,16 +297,8 @@ export function PurchaseDraft({
             onChange={(product) => {
               if (product) void add(product);
             }}
-            load={async (query) =>
-              unwrap(
-                await api().products.search({
-                  query,
-                  status: 'ACTIVE',
-                  activeOnly: true,
-                  limit: 30,
-                }),
-              ).items
-            }
+            local
+            load={async () => await activeCatalog()}
             detail={(product) => product.barcode ?? product.sku}
           />
           <button

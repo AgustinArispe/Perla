@@ -1,3 +1,4 @@
+import { MarginExplorer, delta } from './Management';
 import { LocationSummary } from './LocationSummary';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeader } from '../../components/PageHeader';
@@ -39,7 +40,6 @@ export function DashboardPage({
   locationsEnabled?: boolean;
   expensesEnabled?: boolean;
 }) {
-  const [showLocationReport, setShowLocationReport] = useState(false);
   const [showExpenseHistory, setShowExpenseHistory] = useState(false);
   const [month, setMonth] = useRememberedState(
     'results',
@@ -51,6 +51,9 @@ export function DashboardPage({
     }).format(new Date()),
   );
   const [printing, setPrinting] = useState(false);
+  const [initialPeriod, setInitialPeriod] = useState<'TODAY' | 'WEEK' | 'MONTH' | 'CUSTOM'>(
+    'CUSTOM',
+  );
   const [exploring, setExploring] = useState(false);
   const currentMonth = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'America/Argentina/Buenos_Aires',
@@ -79,7 +82,7 @@ export function DashboardPage({
     <>
       <PageHeader
         title="Resultados"
-        context="Ventas, productos y margen del período elegido."
+        context="Resumen mensual"
         className="dashboard-heading"
         actions={
           <div className="dashboard-heading-actions">
@@ -199,7 +202,8 @@ export function DashboardPage({
                   <AnimatedValue value={data.totals.saleCount.toLocaleString('es-AR')} />
                 </strong>
                 <small>
-                  {data.totals.saleCount === 1 ? 'Venta completada' : 'Ventas completadas'}
+                  {delta(data.totals.saleCount, data.comparison.previous.saleCount)} · anterior{' '}
+                  {data.comparison.previous.saleCount}
                 </small>
               </article>
               <article>
@@ -207,7 +211,10 @@ export function DashboardPage({
                 <strong>
                   <AnimatedValue value={formatMoney(data.totals.averageCents)} />
                 </strong>
-                <small>Por venta completada</small>
+                <small>
+                  {delta(data.totals.averageCents, data.comparison.previous.averageCents)} ·
+                  anterior {formatMoney(data.comparison.previous.averageCents)}
+                </small>
               </article>
               {profitabilityEnabled && (
                 <article>
@@ -223,24 +230,84 @@ export function DashboardPage({
               )}
             </div>
           </div>
+          <div className="manager-strip">
+            <span>
+              Promedio diario
+              <strong>
+                {formatMoney(
+                  Math.round(
+                    data.totals.netCents /
+                      Math.max(1, data.daily.filter((d) => d.date <= data.period.to).length),
+                  ),
+                )}
+              </strong>
+            </span>
+            <span>
+              Descuentos<strong>{formatMoney(data.totals.discountCents)}</strong>
+            </span>
+            <span>
+              Anulaciones · {data.totals.voidedCount}
+              <strong>{formatMoney(data.totals.voidedCents)}</strong>
+            </span>
+            {profitabilityEnabled && (
+              <span>
+                Margen sobre venta con costo
+                <strong>
+                  {data.profitability.coveredNetCents > 0
+                    ? (
+                        (100 * data.profitability.grossMarginCents) /
+                        data.profitability.coveredNetCents
+                      ).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%'
+                    : '—'}
+                </strong>
+              </span>
+            )}
+          </div>
           <button
             type="button"
-            className="button secondary"
+            className="button primary"
             aria-expanded={exploring}
-            onClick={() => setExploring(!exploring)}
+            onClick={() => {
+              setInitialPeriod('CUSTOM');
+              setExploring(!exploring);
+            }}
           >
             Explorar períodos
           </button>
-          {exploring && <PeriodComparison key={month} monthlyReport={data} />}
-          {locationsEnabled && (
-            <details className="dashboard-panel" onToggle={(event) => setShowLocationReport(event.currentTarget.open)}>
-              <summary>Comparar locales y depósitos</summary>
-              {showLocationReport && <LocationSummary month={month} />}
-            </details>
+          {!exploring && (
+            <span className="manager-hint">
+              {(
+                [
+                  ['TODAY', 'Hoy'],
+                  ['WEEK', 'Esta semana'],
+                  ['MONTH', 'Este mes'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  className="button secondary"
+                  onClick={() => {
+                    setInitialPeriod(key);
+                    setExploring(true);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
           )}
+          {exploring && (
+            <PeriodComparison initialPeriod={initialPeriod} key={month} monthlyReport={data} />
+          )}
+          {locationsEnabled && <LocationSummary key={month} month={month} />}
           {expensesEnabled && (
             <Suspense fallback={<PerlaLoading label="Cargando gastos…" />}>
-              <ExpensesPanel locationsEnabled={locationsEnabled} />
+              <ExpensesPanel
+                key={month}
+                month={month}
+                onMonth={selectMonth}
+                locationsEnabled={locationsEnabled}
+              />
             </Suspense>
           )}
           {!expensesEnabled && data.operatingResult && (
@@ -248,7 +315,7 @@ export function DashboardPage({
               <summary>Consultar gastos anteriores</summary>
               {showExpenseHistory && (
                 <Suspense fallback={<PerlaLoading label="Cargando gastos…" />}>
-                  <ExpensesPanel historyOnly />
+                  <ExpensesPanel key={month} month={month} onMonth={selectMonth} historyOnly />
                 </Suspense>
               )}
             </details>
@@ -279,6 +346,7 @@ export function DashboardPage({
           )}
 
           <DailySalesChart key={month} report={data} {...(onOpenDay ? { onOpenDay } : {})} />
+          {profitabilityEnabled && <MarginExplorer key={month} data={data.profitability} />}
           <div className="results-analysis-grid">
             <TopProducts report={data} />
             <TopCategories report={data} />
@@ -328,39 +396,6 @@ export function DashboardPage({
                 </p>
               )}
               <small>No incluye gastos, impuestos ni comisiones.</small>
-              {data.profitability.products.length > 0 && (
-                <details className="profitability-breakdown">
-                  <summary>Ver margen por producto y categoría</summary>
-                  <div className="profitability-breakdown-grid">
-                    <div>
-                      <h3>Productos</h3>
-                      {data.profitability.products.slice(0, 8).map((item) => (
-                        <div className="profitability-row" key={item.id}>
-                          <span>{item.name}</span>
-                          <strong>
-                            {item.coverageBasisPoints === 0
-                              ? 'Sin costo'
-                              : formatMoney(item.grossMarginCents)}
-                          </strong>
-                        </div>
-                      ))}
-                    </div>
-                    <div>
-                      <h3>Categorías</h3>
-                      {data.profitability.categories.slice(0, 8).map((item) => (
-                        <div className="profitability-row" key={item.id}>
-                          <span>{item.name}</span>
-                          <strong>
-                            {item.coverageBasisPoints === 0
-                              ? 'Sin costo'
-                              : formatMoney(item.grossMarginCents)}
-                          </strong>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </details>
-              )}
             </details>
           )}
           <details className="dashboard-panel results-breakdown">

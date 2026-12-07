@@ -1,3 +1,4 @@
+import {setSources} from './commercial-orders/sources';
 import { captureAuditState, recordMutationAudit } from './control/commercial';
 import { ExpenseService } from './expenses/service';
 import { receiveForSupplierInvoices } from './supplier-invoices/linked-receipt';
@@ -135,6 +136,7 @@ const mutations = new Set([
   'commercialQuotes.accept',
   'commercialOrders.create',
   'commercialQuotes.transition',
+  'commercialOrders.sources',
   'commercialOrders.confirm',
   'commercialOrders.reduceLine',
   'commercialOrders.cancel',
@@ -453,6 +455,12 @@ export class Application {
             throw new DomainError('VALIDATION', 'La aplicación no corresponde a esta cuenta.');
           return service.reverse(input, actor);
         }
+        case 'commercialOrders.sources': {
+          this.features.assertOperation('commercialOrders.confirm',actor.role);
+          const input = RequestSchemas[operation].parse(payload);
+          for (const source of input.sources) requireLocation(source.locationId);
+          return setSources(this.db,actor,input.id,input.expectedRevision,input.sources);
+        }
         case 'commercialOrders.locations': {
           RequestSchemas[operation].parse(payload);
           const locations = this.db
@@ -594,9 +602,11 @@ export class Application {
           if (operation === 'commercialOrders.create')
             return service.createOrder(RequestSchemas[operation].parse(payload), actor);
           if (operation === 'commercialOrders.convert') {
-            this.features.assertOperation('commercialQuotes.accept', actor.role);
             const input = RequestSchemas[operation].parse(payload);
-            return service.convertQuote(input.id, input.operationKey, actor);
+            const origin=this.db.prepare('SELECT kind FROM commercial_documents WHERE id=?').get(input.id) as {kind:string}|undefined;
+            if(origin?.kind==='QUOTE') this.features.assertOperation('commercialQuotes.accept', actor.role);
+            if(input.allocation)return service.allocate(input.id,input.operationKey,input.allocation,actor,input.customerReference);
+            return service.convertQuote(input.id, input.operationKey, actor, input.customerReference);
           }
           if (operation === 'commercialQuotes.transition') {
             const input = RequestSchemas[operation].parse(payload);
@@ -604,7 +614,13 @@ export class Application {
           }
           if (operation === 'commercialOrders.confirm') {
             const input = RequestSchemas[operation].parse(payload);
-            return service.confirmOrder(input.id, input.expectedRevision, actor);
+            return this.db.transaction(()=>{
+              if (input.sources) {
+                for(const source of input.sources) requireLocation(source.locationId);
+                setSources(this.db,actor,input.id,input.expectedRevision,input.sources);
+              }
+              return service.confirmOrder(input.id,input.expectedRevision+(input.sources ? 1 : 0),actor);
+            }).immediate();
           }
           if (operation === 'commercialOrders.reduceLine') {
             const input = RequestSchemas[operation].parse(payload);
@@ -1262,6 +1278,7 @@ export class Application {
           return this.customers.setCredit(CustomerCreditSchema.parse(payload));
         case 'customers.setActive':
           return this.customers.setActive(CustomerSetActiveSchema.parse(payload));
+        case 'customerAccounts.register': return this.customers.register(RequestSchemas[operation].parse(payload));
         case 'customerAccounts.detail':
           return this.customers.detail(
             z.strictObject({ customerId: z.uuid() }).parse(payload).customerId,

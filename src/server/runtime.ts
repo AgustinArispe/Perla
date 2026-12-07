@@ -1,3 +1,4 @@
+import { FiscalService } from './fiscal/service';
 import type { User } from '../shared/auth';
 import { ControlExportRequestSchema } from '../shared/control';
 import { ControlService } from '../worker/control/service';
@@ -234,6 +235,7 @@ export class ServerRuntime implements Executor {
 
     token: string | null,
   ): Promise<unknown> {
+    if (operation.startsWith('fiscal.')) return new FiscalService(this.database).execute(this.auth.requireUser(token),operation.slice(7),payload);
     if (operation === 'internal.health') return { database: 'ready' };
 
     if (operation === 'internal.openingCsvPrepared') {

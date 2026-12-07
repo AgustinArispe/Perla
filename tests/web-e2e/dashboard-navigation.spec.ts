@@ -66,8 +66,9 @@ test('el dashboard conserva el mes elegido y permite consultar días con teclado
   await expect(page.locator('.daily-chart-selection')).toContainText('Promedio');
   await expect(day).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Ver ventas del día', exact: true }).click();
-  await expect(page.getByRole('combobox', { name: 'Estado', exact: true })).toHaveValue(
-    'COMPLETED',
+  await expect(page.getByRole('button', { name: 'Completadas', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
   await page.getByRole('button', { name: 'Volver a Resultados', exact: true }).click();
   await expect(month).toHaveValue(currentMonth);
@@ -78,6 +79,11 @@ test('el dashboard conserva el mes elegido y permite consultar días con teclado
   await expect(page.getByLabel('Desde', { exact: true })).toHaveValue('2000-01-01');
   await expect(page.getByLabel('Hasta', { exact: true })).toHaveValue('2000-01-31');
   await expect(page.locator('.comparison-result')).toContainText('ene');
+  await page.getByRole('button', { name: 'Últimos 7 días', exact: true }).click();
+  await expect(page.locator('.manager-scroll').first()).toContainText('Variación');
+  const start = await page.getByLabel('Desde', { exact: true }).inputValue();
+  const end = await page.getByLabel('Hasta', { exact: true }).inputValue();
+  expect(Date.parse(end) - Date.parse(start)).toBe(6 * 86400000);
   await expect(page.locator('.daily-chart-selection')).toHaveCount(0);
   await page.getByRole('button', { name: 'Mes anterior', exact: true }).click();
   await expect(month).toHaveValue('1999-12');

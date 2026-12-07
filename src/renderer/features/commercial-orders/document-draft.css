@@ -1,0 +1,60 @@
+.commercial-draft {
+  display: grid;
+  gap: 20px;
+}
+.commercial-draft header strong {
+  color: #805a20;
+}
+.draft-party,
+.draft-line {
+  display: grid;
+  gap: 14px;
+  align-items: end;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.draft-line {
+  grid-template-columns: 2fr 1fr 1fr auto auto;
+}
+.draft-line output {
+  padding: 12px;
+  font-weight: 700;
+}
+.commercial-draft input,
+.commercial-draft label {
+  min-width: 0;
+  width: 100%;
+}
+.commercial-draft button {
+  justify-self: start;
+}
+.commercial-draft footer button {
+  margin: 4px;
+}
+@media (max-width: 950px) {
+  .draft-line,
+  .draft-party {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  body:has(.commercial-draft)
+    *:not(:has(.commercial-draft), .commercial-draft, .commercial-draft *) {
+    display: none !important;
+  }
+  .commercial-draft button,
+  .commercial-draft footer {
+    display: none !important;
+  }
+  body:has(.commercial-draft) :has(.commercial-draft) {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    width: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .draft-line {
+    break-inside: avoid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+  }
+}

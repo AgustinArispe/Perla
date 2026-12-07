@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { openDatabase } from '../../src/worker/db/connection';
 import { OpeningImportService } from '../../src/worker/imports/openings';
 
@@ -11,8 +10,6 @@ test.skipIf(process.env.PERLA_OPENING_ADAPTIVE_BENCH !== '1')(
     process.env.PERLA_EXPERIMENTAL_ADAPTIVE_OPENINGS = '1';
     const db = openDatabase(':memory:');
     try {
-      db.exec(readFileSync('src/worker/db/migrations/045_supplier_invoices.sql', 'utf8'));
-      db.exec(readFileSync('src/worker/db/migrations/047_opening_balances.sql', 'utf8'));
       const partyId = randomUUID();
       db.prepare(
         "INSERT INTO parties(id,name,search_name,active,is_customer,is_supplier,created_at_utc,updated_at_utc) VALUES (?,'Ana','ana',1,1,0,'2026-01-01','2026-01-01')",

@@ -278,7 +278,7 @@ export class MonthlyReports {
             COALESCE(SUM(CASE WHEN cost IS NOT NULL THEN net ELSE 0 END),0) covered,
             COALESCE(SUM(cost),0) cost,SUM(ABS(net)) movement_net,
             SUM(CASE WHEN cost IS NOT NULL THEN ABS(net) ELSE 0 END) covered_movement_net
-            FROM movements GROUP BY ${groupId} ORDER BY net DESC,id ${group === 'product' ? `LIMIT ${fullBreakdown ? 50001 : 20}` : ''}`,
+            FROM movements GROUP BY ${groupId} ORDER BY net DESC,id ${group === 'product' && fullBreakdown ? 'LIMIT 50001' : ''}`,
         ).map((row) => {
           const netCents = integer(row.net),
             coveredNetCents = integer(row.covered),
@@ -329,7 +329,7 @@ export class MonthlyReports {
         name,
         netCents,
       }));
-      const categoriesBreakdown = allCategoriesBreakdown.slice(0, fullBreakdown ? 50001 : 20);
+      const categoriesBreakdown = fullBreakdown ? allCategoriesBreakdown.slice(0,50001) : allCategoriesBreakdown;
       this.db.exec('DROP TABLE temp.perla_month_movements');
       return {
         month,

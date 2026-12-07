@@ -1,102 +1,187 @@
 import { useState } from 'react';
-import { PerlaLoading } from '../../components/PerlaLoading';
 import { ExportButton } from '../../components/ExportButton';
 import { useQuery } from '@tanstack/react-query';
 import { api, errorMessage, unwrap } from '../../api';
-import { formatMoney } from '../../../domain/values';
-import { Icon } from '../../components/Icon';
+import { formatMoney as money } from '../../../domain/values';
+const num = (v: number) => v.toLocaleString('es-AR');
 export function LocationSummary({ month }: { month: string }) {
-  const [selection, setSelection] = useState<string[]>([]);
+  const [open, setOpen] = useState(false),
+    [stock, setStock] = useState(false),
+    [ids, setIds] = useState<string[]>([]);
   const report = useQuery({
     queryKey: ['location-summary', month],
     queryFn: async () => unwrap(await api().locations.summary(month)),
     retry: false,
+    enabled: open,
   });
-  const rows = report.data?.locations ?? [];
-  const visible = selection.length ? rows.filter((row) => selection.includes(row.id)) : rows;
+  const data = report.data,
+    all = data?.locations ?? [],
+    rows = all
+      .filter((r) => !ids.length || ids.includes(r.id))
+      .sort((a, b) => (stock ? b.lowStockCount - a.lowStockCount : b.netCents - a.netCents));
+  const sum = (
+    k:
+      'netCents' | 'marginCents' | 'expensesCents' | 'estimatedResultCents' | 'cashDifferenceCents',
+  ) => money(!ids.length && data ? data.total[k] : rows.reduce((t, r) => t + r[k], 0));
   return (
-    <section className="dashboard-panel location-summary-panel">
-      <div className="dashboard-panel-heading">
-        <h2>Resultados por ubicación</h2>
-        <ExportButton dataset="locations" filters={{ month }} />
-      </div>
-      {report.isPending && <PerlaLoading size="compact" label="Consultando ubicaciones…" />}
-      {report.isError && <p role="alert">{errorMessage(report.error)}</p>}
-      {report.data && (
-        <div className="export-filter-bar">
-          <details>
-            <summary>{selection.length ? `Comparando ${visible.length} ubicaciones` : 'Todas las ubicaciones'}</summary>
-            <div className="plain-fields">
-              {rows.map((location) => (
-                <label className="checkbox-label" key={location.id}>
-                  <input type="checkbox" checked={selection.includes(location.id)} onChange={(event) =>
-                    setSelection((current) => event.target.checked ? [...current, location.id] : current.filter((id) => id !== location.id))
-                  } />
-                  {location.name}
-                </label>
-              ))}
-              {selection.length > 0 && <button type="button" className="button secondary small" onClick={() => setSelection([])}>Ver todas</button>}
-            </div>
-          </details>
-          <dl className="location-summary-facts">
-            <div><dt>Ventas netas</dt><dd>{formatMoney(visible.reduce((sum, row) => sum + row.netCents, 0))}</dd></div>
-            <div><dt>Margen con costo conocido</dt><dd>{formatMoney(visible.reduce((sum, row) => sum + row.marginCents, 0))}</dd></div>
-            <div><dt>Resultado estimado</dt><dd>{formatMoney(selection.length ? visible.reduce((sum, row) => sum + row.estimatedResultCents, 0) : report.data.total.estimatedResultCents)}</dd></div>
-            <div><dt>Diferencias de caja</dt><dd>{formatMoney(selection.length ? visible.reduce((sum, row) => sum + row.cashDifferenceCents, 0) : report.data.total.cashDifferenceCents)}</dd></div>
-          </dl>
-          {!selection.length && report.data.generalExpensesCents > 0 && <p className="muted">El total incluye {formatMoney(report.data.generalExpensesCents)} de gastos generales.</p>}
-          {!selection.length && report.data.unattributedClosedShifts > 0 && <p className="muted">El total incluye cierres históricos sin ubicación comprobada.</p>}
-        </div>
-      )}
-      <div className="location-summary-grid">
-        {visible.map((location) => (
-          <article key={location.id}>
-            <header>
-              <Icon name="stock" size={20} />
-              <strong>{location.name}</strong>
-              <small>{location.kind === 'WAREHOUSE' ? 'Depósito' : 'Local de venta'}</small>
-            </header>
-            <div className="location-summary-facts">
-              <span>
-                <b>{location.quantityUnits.toLocaleString('es-AR')}</b> unidades
-              </span>
-              <span>
-                <b>
-                  {(location.quantityGrams / 1000).toLocaleString('es-AR', {
-                    maximumFractionDigits: 2,
-                  })}
-                </b>{' '}
-                kg
-              </span>
-            </div>
-            <div className="location-summary-transit">
-              <span>{location.incomingTransfers} por recibir</span>
-              <span>{location.outgoingTransfers} en envío</span>
-            </div>
-            {location.lowStockCount > 0 && (
-              <small className="stock-warning">
-                {location.lowStockCount} artículos bajo mínimo
-              </small>
-            )}
-            {(location.wasteUnits > 0 || location.wasteGrams > 0) && (
-              <p>Mermas: {location.wasteUnits.toLocaleString('es-AR')} unidades · {(location.wasteGrams / 1000).toLocaleString('es-AR')} kg</p>
-            )}
-            {location.closedShiftCount > 0 && (
-              <p>Diferencia de caja: {formatMoney(location.cashDifferenceCents)}</p>
-            )}
-            {(location.hasTerminal || location.saleCount > 0) && (
-              <div className="location-summary-sales">
-                <span>{location.saleCount} ventas</span>
-                <strong>{formatMoney(location.netCents)}</strong>
-                <span>Ticket promedio {formatMoney(location.averageCents)}</span>
-                <span>Margen con costo conocido {formatMoney(location.marginCents)}</span>
-                <span>Resultado estimado {formatMoney(location.estimatedResultCents)}</span>
-                {location.missingCostLines > 0 && <small>{location.missingCostLines} renglones sin costo</small>}
+    <section className="dashboard-panel place-book">
+      <header className="book-head">
+        <h2>Locales y depósitos</h2>
+        <button className="button secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Cerrar comparación' : 'Comparar ubicaciones'}
+        </button>
+      </header>
+      {open && (
+        <>
+          {report.isPending && <p role="status">Consultando ubicaciones…</p>}
+          {report.isError && <p role="alert">{errorMessage(report.error)}</p>}
+          {data && (
+            <>
+              <div className="place-tools">
+                <div role="group" aria-label="Indicadores">
+                  {['Ventas y resultado', 'Stock y traslados'].map((v, i) => (
+                    <button
+                      key={v}
+                      className={'button ' + (stock === Boolean(i) ? 'primary' : 'secondary')}
+                      aria-pressed={stock === Boolean(i)}
+                      onClick={() => setStock(Boolean(i))}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <ExportButton dataset="locations" filters={{ month }} />
+                  {!!ids.length && <small>Exporta todas las ubicaciones</small>}
+                </div>
               </div>
-            )}
-          </article>
-        ))}
-      </div>
+              <div className="place-picks" role="group" aria-label="Ubicaciones">
+                <button aria-pressed={!ids.length} onClick={() => setIds([])}>
+                  Todas
+                </button>
+                {all.map((r) => (
+                  <button
+                    key={r.id}
+                    aria-pressed={ids.includes(r.id)}
+                    onClick={() =>
+                      setIds(ids.includes(r.id) ? ids.filter((x) => x !== r.id) : [...ids, r.id])
+                    }
+                  >
+                    {r.name}
+                    {!r.active ? ' · Inactiva' : ''}
+                  </button>
+                ))}
+              </div>
+              {!stock && (
+                <div className="manager-strip">
+                  {(
+                    [
+                      ['Venta neta', 'netCents'],
+                      ['Margen conocido', 'marginCents'],
+                      ['Gastos', 'expensesCents'],
+                      ['Resultado estimado', 'estimatedResultCents'],
+                      ['Diferencia de caja', 'cashDifferenceCents'],
+                    ] as const
+                  ).map(([label, k]) => (
+                    <span key={k}>
+                      {label}
+                      <strong>{sum(k)}</strong>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {!rows.length ? (
+                <p>Sin ubicaciones.</p>
+              ) : (
+                <div className="manager-scroll" tabIndex={0} aria-label="Comparación por ubicación">
+                  <table className="manager-table">
+                    <thead>
+                      <tr>
+                        <th>Ubicación</th>
+                        {(stock
+                          ? [
+                              'Unidades',
+                              'Kg',
+                              'Bajo mínimo',
+                              'Por recibir',
+                              'En envío',
+                              'Merma del mes',
+                            ]
+                          : [
+                              'Ventas',
+                              'Ticket medio',
+                              'Venta neta',
+                              'Margen conocido',
+                              'Gastos',
+                              'Resultado est.',
+                              'Dif. caja',
+                            ]
+                        ).map((x) => (
+                          <th key={x}>{x}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.id}>
+                          <th scope="row">
+                            {r.name}
+                            <small>
+                              {r.kind === 'WAREHOUSE' ? 'Depósito' : 'Local'}
+                              {!stock && r.missingCostLines ? ' · Costos incompletos' : ''}
+                            </small>
+                          </th>
+                          {stock ? (
+                            <>
+                              <td>{num(r.quantityUnits)}</td>
+                              <td>{num(r.quantityGrams / 1000)}</td>
+                              <td className={r.lowStockCount ? 'manager-loss' : ''}>
+                                {r.lowStockCount}
+                              </td>
+                              <td>{r.incomingTransfers}</td>
+                              <td>{r.outgoingTransfers}</td>
+                              <td>
+                                {num(r.wasteUnits)} u. · {num(r.wasteGrams / 1000)} kg
+                              </td>
+                            </>
+                          ) : (
+                            <>
+                              <td>{r.saleCount}</td>
+                              <td>{r.saleCount ? money(r.averageCents) : '—'}</td>
+                              <td>{money(r.netCents)}</td>
+                              <td>{money(r.marginCents)}</td>
+                              <td>{money(r.expensesCents)}</td>
+                              <td className={r.estimatedResultCents < 0 ? 'manager-loss' : ''}>
+                                <strong>{money(r.estimatedResultCents)}</strong>
+                              </td>
+                              <td>{r.closedShiftCount ? money(r.cashDifferenceCents) : '—'}</td>
+                            </>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {stock ? (
+                <small>Stock y traslados actuales. Mermas del mes elegido.</small>
+              ) : (
+                <>
+                  {!!data.generalExpensesCents && (
+                    <small>
+                      Gastos generales de {money(data.generalExpensesCents)} incluidos solo en
+                      «Todas».
+                    </small>
+                  )}
+                  {!!data.unattributedClosedShifts && (
+                    <small>«Todas» incluye cierres sin ubicación.</small>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }

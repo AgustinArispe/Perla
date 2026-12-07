@@ -17,6 +17,7 @@ export const SuggestionQuerySchema = z.strictObject({
 });
 export const OrderCreateSchema = z
   .strictObject({
+    quoteReference: z.string().trim().min(1).max(80).optional(),
     operationKey: IdSchema,
     supplierId: IdSchema,
     locationId: IdSchema,
@@ -88,6 +89,7 @@ export const OrderResolveObservationSchema = OrderChangeSchema.extend({
   businessDate: z.iso.date(),
 });
 export const OrderListSchema = z.strictObject({
+  quotationsOnly: z.boolean().optional(),
   locationId: IdSchema.optional(),
   supplierId: IdSchema.optional(),
   status: z.enum(['ALL', 'DRAFT', 'ORDERED', 'PARTIAL', 'RECEIVED', 'CANCELLED']).default('ALL'),
@@ -108,6 +110,7 @@ export const ProductRuleSchema = z.strictObject({
   purchaseMultipleBase: quantity,
 });
 export interface ReplenishmentLine {
+  sku?: string;
   id: string;
   productId: string;
   name: string;
@@ -133,6 +136,7 @@ export interface ReceiptObservation {
   purchaseId: string | null;
 }
 export interface ReplenishmentOrder {
+  quoteReference?: string | null;
   id: string;
   number: number;
   supplierId: string;

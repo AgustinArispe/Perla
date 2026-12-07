@@ -263,6 +263,7 @@ export const webApi: BochaApi = {
     setCredit: (input) => post('/customers/credit', input),
   },
   customerAccounts: {
+    register:input=>post('/customer-collections/list',input),
     detail: (id) => get('/customers/' + encodeURIComponent(id) + '/account'),
     collect: (input) => post('/customer-collections', input),
   },

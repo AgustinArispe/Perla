@@ -1,3 +1,4 @@
+import { ProductVat } from './ProductVat';
 import { TaxonomyCreateDialog } from './TaxonomyManager';
 import { EntityActivity } from '../../components/EntityActivity';
 import { useRef, useState } from 'react';
@@ -30,6 +31,7 @@ export function ProductForm({
   const [extrasOpen, setExtrasOpen] = useState(Boolean(product));
   const [unit, setUnit] = useState<'UNIT' | 'KG'>(product?.saleUnit ?? 'UNIT');
   const generatedSku = useRef(`ART-${crypto.randomUUID().slice(0, 8).toUpperCase()}`);
+  const [priceVersion, resetPrice] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const [notice, setNotice] = useState('');
   const [savedDraft, setSavedDraft] = useState<Product | null>(null);
@@ -81,6 +83,7 @@ export function ProductForm({
         categoryId: String(data.get('categoryId') ?? '') || null,
         brand: null,
         brandId: String(data.get('brandId') ?? '') || null,
+        vatRateId: Number(data.get('vatRateId')) || null,
         priceCents: parseArs(String(data.get('price'))),
         saleUnit: unit,
         active: data.get('active') === 'on',
@@ -102,7 +105,8 @@ export function ProductForm({
         onSaveAnother!(saved);
         setSavedDraft(null);
         generatedSku.current = `ART-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-        for (const name of ['name', 'price', 'barcode', 'sku', 'referenceCost']) {
+        resetPrice((v) => v + 1);
+        for (const name of ['name', 'barcode', 'sku', 'referenceCost']) {
           const field = formRef.current?.elements.namedItem(name);
           if (field instanceof HTMLInputElement) field.value = '';
         }
@@ -197,21 +201,8 @@ export function ProductForm({
                     data-dialog-focus
                   />
                 </label>
-                <div className="form-grid product-price-row">
-                  <label className="field">
-                    Precio de venta
-                    <div className="money-field">
-                      <span>$</span>
-                      <input
-                        name="price"
-                        inputMode="decimal"
-                        required
-                        defaultValue={product ? moneyInput(product.priceCents) : ''}
-                        placeholder="0,00"
-                      />
-                    </div>
-                    <small>{unit === 'KG' ? 'Precio por kilo' : 'Precio por unidad'}</small>
-                  </label>
+                <ProductVat key={priceVersion} product={product} unit={unit} />
+                <div>
                   <label className="field">
                     Forma de venta
                     <select

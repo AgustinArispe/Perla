@@ -166,6 +166,8 @@ export class DraftReservations {
             orderRevision: number;
           };
         }
+        if(this.db.prepare('SELECT 1 FROM order_sources WHERE line_id=? AND location_id<>?').get(lineId,locationId))
+          throw new DomainError('VALIDATION','Reservá en el depósito del pedido.');
         const line = this.db
           .prepare(
             `SELECT l.product_id,l.quantity_base,d.id order_id,d.revision,p.lots_enabled,p.lots_reconciled,p.track_stock,p.stock_initialized, COALESCE((SELECT SUM(si.quantity_base) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE si.commercial_line_id=l.id AND s.document_type='SALE' AND s.status IN ('COMPLETED','VOIDED')),0) delivered FROM commercial_lines l JOIN commercial_documents d ON d.id=l.document_id JOIN products p ON p.id=l.product_id WHERE l.id=? AND d.kind='ORDER' AND d.status IN ('CONFIRMED','PARTIAL')`,

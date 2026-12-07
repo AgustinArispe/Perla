@@ -1,3 +1,4 @@
+import {ProductPrice} from './ProductVat';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeading } from '../../components/PageHeader';
 import { SavedViews } from '../../components/SavedViews';
@@ -6,7 +7,6 @@ import { ExportButton } from '../../components/ExportButton';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Product, ImportPreview as Preview } from '../../../shared/catalog';
-import { formatMoney } from '../../../domain/values';
 import { api, errorMessage, unwrap } from '../../api';
 import { Icon } from '../../components/Icon';
 import { ProductForm } from './ProductForm';
@@ -381,7 +381,7 @@ export function ProductList({ canChangePrices = false }: { canChangePrices?: boo
                 <th>Producto</th>
                 <th>Código de barras</th>
                 <th>Venta</th>
-                <th className="numeric">Precio</th>
+                <th className="numeric">Precio final</th>
                 <th>Estado</th>
                 <th>
                   <span className="sr-only">Acciones</span>
@@ -428,7 +428,7 @@ export function ProductList({ canChangePrices = false }: { canChangePrices?: boo
                       {product.saleUnit === 'KG' ? 'Por kilo' : 'Unidad'}
                     </span>
                   </td>
-                  <td className="numeric product-price">{formatMoney(product.priceCents)}</td>
+                  <td className="numeric product-price"><ProductPrice product={product}/></td>
                   <td>
                     <button
                       className={`pill state-button ${product.active ? 'good' : ''}`}

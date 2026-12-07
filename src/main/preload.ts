@@ -119,6 +119,7 @@ const api: BochaApi = {
     setCredit: (input) => invoke('customers.setCredit', input),
   },
   customerAccounts: {
+    register:input=>invoke('customerAccounts.register',input),
     detail: (customerId) => invoke('customerAccounts.detail', { customerId }),
     collect: (input) => invoke('customerAccounts.collect', input),
   },

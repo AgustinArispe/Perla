@@ -17,6 +17,7 @@ test('gasto y pago parcial se muestran en Resultados', async ({ page }) => {
         expectedRevision: features.revision,
         enabled: {
           EXPENSES: true,
+          LOCATIONS_TRANSFERS: true,
           MONTHLY_DASHBOARD: true,
           COSTS_MARGIN: true,
           CUSTOMERS: true,
@@ -31,6 +32,11 @@ test('gasto y pago parcial se muestran en Resultados', async ({ page }) => {
   await openModule(page, 'Resumen mensual');
   const panel = page.getByRole('region', { name: 'Gastos operativos' });
   await expect(panel).toBeVisible();
+  await page.getByRole('button', { name: 'Comparar ubicaciones' }).click();
+  await page.getByRole('button', { name: 'Stock y traslados' }).click();
+  await expect(page.getByText('Merma del mes')).toBeVisible();
+  await page.getByRole('button', { name: 'Ventas y resultado' }).click();
+  await expect(page.getByText('Ticket medio', { exact: true })).toBeVisible();
   await panel.getByText('Administrar categorías').click();
   await panel.getByLabel('Nueva categoría').fill('Mantenimiento');
   await panel.getByRole('button', { name: 'Agregar categoría' }).click();
@@ -39,7 +45,15 @@ test('gasto y pago parcial se muestran en Resultados', async ({ page }) => {
     (await fetch('/api/v1/expenses?from=2026-10-01&to=2026-10-31')).json(),
   );
   expect(listResponse, JSON.stringify(listResponse)).toMatchObject({ ok: true });
+  await panel.getByRole('button', { name: 'Nuevo gasto' }).click();
   await panel.getByLabel('Categoría', { exact: true }).fill('Servicios');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await panel.getByLabel('Descripción').fill('Internet local');
   await panel.getByLabel('Referencia de comprobante').fill('FAC-123');
   await panel.getByLabel('Importe').first().fill('100');
@@ -73,6 +87,7 @@ test('gasto y pago parcial se muestran en Resultados', async ({ page }) => {
   await expect(agendaExpense).toContainText('75');
   await openModule(page, 'Resumen mensual');
   await expect(page.getByRole('region', { name: 'Resultado operativo estimado' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Nuevo gasto' }).click();
   await panel.getByLabel('Categoría', { exact: true }).fill('Servicios');
   await panel.getByLabel('Descripción').fill('Gasto a corregir');
   await panel.getByLabel('Importe').first().fill('20');
@@ -95,6 +110,6 @@ test('gasto y pago parcial se muestran en Resultados', async ({ page }) => {
   await panel.getByLabel('Medio de pago').selectOption('TRANSFER');
   await panel.getByRole('button', { name: 'Registrar gasto' }).click();
   await expect(panel.locator('article').filter({ hasText: 'Limpieza pagada' })).toContainText(
-    'Pendiente $ 0,00',
+    'Pagado',
   );
 });

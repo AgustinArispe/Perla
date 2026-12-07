@@ -32,6 +32,7 @@ interface Row {
   brand_id: string | null;
   brand: string | null;
   sale_unit: 'UNIT' | 'KG';
+  vat_rate_id?: Product['vatRateId'];
   price_cents: number;
   active: number;
   track_stock: number;
@@ -53,6 +54,7 @@ function map(row: Row): Product {
     brand: row.brand,
     brandId: row.brand_id,
     saleUnit: row.sale_unit,
+    ...(row.vat_rate_id == null ? {} : {vatRateId:row.vat_rate_id}),
     priceCents: row.price_cents,
     active: Boolean(row.active),
     trackStock: Boolean(row.track_stock),
@@ -472,6 +474,8 @@ export class CatalogRepository {
             )
             .run(...baseValues, id, now, now);
         }
+        if (input.vatRateId !== undefined)
+          this.db.prepare('UPDATE products SET vat_rate_id=? WHERE id=?').run(input.vatRateId,id);
         if (!current && generatedInternal)
           this.db
             .prepare(

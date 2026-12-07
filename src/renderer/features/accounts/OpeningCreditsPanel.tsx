@@ -160,28 +160,31 @@ export function OpeningCreditsPanel({
           </span>
           {!item.reversedAt && (
             <>
-              <label>
-                Motivo de reversión
-                <input
-                  value={reason}
-                  onChange={(e) => {
-                    setReason(e.target.value);
-                    key.current = crypto.randomUUID();
-                  }}
-                />
-              </label>
-              <button
-                className="button secondary"
-                disabled={busy || reason.trim().length < 3}
-                onClick={() =>
-                  void execute('openingCreditReverse', {
-                    allocationId: item.id,
-                    reason: reason.trim(),
-                  })
-                }
-              >
-                Revertir aplicación
-              </button>
+              <div className="reason-inline">
+                <label>
+                  Motivo de reversión
+                  <input
+                    value={reason}
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                      key.current = crypto.randomUUID();
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="button danger"
+                  disabled={busy || reason.trim().length < 3}
+                  onClick={() =>
+                    void execute('openingCreditReverse', {
+                      allocationId: item.id,
+                      reason: reason.trim(),
+                    })
+                  }
+                >
+                  Revertir aplicación
+                </button>
+              </div>
             </>
           )}
         </article>

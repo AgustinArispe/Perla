@@ -12,8 +12,18 @@ const today = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
     new Date(),
   );
-export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }: { historyOnly?: boolean; locationsEnabled?: boolean }) {
-  const [locationId, setLocationId] = useState('');
+export function ExpensesPanel({
+  month,
+  onMonth,
+  historyOnly = false,
+  locationsEnabled = false,
+}: {
+  month: string;
+  onMonth: (month: string) => void;
+  historyOnly?: boolean;
+  locationsEnabled?: boolean;
+}) {
+  const [locationId, setLocationId] = useRememberedState('expenses-draft', 'location', '');
   const locations = useQuery({
     queryKey: ['locations'],
     queryFn: () => webValue<{ id: string; name: string; active: boolean }[]>('/locations'),
@@ -31,6 +41,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
     [description, setDescription] = useRememberedState('expenses-draft', 'description', ''),
     [reference, setReference] = useRememberedState('expenses-draft', 'reference', ''),
     [amount, setAmount] = useRememberedState('expenses-draft', 'amount', '');
+  const [editing, setEditing] = useState(Boolean(description || amount));
   const [paymentId, setPaymentId] = useState(''),
     [paymentAmount, setPaymentAmount] = useState('');
   const [method, setMethod] = useRememberedState<
@@ -52,19 +63,17 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
     [reason, setReason] = useState('');
   const [cursors, setCursors] = useState<{ cursorDate: string; cursorId: string }[]>([]);
   const cursor = cursors.at(-1);
-  const from = `${date.slice(0, 7)}-01`,
-    to = /^\d{4}-\d{2}-\d{2}$/.test(date)
-      ? new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0))
-          .toISOString()
-          .slice(0, 10)
-      : '';
+  const from = month + '-01',
+    to = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0))
+      .toISOString()
+      .slice(0, 10);
   const expenses = useQuery({
     queryKey: ['expenses', from, to, cursor],
     queryFn: () =>
       webValue<{ items: Expense[]; nextCursor: { cursorDate: string; cursorId: string } | null }>(
         `/expenses?${new URLSearchParams({ from, to, ...(cursor ?? {}) })}`,
       ),
-    enabled: /^\d{4}-\d{2}-\d{2}$/.test(date),
+
     retry: false,
   });
   const categories = useQuery({
@@ -152,6 +161,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
     await Promise.all([
       client.invalidateQueries({ queryKey: ['expenses'] }),
       client.invalidateQueries({ queryKey: ['dashboard'] }),
+      client.invalidateQueries({ queryKey: ['location-summary'] }),
     ]);
   };
   const submit = async (event: React.FormEvent) => {
@@ -183,6 +193,8 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
           : {}),
       });
       setPostKey(crypto.randomUUID());
+      setEditing(false);
+      if (date.slice(0, 7) !== month) onMonth(date.slice(0, 7));
       setAmount('');
       setDescription('');
       setReference('');
@@ -240,116 +252,141 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
     }
   };
   return (
-    <section className="dashboard-panel" aria-label="Gastos operativos">
-      <h2>Gastos operativos</h2>
-      {historyOnly ? (
-        <p>El módulo está desactivado. Podés consultar y corregir gastos existentes.</p>
-      ) : (
-        <p>Registrá el gasto en el mes que corresponde; podés pagarlo después.</p>
-      )}
-      {historyOnly && (
-        <label>
-          Mes de consulta{' '}
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
-              setCursors([]);
+    <section className="dashboard-panel expense-book" aria-label="Gastos operativos">
+      <header className="book-head">
+        <h2>Gastos operativos</h2>
+        {!historyOnly && (
+          <button
+            className="button primary"
+            aria-expanded={editing}
+            onClick={() => {
+              if (!editing && !description && !amount)
+                setDate(today().startsWith(month) ? today() : from);
+              setEditing(!editing);
+              setError('');
             }}
-          />
-        </label>
-      )}
+          >
+            {editing
+              ? 'Ocultar formulario'
+              : description || amount
+                ? 'Continuar borrador'
+                : 'Nuevo gasto'}
+          </button>
+        )}
+      </header>
       {!historyOnly && (
         <>
-          <form onSubmit={(event) => void submit(event)}>
-            {locationsEnabled && (
-              <label>Ubicación <select value={locationId} onChange={(event) => setLocationId(event.target.value)}>
-                <option value="">Gasto general</option>
-                {locations.data?.filter((location) => location.active).map((location) => (
-                  <option key={location.id} value={location.id}>{location.name}</option>
-                ))}
-              </select></label>
-            )}
-            <label>
-              Fecha{' '}
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => {
-                  setDate(e.target.value);
-                  setCursors([]);
-                }}
-              />
-            </label>{' '}
-            <label>
-              Categoría{' '}
-              <input
-                required
-                list="expense-categories"
-                maxLength={100}
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              />
-            </label>{' '}
-            <datalist id="expense-categories">
-              {categories.data?.categories
-                .filter((c) => c.active)
-                .map((c) => (
-                  <option key={c.key} value={c.name} />
-                ))}
-            </datalist>
-            <label>
-              Descripción{' '}
-              <input
-                required
-                maxLength={240}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </label>{' '}
-            <label>
-              Referencia de comprobante{' '}
-              <input
-                maxLength={240}
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-              />
-            </label>{' '}
-            <label>
-              Importe{' '}
-              <input
-                required
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </label>{' '}
-            <label>
-              <input
-                type="checkbox"
-                checked={payNow}
-                onChange={(e) => setPayNow(e.target.checked)}
-              />{' '}
-              Pagar ahora
-            </label>{' '}
-            {payNow && (
+          {editing && (
+            <form className="expense-editor" onSubmit={(event) => void submit(event)}>
               <label>
-                Medio de pago{' '}
-                <select value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
-                  <option value="TRANSFER">Transferencia</option>
-                  <option value="CASH">Efectivo</option>
-                  <option value="DEBIT">Débito</option>
-                  <option value="CREDIT">Crédito</option>
-                  <option value="OTHER">Otro</option>
-                </select>
-              </label>
-            )}{' '}
-            <button type="submit" disabled={busy}>
-              Registrar gasto
-            </button>
-          </form>
+                Fecha{' '}
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    setCursors([]);
+                  }}
+                />
+              </label>{' '}
+              <label>
+                Importe{' '}
+                <input
+                  required
+                  inputMode="decimal"
+                  placeholder="$ 0,00"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </label>{' '}
+              <label>
+                Categoría{' '}
+                <input
+                  required
+                  placeholder="Ej. Servicios"
+                  list="expense-categories"
+                  maxLength={100}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                />
+              </label>{' '}
+              <datalist id="expense-categories">
+                {categories.data?.categories
+                  .filter((c) => c.active)
+                  .map((c) => (
+                    <option key={c.key} value={c.name} />
+                  ))}
+              </datalist>
+              <label>
+                Descripción{' '}
+                <input
+                  required
+                  maxLength={240}
+                  placeholder="Ej. Internet del local"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </label>{' '}
+              {locationsEnabled && (
+                <label>
+                  Ubicación{' '}
+                  <select
+                    value={locationId}
+                    onChange={(event) => setLocationId(event.target.value)}
+                  >
+                    <option value="">Gasto general</option>
+                    {locations.data
+                      ?.filter((location) => location.active)
+                      .map((location) => (
+                        <option key={location.id} value={location.id}>
+                          {location.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Referencia de comprobante{' '}
+                <input
+                  maxLength={240}
+                  placeholder="Opcional"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                />
+              </label>{' '}
+              <div className="expense-pay">
+                <label className="pay-toggle">
+                  <input
+                    type="checkbox"
+                    checked={payNow}
+                    onChange={(e) => setPayNow(e.target.checked)}
+                  />{' '}
+                  Pagar ahora
+                </label>{' '}
+                {payNow && (
+                  <label>
+                    Medio de pago{' '}
+                    <select
+                      value={method}
+                      onChange={(e) => setMethod(e.target.value as typeof method)}
+                    >
+                      <option value="TRANSFER">Transferencia</option>
+                      <option value="CASH">Efectivo</option>
+                      <option value="DEBIT">Débito</option>
+                      <option value="CREDIT">Crédito</option>
+                      <option value="OTHER">Otro</option>
+                    </select>
+                  </label>
+                )}{' '}
+              </div>
+              <footer>
+                <button className="button primary" type="submit" disabled={busy}>
+                  Registrar gasto
+                </button>
+              </footer>
+            </form>
+          )}
           <details>
             <summary>Administrar categorías</summary>
             <p>Las categorías archivadas se conservan en los gastos anteriores.</p>
@@ -357,6 +394,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
               <div key={c.key}>
                 {c.name} · {c.active ? 'Activa' : 'Archivada'}{' '}
                 <button
+                  className="button secondary small"
                   type="button"
                   disabled={busy}
                   onClick={() =>
@@ -380,6 +418,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
               />
             </label>{' '}
             <button
+              className="button secondary small"
               type="button"
               disabled={busy || !newCategory.trim() || !categories.data}
               onClick={() =>
@@ -396,20 +435,41 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
       )}
       {error && <p role="alert">{error}</p>}
       {expenses.isError && <p role="alert">{errorMessage(expenses.error)}</p>}
+      {expenses.isPending && <p role="status">Consultando gastos…</p>}
+      {expenses.data?.items.length === 0 && (
+        <p className="book-empty">Sin gastos registrados este mes.</p>
+      )}
       {expenses.data?.items.map((expense) => (
         <article key={expense.id}>
-          <p>
-            <strong>{expense.description}</strong> · {expense.category} · {expense.businessDate} ·{' '}
-            {formatMoney(expense.amountCents)} ·{' '}
-            {expense.status === 'REVERSED'
-              ? 'Revertido'
-              : `Pendiente ${formatMoney(expense.balanceCents)}`}
-            {expense.reference ? ` · ${expense.reference}` : ''}
-          </p>
+          <header className="expense-row">
+            <div>
+              <strong>{expense.description}</strong>
+              <small>
+                {expense.category}
+                {expense.reference ? ' · ' + expense.reference : ''}
+              </small>
+            </div>
+            <time>{expense.businessDate.split('-').reverse().join('/')}</time>
+            <strong>{formatMoney(expense.amountCents)}</strong>
+            <span className="expense-state">
+              {expense.status === 'REVERSED'
+                ? 'Revertido'
+                : expense.balanceCents
+                  ? 'Pendiente ' + formatMoney(expense.balanceCents)
+                  : 'Pagado'}
+            </span>
+          </header>
           {!historyOnly && (
             <button
+              className="button secondary small"
               type="button"
               onClick={() => {
+                setEditing(true);
+                setReference('');
+                setLocationId('');
+                requestAnimationFrame(() =>
+                  document.querySelector('.expense-editor')?.scrollIntoView({ block: 'nearest' }),
+                );
                 setCategory(expense.category);
                 setDescription(expense.description);
                 setAmount(
@@ -425,6 +485,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
             </button>
           )}
           <button
+            className="button secondary small"
             type="button"
             onClick={() => {
               setHistoryId(historyId === expense.id ? '' : expense.id);
@@ -444,6 +505,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
                     `· Reintegrado ${payment.refundDate}: ${payment.refundReason}`}
                   {!payment.refundDate && expense.status === 'POSTED' && (
                     <button
+                      className="button secondary small"
                       type="button"
                       onClick={() => {
                         setRefundId(payment.id);
@@ -466,13 +528,18 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
                         />
                       </label>
                       <button
+                        className="button secondary small"
                         type="button"
                         disabled={busy || refundReason.trim().length < 3}
                         onClick={() => void refund(expense)}
                       >
                         Confirmar reintegro
                       </button>
-                      <button type="button" onClick={() => setRefundId('')}>
+                      <button
+                        className="button secondary small"
+                        type="button"
+                        onClick={() => setRefundId('')}
+                      >
                         Cancelar
                       </button>
                     </div>
@@ -481,6 +548,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
               ))}
               {paymentCursors.length > 0 && (
                 <button
+                  className="button secondary small"
                   type="button"
                   onClick={() => setPaymentCursors((current) => current.slice(0, -1))}
                 >
@@ -489,6 +557,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
               )}
               {payments.data?.nextCursor && (
                 <button
+                  className="button secondary small"
                   type="button"
                   onClick={() =>
                     setPaymentCursors((current) => [...current, payments.data!.nextCursor!])
@@ -501,6 +570,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
           )}
           {expense.status === 'POSTED' && expense.balanceCents > 0 && paymentId !== expense.id && (
             <button
+              className="button secondary small"
               type="button"
               onClick={() => {
                 setPaymentId(expense.id);
@@ -515,6 +585,7 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
             expense.balanceCents === expense.amountCents &&
             reversingId !== expense.id && (
               <button
+                className="button secondary small"
                 type="button"
                 onClick={() => {
                   setReversingId(expense.id);
@@ -526,25 +597,32 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
             )}
           {reversingId === expense.id && (
             <div>
-              <label>
-                Motivo de reversión{' '}
-                <input
-                  value={reason}
-                  minLength={3}
-                  maxLength={240}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-              </label>{' '}
-              <button
-                type="button"
-                disabled={busy || reason.trim().length < 3}
-                onClick={() => void reverse(expense)}
-              >
-                Confirmar reversión
-              </button>{' '}
-              <button type="button" onClick={() => setReversingId('')}>
-                Cancelar reversión
-              </button>
+              <div className="reason-inline">
+                <label>
+                  Motivo de reversión{' '}
+                  <input
+                    value={reason}
+                    minLength={3}
+                    maxLength={240}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </label>{' '}
+                <button
+                  type="button"
+                  className="button danger"
+                  disabled={busy || reason.trim().length < 3}
+                  onClick={() => void reverse(expense)}
+                >
+                  Confirmar reversión
+                </button>{' '}
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => setReversingId('')}
+                >
+                  Cancelar reversión
+                </button>
+              </div>
             </div>
           )}
           {paymentId === expense.id && (
@@ -567,35 +645,49 @@ export function ExpensesPanel({ historyOnly = false, locationsEnabled = false }:
                   <option value="OTHER">Otro</option>
                 </select>
               </label>{' '}
-              <button type="button" disabled={busy} onClick={() => void pay(expense)}>
+              <button
+                className="button secondary small"
+                type="button"
+                disabled={busy}
+                onClick={() => void pay(expense)}
+              >
                 Confirmar pago
               </button>{' '}
-              <button type="button" disabled={busy} onClick={() => setPaymentId('')}>
+              <button
+                className="button secondary small"
+                type="button"
+                disabled={busy}
+                onClick={() => setPaymentId('')}
+              >
                 Cancelar
               </button>
             </div>
           )}
         </article>
       ))}
-      <div aria-label="Páginas de gastos">
-        <button
-          type="button"
-          disabled={!cursors.length}
-          onClick={() => setCursors(cursors.slice(0, -1))}
-        >
-          Anterior
-        </button>{' '}
-        <span>Página {cursors.length + 1}</span>{' '}
-        <button
-          type="button"
-          disabled={!expenses.data?.nextCursor}
-          onClick={() => {
-            if (expenses.data?.nextCursor) setCursors([...cursors, expenses.data.nextCursor]);
-          }}
-        >
-          Siguiente
-        </button>
-      </div>
+      {(cursors.length > 0 || expenses.data?.nextCursor) && (
+        <div aria-label="Páginas de gastos">
+          <button
+            className="button secondary small"
+            type="button"
+            disabled={!cursors.length}
+            onClick={() => setCursors(cursors.slice(0, -1))}
+          >
+            Anterior
+          </button>{' '}
+          <span>Página {cursors.length + 1}</span>{' '}
+          <button
+            className="button secondary small"
+            type="button"
+            disabled={!expenses.data?.nextCursor}
+            onClick={() => {
+              if (expenses.data?.nextCursor) setCursors([...cursors, expenses.data.nextCursor]);
+            }}
+          >
+            Siguiente
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,3 +1,5 @@
+import { QuickFilters } from '../documents/QuickFilters';
+import { ReasonDialog } from '../../components/ReasonDialog';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -86,8 +88,8 @@ export function PreparedOrdersPage({ enabled, user }: { enabled: boolean; user: 
     <div className="documents-workspace prepared-orders-workspace">
       <PageHeading className="page-heading">
         <div>
-          <h1>Órdenes para caja</h1>
-          <p>Prepará el pedido y entregá su número al cliente para pagar en caja.</p>
+          <h1>{enabled ? "Órdenes para caja" : "Órdenes anteriores"}</h1>
+          {enabled && <p>Prepará el pedido y entregá su número al cliente para pagar en caja.</p>}
         </div>
       </PageHeading>
       {error && (
@@ -232,14 +234,17 @@ export function PreparedOrdersPage({ enabled, user }: { enabled: boolean; user: 
           <span className="pill">{orders.data?.total ?? 0} en esta consulta</span>
         </div>
         <div className="delivery-note-filters">
-          <label>
-            Estado
-            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-              <option value="READY">Pendientes de cobro</option>
-              <option value="PAID">Cobradas</option>
-              <option value="CANCELLED">Canceladas</option>
-            </select>
-          </label>
+          <QuickFilters
+            value={status}
+            options={{
+              READY: 'Pendientes de cobro',
+              PAID: 'Cobradas',
+              CANCELLED: 'Canceladas',
+            }}
+            onChange={(v) => {
+              setStatus(v as typeof status);
+            }}
+          />
           <label>
             Número de orden
             <input
@@ -409,26 +414,25 @@ export function PreparedOrderPrint({
         {order.note && <p>{order.note}</p>}
         <footer>Orden interna. No acredita pago ni es válida como factura.</footer>
       </article>
-      <div className="no-print">
-        {error && <p className="alert error">{error}</p>}
-        {cancelling && (
-          <form onSubmit={(e) => void cancel(e)}>
-            <label>
-              Motivo de cancelación
-              <input
-                required
-                minLength={3}
-                maxLength={240}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </label>
-            <button className="button primary" disabled={busy}>
-              Confirmar cancelación
-            </button>
-          </form>
-        )}
-      </div>
+      {cancelling && (
+        <ReasonDialog
+          title="Cancelar orden"
+          subject={'Orden N.º ' + order.number + ' · ' + order.customerName}
+          description="La orden dejará de estar disponible para cobrar en caja."
+          label="Motivo de cancelación"
+          confirmLabel="Confirmar cancelación"
+          reason={reason}
+          setReason={setReason}
+          onConfirm={cancel}
+          onClose={() => {
+            setCancelling(false);
+            setError('');
+            setReason('');
+          }}
+          busy={busy}
+          error={error}
+        />
+      )}
       <div className="dialog-footer no-print">
         <button className="button secondary" onClick={onClose} disabled={busy}>
           Cerrar
@@ -437,7 +441,7 @@ export function PreparedOrderPrint({
           Imprimir orden
         </button>
         {order.status === 'READY' && (user.name === order.preparedBy || user.role !== 'SELLER') && (
-          <button className="button secondary" onClick={() => setCancelling(true)}>
+          <button className="button destructive-trigger" onClick={() => setCancelling(true)}>
             Cancelar orden
           </button>
         )}

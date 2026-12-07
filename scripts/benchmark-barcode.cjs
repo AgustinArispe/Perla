@@ -1,5 +1,4 @@
 const Database = require('better-sqlite3');
-const { performance } = require('node:perf_hooks');
 const path = require('node:path');
 const { realpathSync } = require('node:fs');
 const directory = process.argv[2] && realpathSync(process.argv[2]);

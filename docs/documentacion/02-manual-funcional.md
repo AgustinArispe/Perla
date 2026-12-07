@@ -1,5 +1,7 @@
 # 02. Manual funcional completo
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
 [Volver al índice](README.md)
 
 Los nombres de navegación corresponden a la organización actual. La visibilidad depende del rol y de las funciones activadas. Una pantalla que no aparece puede estar deshabilitada o fuera del permiso del usuario; no significa necesariamente que sus datos se hayan borrado.

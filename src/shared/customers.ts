@@ -97,6 +97,7 @@ export interface CustomerPage {
   nextCursor?: string | null;
 }
 export interface CustomerCollection {
+  number?:number;
   id: string;
   customerId: string;
   businessDate: string;
@@ -115,6 +116,7 @@ export interface CustomerAccount {
   availableCents: number;
   creditCents: number;
   receivables: {
+    document?:string;
     saleId: string;
     saleNumber: number;
     businessDate: string;
@@ -134,3 +136,5 @@ export interface CustomerAccount {
     createdAt: string;
   }[];
 }
+
+export interface CollectionRow {id:string;customerId:string;customer:string;date:string;document:string;original:number;balance:number;due:string|null}

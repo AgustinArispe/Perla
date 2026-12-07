@@ -1,8 +1,10 @@
 import { expect, type Page } from '@playwright/test';
-import { navigation } from '../../src/renderer/navigation';
+import { documentEntries } from '../../src/renderer/document-navigation';
+import { navigation as modules } from '../../src/renderer/navigation';
 
 /** Navigate through the same authorized sidebar controls used by the operator. */
 export async function openModule(page: Page, destination: string) {
+  const navigation = documentEntries(modules, true);
   const preferred = destination === 'Controles' ? 'Conteos' : undefined;
   const entry =
     navigation.find((item) =>

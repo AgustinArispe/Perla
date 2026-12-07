@@ -1,0 +1,120 @@
+dialog.dialog.lookup {
+  width: min(760px, 94vw);
+  max-height: 90dvh;
+  padding: clamp(14px, 3vw, 26px);
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 20px 70px #10293340;
+  color: #183641;
+}
+dialog.lookup[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dialog.lookup .dialog-header {padding:0 0 12px}
+.lookup::backdrop {
+  background: #10293388;
+}
+.lookup .lookup-search {
+  flex: none;
+  width: 100%;
+  margin: 0;
+}
+.lookup select {
+  width: 100%;
+  height: var(--control-size);
+  background-color: white;
+}
+.lookup-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.lookup-filters:has(label:only-of-type) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.lookup-filters label {
+  display: grid;
+  min-width: 0;
+  color: #213e49;
+}
+.lookup .lookup-filters button {
+  height: var(--control-size);
+  border-radius: var(--control-radius);
+  padding-inline: 18px;
+  font-size: 1rem;
+}
+.lookup [role='status'],
+.lookup-list small {
+  font-size: 0.9375rem;
+  color: #405c67;
+}
+@media (max-width: 600px) {
+  .lookup-filters button:nth-child(odd) { grid-column:1/-1; }
+  .lookup-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.lookup-list {
+  max-height: min(420px, 48dvh);
+  min-height: 100px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dae3e4;
+  border-radius: 10px;
+}
+.lookup-group {
+  background: #183641;
+  color: #fff3da;
+  padding: 7px 14px;
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+.lookup-list button[role='option'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  text-align: left;
+  color: inherit;
+  background: white;
+  border: 0;
+  border-bottom: 1px solid #e5eaeb;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.lookup-list button[aria-selected='true'],
+.lookup-list button:hover {
+  background: #f8f3e9;
+  box-shadow: inset 4px 0 #ad813f;
+}
+.lookup-list small {
+  display: block;
+  color: #506771;
+  margin-top: 3px;
+}
+.lookup-list p {
+  padding: 16px;
+}
+.entity-picker {
+  min-width: 0;
+}
+.entity-picker .entity-selection {
+  padding: 3px 8px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.entity-picker .search-field input {
+  cursor: pointer;
+}
+@media (max-width: 540px) {
+  .lookup-list button[role='option'] {
+    align-items: start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}

@@ -56,3 +56,23 @@ en esta prueba (medianas menores a 8 ms), y no se alteraron sus consultas.
 conservación de datos y resultados comerciales, idempotencia, integridad y planes
 que buscan por índice sin escanear las tablas. La suite general verifica también
 reportes, devoluciones, stock y permisos.
+
+## Verificación previa al despliegue · esquema 64
+
+La migración 064 agrega índices para paginar documentos comerciales por tipo, ventas facturables por empresa y facturas por fecha. La consulta de ventas desempata por ID. SQLite pudo devolver la primera página sin ordenar todo el historial en una tabla temporal.
+
+Mediciones locales en SQLite, con datos sintéticos. Los tiempos de consulta excluyen red y renderizado.
+
+| Operación | Perfil A, mediana | Perfil A, p95 | Perfil B, mediana |
+|---|---:|---:|---:|
+| Catálogo | 0,11 ms | 0,14 ms | 0,35 ms |
+| Buscar producto | 3,80 ms | 4,07 ms | 24,20 ms |
+| Inicio | 12,62 ms | 13,31 ms | 125,57 ms |
+| Precios | 6,36 ms | 7,00 ms | 53,04 ms |
+| Informe mensual | 91,87 ms | 119,65 ms | 868,77 ms |
+
+El perfil A usa 4.004 productos y 24.000 ventas, con tres rondas de 200 muestras (`npm run benchmark:queries -- --full`). El B usa 25.000 productos y 250.000 ventas, con cinco muestras (`npm run benchmark:queries -- --profile-b`). El informe mensual es el principal candidato a seguir optimizando con historiales grandes.
+
+En una prueba adicional sobre el perfil B se asignaron las ventas a una unidad y se simularon 50.000 facturas en una transacción descartada. Se compararon doce consultas por caso con caché caliente, sin filtros de texto y página de 50 filas. La muestra central superior de ventas facturables bajó de 302,17 a 0,03 ms y la de facturas de 12,31 a 0,05 ms. Se comprobó igualdad de las filas y el uso de los índices con EXPLAIN QUERY PLAN. Las búsquedas parciales y las páginas profundas pueden requerir más lecturas.
+
+En una apertura local de Chromium con una instalación de prueba, el formulario de ingreso apareció en 144 ms, Inicio en 307 ms desde el ingreso y Productos en 31 ms desde el menú. Son observaciones puntuales. Medir nuevamente con la red, volumen y concurrencia del despliegue.

@@ -5,9 +5,9 @@ const { resolve } = require('node:path');
 const fs = require('node:fs');
 
 (async () => {
-  const output = resolve(__dirname, '../../output/documentacion-2026-10-09');
+  const output = resolve(__dirname, '../../output/documentacion-2026-12-06');
   fs.mkdirSync(output, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, ...(process.env.PERLA_TEST_CHROME ? {channel:'chrome'} : {}) });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
     const errors = [];
@@ -29,7 +29,7 @@ const fs = require('node:fs');
     const mobile = await page.evaluate(() => ({ horizontalOverflow: document.documentElement.scrollWidth > innerWidth }));
     const result = { desktop, mobile, javascriptErrors: errors };
     fs.writeFileSync(resolve(output, 'verificacion-html.json'), JSON.stringify(result, null, 2) + '\n');
-    if (desktop.chapters !== 14 || desktop.horizontalOverflow || mobile.horizontalOverflow || desktop.missingAnchors.length || errors.length)
+    if (desktop.chapters !== fs.readdirSync(__dirname).filter(f=>/^(?:\d\d-|referencia-).*\.md$/.test(f)).length || desktop.horizontalOverflow || mobile.horizontalOverflow || desktop.missingAnchors.length || errors.length)
       throw new Error(JSON.stringify(result));
     console.log(JSON.stringify(result));
   } finally {

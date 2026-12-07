@@ -1,6 +1,6 @@
 # Perla Negra POS — documentación completa
 
-Autor del producto: Luis Agustín Arispe. Corte documental: 9 de octubre de 2026. Paquete 0.1.0; esquema SQLite 29.
+Autor del producto: Luis Agustín Arispe. Corte documental: 6 de diciembre de 2026. Paquete 0.1.0; esquema SQLite 62.
 
 Esta edición reúne el manual funcional, arquitectura, reglas, seguridad, operación y referencias exhaustivas del código local. No contiene credenciales ni datos personales del negocio. Las pruebas históricas se distinguen de las verificaciones realizadas para esta documentación.
 
@@ -8,6 +8,11 @@ Esta edición reúne el manual funcional, arquitectura, reglas, seguridad, opera
 
 ## Contenido
 
+- [Empezar y trabajar por función](#00-a-operacion)
+- [Ventas, entregas, facturación y cobranzas](#00-b-documentos)
+- [Comprar, recibir y controlar mercadería](#00-c-compras-stock)
+- [Gestión, gastos y resultados](#00-d-gerencia)
+- [Administración técnica y soporte](#00-e-soporte)
 - [01. Producto y alcance](#01-producto-y-alcance)
 - [02. Manual funcional completo](#02-manual-funcional)
 - [03. Reglas de negocio y consistencia](#03-reglas-de-negocio)
@@ -26,9 +31,238 @@ Esta edición reúne el manual funcional, arquitectura, reglas, seguridad, opera
 
 ---
 
+<a id="00-a-operacion"></a>
+
+# Empezar y trabajar por función
+
+Edición del 6 de diciembre de 2026. Estas guías describen Perla Web. La disponibilidad depende de los módulos habilitados, la unidad activa y el usuario. Los capítulos numerados del 01 al 11 conservan la edición de octubre para consulta histórica. Para decisiones actuales usá las guías de diciembre y las referencias regeneradas.
+
+## Primera instalación
+
+1. El responsable técnico configura almacenamiento persistente, acceso y copias. Verificá que podés recuperar una copia en un entorno separado.
+2. En Administración revisá los datos del negocio y Plan y agregados. Creá usuarios individuales. Probá con el perfil que realmente va a operar.
+3. Identificá la unidad que vende, dónde guarda mercadería y qué terminal usa cada caja. Una empresa puede tener varios depósitos. Una terminal identifica el puesto de cobro.
+4. Cargá productos, unidades, códigos, precios y costos. Revisá duplicados antes de importar. Registrá el inventario inicial por ubicación y los saldos iniciales que correspondan.
+5. Cargá clientes y proveedores. Si vas a facturar, prepará el emisor de cada unidad y verificá homologación.
+6. En una instalación de prueba recorré una operación completa, incluida su devolución. Conciliá stock, cuenta y caja antes de abrir al público.
+
+## Qué abrir según la tarea
+
+| Responsable | Inicio de jornada | Durante el día | Cierre |
+|---|---|---|---|
+| Caja | Usuario, terminal, turno y fondo inicial | Venta directa, órdenes preparadas y medios de pago | Contar efectivo, declarar cierre y revisar diferencias |
+| Comercial | Cotizaciones vigentes y pedidos abiertos | Adjudicar, asignar origen y coordinar entregas | Revisar pendientes, remitos y ventas por facturar |
+| Depósito | Faltantes, lotes y traslados | Recibir, reservar, preparar y despachar | Conciliar entregas parciales, conteos y mermas |
+| Compras | Reposición y pedidos pendientes | Comparar ofertas, recibir y controlar facturas | Revisar diferencias y vencimientos |
+| Administración | Agenda y saldos | Facturar, cobrar, pagar y registrar gastos | Conciliar cuentas, fondos y comprobantes pendientes |
+| Gerencia | Unidad, período y alertas | Comparar locales y márgenes | Revisar excepciones, cierres y actividad |
+
+## Caja y mostrador
+
+- **Venta inmediata.** Abrí turno cuando corresponda. Buscá o escaneá el artículo. Revisá peso, cantidad, precio, promoción y descuento. Identificá al cliente si queda saldo en cuenta. Distribuí el importe entre los medios admitidos y confirmá una vez.
+- **Ventas** reúne clientes, cotizaciones, órdenes del cliente, pedidos y remitos según las funciones habilitadas. **Cobranzas** reúne caja, cobros de clientes, agenda de cobros y pagos, turnos, tickets, facturas emitidas, gastos y fondos según rol, plan y plataforma.
+- **Órdenes anteriores.** Los planes comerciales conservan la consulta, el cobro y la cancelación de órdenes preparadas existentes. Las instalaciones de configuración anterior (LEGACY) permiten crear órdenes para caja cuando tienen esa función activa y trabajan sin pedidos de clientes (PED). Al activar PED pasan al circuito comercial por documentos.
+- **Correcciones.** Abrí la venta original y distinguí anulación de devolución de artículos. Revisá las cantidades ya devueltas, destino de mercadería, reintegro y eventual nota de crédito.
+- **Turno.** Separá efectivo de tarjeta, transferencia y cuenta. Registrá entradas y salidas justificadas. Ante una diferencia consultá movimientos, usuario y terminal.
+
+Consultá [órdenes para caja](../ordenes-para-caja.md), [lector y peso](../scanner-y-peso.md) y [clientes desde caja](../customer-from-checkout.md).
+
+## Administración diaria
+
+Configuración reúne parámetros del negocio. Plan y agregados controla disponibilidad. Usuarios define accesos. Actividad permite investigar operaciones. Las notificaciones orientan hacia pendientes y Ayuda ofrece asistencia contextual. Si falta una opción, verificá primero sesión, unidad, módulo, rol y plataforma. Para soporte anotá fecha, identificador, acción y mensaje exacto. Omití claves y datos personales innecesarios.
+
+
+---
+
+<a id="00-b-documentos"></a>
+
+# Ventas, entregas, facturación y cobranzas
+
+## Elegir el documento
+
+| Código | Pregunta | Qué registrar | Control siguiente |
+|---|---|---|---|
+| COT | ¿Qué ofrecimos? | Cliente, vigencia, presentación, cantidad, precio y condiciones | Cantidad adjudicada |
+| ORC | ¿Qué aceptó el cliente? | Referencia de su orden y líneas comprometidas, directas o desde COT | Saldo para pedidos |
+| PED | ¿Qué preparamos? | Cantidades, origen y reservas | Pendiente de entrega |
+| REM | ¿Qué salió? | Artículos entregados, destinatario y dirección si aplica | Venta vinculada |
+| FAV | ¿Qué facturamos? | Venta, receptor fiscal, clase e IVA | Autorización, CAE y PDF |
+| Cobranza | ¿Cuánto ingresó? | Cliente, deuda, importe y medio | Saldo y registro del cobro |
+
+Cada listado reúne su tipo. Usá los estados rápidos y abrí los vínculos del detalle para seguir una operación. Una referencia externa puede diferir del identificador interno. Identificá también la unidad y la contraparte.
+
+## Ejemplo de entrega parcial
+
+1. Cotizá diez unidades. Si el cliente acepta ocho, adjudicá ocho. Quedan dos sin adjudicar.
+2. Desde la ORC prepará dos pedidos de cinco y tres. La reserva compromete disponibilidad. Revisá el depósito antes de confirmar.
+3. En el primer PED elegí **Crear remito** y entregá cuatro. Quedan una en ese pedido y tres en el segundo. El total por entregar es cuatro.
+4. Consultá el REM emitido y sus antecedentes. Facturá la venta correspondiente. Cuando ingrese dinero, registralo en Cobranzas y comprobá el saldo.
+5. Para la próxima salida retomá las cantidades pendientes. Si el cliente cambia el pedido revisá también las reservas.
+
+## Origen de stock y pases internos
+
+En el PED asigná la empresa y ubicación que aportan cada artículo. Remití por grupos del mismo origen y circuito. La empresa vendedora conserva la operación con el cliente.
+
+| Situación | Documentación interna al entregar |
+|---|---|
+| La propia unidad aporta stock | Sin par interempresa |
+| Otra unidad aporta stock | REM interno de salida y REE interno de entrada |
+| Pase entre empresas con circuito RDT | También se registra RDT |
+
+El pase se documenta junto con la entrega. Evitá descontar manualmente la misma cantidad. Si falla, verificá la unidad desde la cual operás, ubicación habilitada, disponibilidad, reserva y lote. Los registros internos por sí solos no acreditan autorización fiscal entre empresas.
+
+**Dos accesos a remitos.** Crear desde PED registra la entrega y la venta asociada. Documentar una operación ya registrada desde Remitos reutiliza su movimiento. Anular solo el documento conserva el movimiento de origen. Corregí la operación correspondiente si también cambia la mercadería.
+
+## Facturar y resolver excepciones
+
+En Facturas de venta elegí Nueva factura, buscá la venta por cliente, número o remito asociado, completá receptor e IVA y guardá. En Revisar y emitir verificá emisor, ambiente, punto, productos y total. La autorización en producción tiene efecto fiscal. Conservá el PDF autorizado y el CAE.
+
+| Estado | Acción |
+|---|---|
+| Borrador | Revisar y emitir con la configuración correspondiente |
+| Pendiente | Consultar y reintentar el mismo registro para recuperar una respuesta incierta |
+| Rechazada | Leer el motivo y corregir antes de preparar otro borrador |
+| Autorizada | Descargar PDF. Para una devolución vinculada revisar Notas de crédito |
+
+El circuito implementado contempla ventas locales de mercadería en pesos, facturas A/B/C y notas de crédito vinculadas. Validá casos especiales con el responsable fiscal. La prueba de conexión consulta certificado, punto y numeración. Una prueba exitosa no garantiza la aprobación de cada factura.
+
+- [Vinculación del emisor](../facturacion-arca.md)
+- [Instalación técnica y certificados](../operacion/facturacion-arca.md)
+- [Implementación de entregas](../../src/worker/commercial-orders/delivery.ts), [orígenes](../../src/worker/commercial-orders/sources.ts) y [trazabilidad](../../src/worker/commercial-orders/trace.ts)
+
+## Cobranzas
+
+Abrí la cuenta del cliente, revisá documentos pendientes y anticipos, seleccioná la deuda que corresponda y registrá el importe efectivamente recibido con su medio. Verificá el saldo después de una imputación parcial. Revisá el historial antes de repetir un cobro. Una venta a cuenta puede estar entregada y facturada y seguir pendiente de cobro. Cobrar una deuda anterior no vuelve a sumar la venta.
+
+
+---
+
+<a id="00-c-compras-stock"></a>
+
+# Comprar, recibir y controlar mercadería
+
+| Paso | Dónde trabajar | Qué queda registrado |
+|---|---|---|
+| Preparar la compra | Compras → Cotizaciones de proveedores | Oferta del proveedor, artículos y condiciones |
+| Encargar | Pedidos a proveedores | Cantidad pedida y saldo por recibir |
+| Recibir | Pedido a proveedores → Recibir mercadería | Cantidades efectivas, depósito y costo de ingreso |
+| Documentar entrada | Remitos de entrada (REE) | Documento vinculado al ingreso |
+| Controlar factura | Facturas recibidas | Factura del proveedor y diferencias a revisar |
+| Cancelar saldo | Cuenta del proveedor y agenda de pagos | Importe pagado, imputación y saldo |
+
+En Perla Nácar y Dorada, registrá una entrega desde su pedido. Para una compra directa abrí **Historial de compras → Registrar compra sin pedido**. Perla Negra conserva el acceso directo a la recepción.
+
+Elegí el proveedor antes de cargar artículos. Al recibir parcialmente, registrá solo lo que llegó y consultá el pendiente antes de cerrar el pedido. Si recibís nueve cajas de diez, el stock refleja nueve. Abrí la operación original para revisar observaciones, devoluciones o diferencias con la factura.
+
+## Catálogo, precios y promociones
+
+En Productos buscá por nombre o código. Revisá unidad o peso, rubro, códigos, precios y estado. Usá la revisión de catálogo e importación para detectar filas incompatibles antes de confirmar una carga masiva. En Promociones controlá condiciones y vigencia. El detalle histórico de una venta conserva los importes registrados en la operación.
+
+## Stock y logística
+
+| Consulta | Acción |
+|---|---|
+| Existencias | Elegir ubicación y producto. Revisar movimientos cuando haya diferencias |
+| Conteos | Registrar cantidades observadas, revisar desvíos y confirmar la corrección correspondiente |
+| Lotes y vencimientos | Identificar lote y fecha para rotación, recepción y merma |
+| Reposición | Revisar mínimos y necesidades antes de iniciar un pedido |
+| Traslados | Elegir origen, destino y cantidades. Controlar despacho, tránsito y recepción |
+| Ubicaciones | Distinguir local de venta y depósito. Revisar terminal y unidad asignadas |
+
+Unidades y kilogramos tienen columnas independientes. En una transferencia pendiente verificá tanto el envío del origen como la recepción del destino. Para circuitos entre unidades consultá [ventas y orígenes del PED](00-b-documentos.md) y [operación biempresa](../biempresa.md).
+
+
+---
+
+<a id="00-d-gerencia"></a>
+
+# Gestión, gastos y resultados
+
+## Leer el mes
+
+En Gestión → Resultados elegí mes y unidad. **Ventas netas** incorpora las devoluciones del período por su fecha de movimiento. **Ventas** cuenta operaciones completadas. **Ticket promedio** relaciona el neto con la cantidad de ventas del informe. **Promedio diario** distribuye el neto entre los días del período, incluidos los días sin actividad. Abrí un día en el gráfico para consultar las ventas asociadas.
+
+- Para saber si cambia el ritmo comercial, abrí **Explorar períodos**. Hoy, ayer, semana, mes, últimos 7 o 30 días, año y rango calculan la comparación con el tramo anterior de igual duración. El selector mensual sigue gobernando el resto del tablero.
+- Para investigar una caída, compará operaciones, ticket, descuentos y anulaciones. La devolución y la anulación tienen efectos distintos en el informe.
+- Para estudiar rentabilidad, buscá por producto o categoría y ordená por margen. **Cobertura** indica qué parte tiene costo registrado. **Margen conocido** descuenta el costo conocido de las ventas cubiertas. El porcentaje usa esas ventas como denominador. Una cobertura parcial requiere revisar los costos antes de sacar conclusiones.
+- El resultado operativo estimado incorpora los gastos registrados y los ajustes de costos aplicables. Consultá diferencias pendientes de proveedor. Los cobros de cuenta reflejan movimiento financiero y la venta pertenece a su período comercial.
+
+## Comparar locales y depósitos
+
+Abrí **Comparar ubicaciones** y elegí uno o varios nombres. «Todas» incorpora gastos generales y diferencias de cierres sin ubicación cuando corresponda. En **Ventas y resultado** compará venta neta, ticket, margen, gastos, resultado estimado y diferencia de caja por fila. En **Stock y traslados** consultá cantidades actuales, artículos bajo mínimo, envíos pendientes y mermas del mes. La exportación de ubicaciones comprende el informe mensual completo.
+
+## Registrar y pagar un gasto
+
+1. En **Gastos operativos**, pulsá **Nuevo gasto**. Elegí fecha y categoría, describí el concepto e ingresá el importe. Si corresponde, elegí ubicación y agregá la referencia del comprobante.
+2. Si ya pagaste, activá **Pagar ahora** y elegí el medio. El efectivo requiere caja abierta. Si lo vas a pagar después, guardá el gasto con el saldo pendiente.
+3. Para pagar una parte, buscá la fila del mes y elegí **Registrar pago**. Revisá el saldo. En **Ver pagos** podés consultar los movimientos y registrar un reintegro con motivo.
+4. Para un gasto repetido, elegí **Duplicar como borrador** y revisá fecha, ubicación y referencia. Administrar categorías permite agregar, archivar o reactivar nombres.
+
+Ejemplo: un servicio de $100.000 registrado en noviembre y pagado por $40.000 en diciembre pertenece a los gastos de noviembre. Después del pago quedan $60.000 pendientes.
+
+## Agenda y fondos
+
+Clientes y proveedores permiten consultar deuda y movimientos por contraparte. En Cobros y pagos revisá vencimientos, acuerdos y cuotas antes de imputar movimientos. Consultá Fondos para seguir los medios y movimientos habilitados. Antes de conciliar, identificá la fecha del documento, la fecha del pago y el turno cuando interviene efectivo. Para analizar fuera de Perla, revisá los [datasets y filtros de Excel](referencia-api-permisos.md).
+
+
+---
+
+<a id="00-e-soporte"></a>
+
+# Administración técnica y soporte
+
+| Tarea | Punto de entrada |
+|---|---|
+| Levantar el entorno, compilar web o escritorio | [Instalación y comandos](../entorno-desarrollo.md) |
+| Desplegar API, verificar salud y recuperar datos | [Operación del backend](../backend-web.md) |
+| Revisar copias desde el navegador | [Verificación de backups](../backup-browser-verification.md) |
+| Localizar una tabla, relación o migración | [Esquema reconstruido en memoria](referencia-base-datos.md) |
+| Localizar rutas, permisos y contratos | [Referencia de API](referencia-api-permisos.md) |
+| Localizar scripts, dependencias y pruebas por circuito | [Inventario del repositorio](referencia-inventario.md) |
+| Instalar credenciales de un emisor | [Preparación para ARCA](../operacion/facturacion-arca.md) |
+| Ver qué módulos aparecen en cada área | [Navegación de documentos](../../src/renderer/document-navigation.ts) |
+
+## Arquitectura y datos
+
+La interfaz React vive en el renderer. La API web autentica la sesión, recibe el comando y lo deriva al servicio. El worker aplica las reglas y persiste en SQLite. La integración fiscal y el servicio de exportación tienen implementaciones específicas en el servidor. Los contratos compartidos definen entradas y tipos entre las capas. Para rastrear un problema seguí pantalla → ruta u operación → servicio → transacción → tablas. El inventario enlaza las pruebas del mismo flujo.
+
+La versión del esquema y el número de migraciones pueden diferir. La referencia de persistencia se reconstruye con las migraciones registradas, en una base en memoria. Los importes monetarios internos suelen expresarse en centavos. Consultá el contrato para unidades, gramos, fechas comerciales y marcas de tiempo. Revisá compatibilidad de web y escritorio por función cuando prepares una entrega.
+
+## Diagnóstico
+
+| Síntoma | Primera comprobación |
+|---|---|
+| Una acción falta o da acceso denegado | Rol, permisos del servicio, módulo activo, unidad y terminal |
+| El saldo no coincide con la venta | Devoluciones, anticipos, imputaciones parciales y cobros posteriores |
+| La entrega está bloqueada | Origen de las líneas del PED, ubicación, reservas y saldo pendiente |
+| Resultados difiere de caja | Fecha del movimiento, devoluciones, gastos devengados y fecha de cobro |
+| Un gasto falta en el listado | Mes seleccionado, fecha comercial y registro de la operación |
+| ARCA deja una emisión pendiente | Consultar el mismo comprobante, ambiente y punto de venta |
+| El margen parece incompleto | Líneas sin costo y ajustes de factura de proveedor |
+| Hay que restaurar | Ubicar copia, clave de recuperación y volumen correcto. Verificar primero en una instancia separada |
+
+En una incidencia registrá identificador del documento, hora, unidad, rol y mensaje de la interfaz. Para probar correcciones usá datos de ensayo. Las semillas y las simulaciones tienen sus propios procedimientos. Para recuperación fiscal, conservá también el material del emisor en el almacenamiento privado previsto por la instalación.
+
+## Mantener la documentación
+
+Actualizá la guía funcional junto al cambio de circuito. Para regenerar las referencias, usá el entorno Node del proyecto y ejecutá desde la raíz:
+
+```sh
+node docs/documentacion/generar-referencias.mjs
+node docs/documentacion/ensamblar.mjs
+node docs/documentacion/verificar-html.cjs
+```
+
+El ensamblado necesita Python 3 con markdown-it-py. La verificación visual usa Playwright con Chromium o Chrome mediante PERLA_TEST_CHROME. El índice vincula guías de diciembre, los capítulos de octubre y las referencias generadas. Las pruebas listadas en el inventario identifican escenarios disponibles.
+
+
+---
+
 <a id="01-producto-y-alcance"></a>
 
 # 01. Producto y alcance
+
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
 
 ## 1. Qué es Perla Negra POS
 
@@ -201,6 +435,8 @@ Los entregables actuales son imágenes PNG. No son archivos vectoriales ni fuent
 
 # 02. Manual funcional completo
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
 Los nombres de navegación corresponden a la organización actual. La visibilidad depende del rol y de las funciones activadas. Una pantalla que no aparece puede estar deshabilitada o fuera del permiso del usuario; no significa necesariamente que sus datos se hayan borrado.
 
 ## 1. Ingreso, cuenta y jornada
@@ -212,6 +448,10 @@ En la web, la sesión puede vencer por inactividad, duración máxima o cambios 
 Antes de vender se elige una terminal disponible. Abrir caja registra el efectivo inicial: es fondo para cambio, no una venta. El turno permite reunir los movimientos de esa jornada de atención. Cambiar una terminal o cerrar un turno no debe hacerse mientras se ignora el resultado de un cobro pendiente.
 
 ## 2. Inicio: tareas que necesitan atención
+
+Inicio combina actividad y próximos pasos. Cuando el perfil tiene permiso y el módulo de resultados está habilitado, muestra las ventas netas de hoy, cantidad de ventas, ticket promedio y acumulado de la semana. Usa la fecha comercial de Argentina y los mismos cálculos del informe: las devoluciones confirmadas reducen el neto; las ventas anuladas no se cuentan. La fecha de la última venta da contexto a los días sin actividad.
+
+El panel de cajas muestra las terminales activas, si tienen un turno abierto y quién lo abrió. Jefe y administrador también pueden consultar saldos abiertos actuales de clientes y proveedores, con importes vencidos. Estos saldos no representan ventas del día. Los avisos se despliegan por área para ver una muestra y acceder al listado completo, sin llenar Inicio con miles de registros. Los accesos Vender, Hacer conteo, Ver resultados y Revisar cuentas llevan al circuito correspondiente. El resumen se actualiza cada minuto y admite actualización manual, con aviso y reintento si falla la consulta.
 
 Inicio organiza pendientes en grupos con un total y una muestra limitada. Las categorías incluyen vencimientos, reposición, diferencias de caja, obligaciones de cobro/pago y revisión de precios. El usuario entra al módulo correspondiente para trabajar el conjunto completo. El panel no pretende mostrar miles de productos en una sola lista.
 
@@ -319,6 +559,8 @@ Un producto puede desactivarse cuando deja de venderse. Desactivarlo es preferib
 
 Si el artículo trae código, se registra el leído del envase. Si no lo trae, el sistema puede proponer un código interno y generar una etiqueta. Ese código identifica el producto dentro de la instalación; no es una alta automática en un registro comercial internacional ni descarga datos del fabricante.
 
+En el formulario, Enter avanza entre campos sin guardar automáticamente; esto evita que el Enter enviado por el lector confirme el alta. Guardar producto termina la carga. Guardar y cargar otro, disponible desde el catálogo, conserva categoría, marca, forma de venta y configuración de stock, limpia nombre, precio e identificadores y vuelve al nombre del siguiente artículo. Ctrl + S guarda el producto. En pantallas pequeñas las acciones permanecen visibles mientras el contenido del formulario se desplaza.
+
 ### Importación masiva
 
 La importación utiliza CSV UTF-8, con vista previa de altas, modificaciones, cambios de precio y aperturas de stock. Las columnas actuales son `sku`, `barcode`, `nombre`, `precio_ars`, `unidad`, `activo`, `categoria`, `marca`, `stock_inicial` y `stock_minimo`. También existe compatibilidad con una plantilla anterior sin marca.
@@ -359,6 +601,8 @@ En ventas, la asignación automática prioriza los lotes que vencen antes entre 
 
 La vista de vencimientos se filtra por período y ubicación y se pagina. Desde un resultado se abre el lote para revisar la situación. Bloquear una partida no equivale a eliminar sus unidades físicas: requiere después la decisión comercial o movimiento que corresponda.
 
+La revisión de vencimientos estima cuánto podría quedar sin vender usando las ventas netas de los últimos 28 días en esa ubicación y las partidas que salen primero. Cuando hay movimientos en menos de tres días, se indica que el historial es insuficiente. Desde los movimientos del lote se pueden consultar los comprobantes asociados. En la versión web, **Etiqueta de lote** descarga el QR para abrir la consulta desde el navegador.
+
 ## 16. Proveedores y recepción de compras
 
 Un proveedor conserva identidad y datos de contacto operativos. Puede desactivarse sin borrar sus compras y deudas previas. Desde Compras se selecciona el proveedor, se agregan productos por búsqueda o escaneo, se indican cantidades y costos y se revisa el total.
@@ -373,15 +617,21 @@ La reposición evalúa una ubicación, sus existencias, ventas observadas, calen
 
 El pedido pasa por preparación y confirmación, y puede tener fecha esperada. Se registran recepciones parciales, cantidades recibidas y cantidades pendientes. Recibir un pedido reutiliza el circuito de compras para que las existencias, costos, lotes y obligaciones mantengan una misma lógica.
 
+En el detalle de un pedido confirmado, **Registrar mercadería observada** permite separar un lote con diferencias de la cantidad aceptada. La cantidad observada queda fuera del stock vendible hasta que se resuelva. **Aceptar e ingresar al stock** registra la recepción y **Rechazar mercadería** vuelve a dejar esa cantidad pendiente de entrega. Los casos abiertos aparecen en Inicio desde **Mercadería por revisar**.
+
 Los pedidos vencidos o sin fecha y los traslados en tránsito se muestran como información para decidir. El cálculo no presupone que toda mercadería en camino llegará dentro del horizonte elegido. También indica existencias de otras ubicaciones para considerar un traslado antes de comprar.
 
 ## 18. Ubicaciones y traslados
 
 Cada ubicación es un lugar de mercadería. Una terminal puede estar asignada al salón de ventas mientras una cámara o depósito conserva reserva. Una ubicación no se trata como una empresa con facturación propia independiente de toda la instalación.
 
+En **Ubicaciones**, configurá cada lugar como **Local de venta** o **Depósito**. En **Configuración**, asigná las cajas a los locales. En **Usuarios**, podés indicar en qué ubicaciones opera cada vendedor o supervisor.
+
 Al preparar un traslado se eligen origen, destino y artículos, revisando lo disponible en origen. Despachar mueve la mercadería a un estado en tránsito; recibir registra lo que efectivamente llegó y sus diferencias según el contrato. Cancelar sigue un circuito específico de reversión. No debe repetirse el despacho para “forzar” que aparezca la recepción.
 
 El historial conserva cada envío y sus productos. Un filtro por estado permite distinguir recibido, cancelado y en tránsito. La exportación del stock por varias ubicaciones identifica el lugar de cada existencia, para no confundir unidades de distintos depósitos.
+
+Activá **Puede pedir mercadería a depósitos** en los locales que se abastecen internamente. Desde **Pedir mercadería**, elegí el depósito y cargá los artículos. El responsable del depósito puede preparar envíos parciales desde **Pedidos internos**. Cada envío genera un traslado vinculado que el local recibe. Las cantidades todavía sin enviar y las diferencias de recepción se conservan en el pendiente.
 
 ## 19. Clientes y cuentas corrientes
 
@@ -407,6 +657,8 @@ Antes de usar una promoción en producción conviene probar: cantidad menor al u
 
 El resumen mensual muestra ventas netas, cantidad de ventas, ticket promedio, evolución diaria, medios de pago, productos destacados, margen y situación de mercadería. El resumen semanal conserva versiones para comparar lo que se informó en un momento con un recálculo posterior.
 
+Con Ubicaciones y traslados activo, **Comparar locales y depósitos** muestra cada lugar o una selección. El resultado estimado usa el margen con costo conocido y descuenta los gastos registrados. En Gastos, elegí un local o depósito para atribuirlo. Los gastos generales se muestran en el consolidado.
+
 El botón Exportar Excel toma los filtros del contexto y permite ajustarlos, incluidas selecciones múltiples donde corresponden. Exporta todas las coincidencias hasta el límite permitido, no sólo la página visible. La hoja de filtros explica qué se incluyó. El capítulo 09 detalla cada fórmula y las diferencias entre ventas, efectivo, crédito y rentabilidad.
 
 ## 23. Administración y ayuda
@@ -427,6 +679,8 @@ Al abrir: iniciar sesión, seleccionar terminal, abrir turno y revisar pendiente
 <a id="03-reglas-de-negocio"></a>
 
 # 03. Reglas de negocio y consistencia
+
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
 
 ## 1. Unidades y representación monetaria
 
@@ -579,6 +833,8 @@ Cualquier desarrollo que cambie dinero o inventario debería resolver: permiso, 
 
 # 04. Arquitectura e implementación
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
 ## 1. Panorama técnico
 
 El programa está escrito principalmente en TypeScript. El frontend utiliza React y Vite; la web expone una API Fastify; SQLite se accede mediante `better-sqlite3`. Electron aporta la variante de escritorio. Zod valida contratos compartidos y SQL explícito implementa la persistencia. No se identificó un ORM que genere automáticamente el modelo de datos.
@@ -711,6 +967,11 @@ La arquitectura privilegia un despliegue pequeño y controlable. Para una tienda
 
 # 05. Persistencia y modelo de datos
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
+Actualización de esquema v31: quedan 84 tablas propias. Las decisiones y el
+inventario revisado están en [la auditoría del esquema](../schema-audit.md).
+
 ## 1. Archivo, conexión y garantías
 
 La persistencia principal es SQLite. `openDatabase` configura `foreign_keys=ON`, `trusted_schema=OFF`, `journal_mode=WAL`, `synchronous=FULL` y espera de bloqueo de 5 segundos. Antes de utilizar una base existente hace `quick_check`; una base no vacía sin historial esperado no se adopta silenciosamente como si perteneciera al producto.
@@ -725,19 +986,19 @@ Predominan identificadores UUID almacenados como texto. Las ventas, compras y de
 
 Convenciones frecuentes:
 
-| Sufijo/campo | Interpretación |
-|---|---|
-| `_cents` | Entero monetario en centavos |
-| `_base` | Cantidad base: unidades o gramos según producto |
-| `_micros` / `rate_micros_per_base` | Tasa de costo con escala adicional |
-| `_at_utc` | Instante UTC serializado |
-| `business_date` | Día comercial utilizado para agrupaciones |
-| `local_month` | Clave mensual comercial |
-| `revision` | Versión para concurrencia optimista |
-| `operation_key` | Identidad de una acción para recuperación/idempotencia |
-| `payload_hash` | Huella de los datos de la solicitud |
-| `snapshot_json` | Instantánea del contenido representado |
-| `active` | Disponibilidad lógica, no borrado físico |
+| Sufijo/campo                       | Interpretación                                         |
+| ---------------------------------- | ------------------------------------------------------ |
+| `_cents`                           | Entero monetario en centavos                           |
+| `_base`                            | Cantidad base: unidades o gramos según producto        |
+| `_micros` / `rate_micros_per_base` | Tasa de costo con escala adicional                     |
+| `_at_utc`                          | Instante UTC serializado                               |
+| `business_date`                    | Día comercial utilizado para agrupaciones              |
+| `local_month`                      | Clave mensual comercial                                |
+| `revision`                         | Versión para concurrencia optimista                    |
+| `operation_key`                    | Identidad de una acción para recuperación/idempotencia |
+| `payload_hash`                     | Huella de los datos de la solicitud                    |
+| `snapshot_json`                    | Instantánea del contenido representado                 |
+| `active`                           | Disponibilidad lógica, no borrado físico               |
 
 Cada tabla tiene su definición exacta en el [diccionario completo](referencia-base-datos.md). Las convenciones ayudan a leerlo, pero no deben sustituir CHECKs y tipos declarados.
 
@@ -767,7 +1028,7 @@ El saldo acelera consulta; el historial conserva explicación. Reparar una difer
 
 `sale_returns`, `sale_return_items`, `sale_return_refunds` y `sale_return_events` modelan devoluciones. `sale_return_item_lots` mantiene trazabilidad de partidas. Las devoluciones no se expresan como una venta negativa inventada sin relación con la original.
 
-`sale_receipts` contiene comprobantes y su instantánea, formato, estado, autor y fecha. `printer_profiles` existe en el esquema para perfiles de impresión; la existencia de la tabla no prueba que haya selección nativa automática de cualquier impresora implementada en todos los clientes.
+`sale_receipts` contiene comprobantes y su instantánea, formato, estado, autor y fecha. La tabla sin uso `printer_profiles` se retiró en v31; cualquier perfil histórico se conserva completo bajo `legacy.printer_profiles.<id>` en `app_settings`. La preferencia de página inicial se guarda ahora en `users.start_module` y reemplaza `workspace_preferences`.
 
 ## 7. Turnos y movimientos de efectivo
 
@@ -854,6 +1115,8 @@ Para analizar, trabajar sobre una copia consistente y preferir acceso de sólo l
 <a id="06-frontend-y-dispositivos"></a>
 
 # 06. Frontend, UX, escáner e impresión
+
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
 
 ## 1. Estructura de la interfaz
 
@@ -996,6 +1259,8 @@ Hay elementos semánticos, etiquetas, foco y estados accesibles, pero esta docum
 
 # 07. API, permisos y seguridad
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
 ## 1. Superficie HTTP
 
 La API utiliza el prefijo `/api/v1`. Hay 125 rutas registradas en el corte documental, incluidas las familias generadas mediante bucles. La [referencia completa](referencia-api-permisos.md) relaciona método, URL y operación interna. La API es propia del producto; no se identificó un esquema OpenAPI que sustituya automáticamente a los contratos TypeScript/Zod.
@@ -1131,6 +1396,8 @@ Lo anterior describe mecanismos comprobados en el código, no un pentest ni una 
 <a id="08-operacion-y-despliegue"></a>
 
 # 08. Instalación, despliegue y mantenimiento
+
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
 
 ## 1. Entornos separados
 
@@ -1371,6 +1638,8 @@ Registrar contexto, hora, operación e identificador permite reproducir mejor qu
 
 # 09. Reportes, Excel y lectura de métricas
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
 ## 1. Para qué sirven los resultados
 
 Los reportes ayudan a responder cuánto se vendió, cómo varía el negocio, qué artículos concentran ventas, cómo se cobra, dónde falta mercadería y qué margen se conoce. Son herramientas de gestión. No sustituyen contabilidad, declaraciones fiscales ni conciliación bancaria.
@@ -1474,6 +1743,8 @@ Los 24 datasets principales son: usuarios, productos, stock, clientes, proveedor
 
 Existen además exportaciones del módulo Control, como reposición, revisión comercial, operaciones, actividad estructurada y resumen semanal. No se incluyen en el conteo de los 24 datasets de `excelTitles` porque usan otro contrato y endpoint.
 
+Los archivos incorporan una portada `Perla` con el logo, el nombre del comercio, la fecha, el alcance y la cantidad de filas. Los encabezados usan azul profundo y detalles en dorado; las hojas de datos mantienen sus encabezados en la primera fila, filtros y formatos numéricos para seguir trabajando en Excel.
+
 ## 13. Filtros simples y múltiples
 
 El diálogo parte de los filtros de la pantalla. Permite elegir varias categorías, marcas, estados, roles, terminales, ubicaciones u operaciones según el dataset. No todas las combinaciones tienen sentido en todos los módulos, por lo que el esquema rechaza filtros ajenos.
@@ -1487,6 +1758,16 @@ Se rechazan opciones duplicadas y combinaciones simultáneas de clave simple y m
 La exportación recorre páginas o utiliza consultas de reporte para reunir coincidencias. La pantalla puede mostrar 50 registros mientras el archivo contiene cientos. El máximo principal es 50.000 filas sumadas entre hojas. Si se supera, el servidor pide acotar; no corta silenciosamente y presenta el resultado como completo.
 
 Se prepara un Excel a la vez en el runtime. Si otro está en proceso, aparece un error temporal. Esa protección cuida memoria y evita compresiones simultáneas; no significa que una planilla grande no tenga costo de CPU y lectura SQL.
+
+### Exportar filas elegidas
+
+En Productos, la selección se hace directamente en el catálogo. Las casillas conservan las marcas al buscar otros productos, cambiar filtros o pasar de página. Una barra muestra el total seleccionado y permite limpiar las marcas. `Exportar selección` descarga esos productos directamente, incluyendo los que no aparecen en la búsqueda actual. El servidor recupera los datos actuales por identificador y comprueba permisos; la última búsqueda no restringe la selección acumulada.
+
+Sin filas marcadas, `Exportar Excel` permite exportar todas las coincidencias de los filtros. En los demás reportes se mantiene el diálogo: `Todos los resultados` conserva ese alcance y `Elegir filas` abre una vista previa paginada con selección entre páginas y hojas.
+
+La selección admite hasta 5.000 filas y requiere al menos una. En la vista previa del diálogo, cambiar los filtros reinicia las marcas; en el catálogo de Productos se conservan para poder reunir productos de distintas búsquedas. La selección mediante vista previa está disponible tanto en los 24 datasets principales como en las exportaciones del módulo Control.
+
+El servidor vuelve a comprobar permisos, filtros e identidad de las filas antes de generar el archivo. Si un registro seleccionado cambió o ya no pertenece al resultado, solicita actualizar la selección; no exporta silenciosamente otro registro. La hoja `Filtros` conserva el contexto y la portada indica si el archivo contiene todas las coincidencias o sólo filas elegidas.
 
 ## 15. Vistas guardadas
 
@@ -1512,6 +1793,8 @@ Este ejemplo resume por qué Caja, Clientes y Resultados deben leerse juntos, pe
 <a id="10-calidad-y-evolucion"></a>
 
 # 10. Pruebas, limitaciones y evolución
+
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
 
 ## 1. Qué significa “está probado”
 
@@ -1676,6 +1959,8 @@ El criterio no es “tiene muchas funcionalidades”. Es que el comercio pueda v
 
 # 11. Glosario y guía de mantenimiento del código
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
 ## 1. Glosario funcional y técnico
 
 | Término | Explicación |
@@ -1804,10 +2089,13 @@ Antes de agregar otra pantalla conviene preguntarse qué decisión facilita, de 
 
 # Diccionario completo de la base de datos
 
-Referencia generada desde el código del repositorio. Corte documental: 9 de octubre de 2026. Esquema 29. No contiene datos del comercio.
+Referencia generada desde el código del repositorio. Corte documental: 6 de diciembre de 2026. Esquema 64. No contiene datos del comercio.
 
-Se reconstruyeron las 29 migraciones en SQLite en memoria. Se documentan 86 tablas con columnas, claves foráneas, índices y DDL final. La fila PK muestra la posición dentro de una clave primaria compuesta. Un NOT NULL=No no implica que una PK admita nulos en todos los modos de SQLite; leer también el DDL.
+Se reconstruyeron las 63 migraciones en SQLite en memoria. Se documentan 100 tablas con columnas, claves foráneas, índices y DDL final. La fila PK muestra la posición dentro de una clave primaria compuesta. Un NOT NULL=No no implica que una PK admita nulos en todos los modos de SQLite; leer también el DDL.
 
+- [account_credits](#account-credits)
+- [account_payment_allocations](#account-payment-allocations)
+- [account_payments](#account-payments)
 - [app_settings](#app-settings)
 - [audit_events](#audit-events)
 - [auth_attempts](#auth-attempts)
@@ -1815,55 +2103,63 @@ Se reconstruyeron las 29 migraciones en SQLite en memoria. Se documentan 86 tabl
 - [barcode_sequences](#barcode-sequences)
 - [business_features](#business-features)
 - [business_settings](#business-settings)
-- [checkout_drafts](#checkout-drafts)
+- [business_units](#business-units)
+- [collection_numbers](#collection-numbers)
+- [commercial_documents](#commercial-documents)
+- [commercial_lines](#commercial-lines)
+- [commercial_plan](#commercial-plan)
 - [commercial_price_events](#commercial-price-events)
 - [commercial_price_reviews](#commercial-price-reviews)
-- [commercial_settings](#commercial-settings)
-- [control_audit_details](#control-audit-details)
-- [control_cash_review_history](#control-cash-review-history)
-- [control_cash_reviews](#control-cash-reviews)
 - [control_count_lines](#control-count-lines)
 - [control_count_sessions](#control-count-sessions)
-- [control_due_history](#control-due-history)
-- [control_operation_results](#control-operation-results)
-- [customer_collection_allocations](#customer-collection-allocations)
-- [customer_collections](#customer-collections)
-- [customer_credits](#customer-credits)
-- [customer_receivables](#customer-receivables)
-- [customers](#customers)
+- [delivery_notes](#delivery-notes)
+- [drafts](#drafts)
+- [expenses](#expenses)
+- [fiscal_invoices](#fiscal-invoices)
+- [fiscal_profiles](#fiscal-profiles)
+- [fund_accounts](#fund-accounts)
+- [fund_movements](#fund-movements)
 - [import_batches](#import-batches)
+- [installment_adjustments](#installment-adjustments)
+- [installment_allocations](#installment-allocations)
+- [installment_credit_allocations](#installment-credit-allocations)
+- [internal_notes](#internal-notes)
 - [inventory_balances](#inventory-balances)
 - [inventory_lots](#inventory-lots)
+- [invoice_receipt_allocations](#invoice-receipt-allocations)
 - [location_inventory_balances](#location-inventory-balances)
 - [location_lot_balances](#location-lot-balances)
 - [locations](#locations)
 - [lot_movements](#lot-movements)
-- [lot_operations](#lot-operations)
-- [lot_product_settings](#lot-product-settings)
 - [notification_reads](#notification-reads)
+- [obligation_installments](#obligation-installments)
+- [opening_balance_allocations](#opening-balance-allocations)
+- [opening_balances](#opening-balances)
+- [opening_credit_allocations](#opening-credit-allocations)
+- [operation_results](#operation-results)
+- [order_sources](#order-sources)
+- [parties](#parties)
+- [prepared_orders](#prepared-orders)
 - [price_change_batches](#price-change-batches)
 - [price_change_items](#price-change-items)
-- [price_change_previews](#price-change-previews)
-- [printer_profiles](#printer-profiles)
+- [price_list_items](#price-list-items)
+- [price_lists](#price-lists)
 - [product_brands](#product-brands)
 - [product_categories](#product-categories)
 - [product_cost_events](#product-cost-events)
-- [product_cost_states](#product-cost-states)
 - [product_labels](#product-labels)
+- [product_presentations](#product-presentations)
 - [products](#products)
 - [promotions](#promotions)
-- [purchase_drafts](#purchase-drafts)
 - [purchase_events](#purchase-events)
 - [purchase_items](#purchase-items)
 - [purchases](#purchases)
 - [register_movements](#register-movements)
 - [register_shifts](#register-shifts)
-- [replenishment_calendars](#replenishment-calendars)
 - [replenishment_events](#replenishment-events)
 - [replenishment_order_lines](#replenishment-order-lines)
 - [replenishment_orders](#replenishment-orders)
-- [replenishment_product_rules](#replenishment-product-rules)
-- [replenishment_receipts](#replenishment-receipts)
+- [replenishment_receipt_observations](#replenishment-receipt-observations)
 - [sale_events](#sale-events)
 - [sale_item_lots](#sale-item-lots)
 - [sale_items](#sale-items)
@@ -1871,29 +2167,187 @@ Se reconstruyeron las 29 migraciones en SQLite en memoria. Se documentan 86 tabl
 - [sale_promotion_allocations](#sale-promotion-allocations)
 - [sale_promotions](#sale-promotions)
 - [sale_receipts](#sale-receipts)
-- [sale_return_events](#sale-return-events)
-- [sale_return_item_lots](#sale-return-item-lots)
-- [sale_return_items](#sale-return-items)
-- [sale_return_refunds](#sale-return-refunds)
-- [sale_returns](#sale-returns)
 - [sales](#sales)
 - [saved_views](#saved-views)
 - [schema_migrations](#schema-migrations)
 - [stock_movements](#stock-movements)
+- [stock_reservations](#stock-reservations)
 - [stock_transfer_events](#stock-transfer-events)
 - [stock_transfer_item_lots](#stock-transfer-item-lots)
 - [stock_transfer_items](#stock-transfer-items)
+- [stock_transfer_request_lines](#stock-transfer-request-lines)
+- [stock_transfer_requests](#stock-transfer-requests)
 - [stock_transfers](#stock-transfers)
-- [supplier_credits](#supplier-credits)
-- [supplier_payables](#supplier-payables)
-- [supplier_payment_allocations](#supplier-payment-allocations)
-- [supplier_payments](#supplier-payments)
-- [suppliers](#suppliers)
+- [supplier_invoice_inventory_valuations](#supplier-invoice-inventory-valuations)
+- [supplier_invoice_lines](#supplier-invoice-lines)
+- [supplier_invoice_period_adjustments](#supplier-invoice-period-adjustments)
+- [supplier_invoices](#supplier-invoices)
+- [supplier_quotations](#supplier-quotations)
+- [supplier_return_credit_applications](#supplier-return-credit-applications)
+- [supplier_return_credit_balances](#supplier-return-credit-balances)
+- [supplier_return_lines](#supplier-return-lines)
+- [supplier_return_settlements](#supplier-return-settlements)
+- [supplier_returns](#supplier-returns)
 - [terminal_locations](#terminal-locations)
 - [terminals](#terminals)
+- [user_operating_locations](#user-operating-locations)
 - [users](#users)
 - [weekly_snapshots](#weekly-snapshots)
-- [workspace_preferences](#workspace-preferences)
+
+## account-credits
+
+Nombre SQL: `account_credits`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| party_id | TEXT | Sí | — | — |
+| sale_id | TEXT | No | — | — |
+| purchase_id | TEXT | No | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| reason | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `party_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `account_credits_party_date`: no único; columnas: party_id, created_at_utc, id; completo. SQL: `CREATE INDEX account_credits_party_date ON account_credits(party_id,created_at_utc DESC,id)`
+- `sqlite_autoindex_account_credits_3`: único; columnas: purchase_id; completo.
+- `sqlite_autoindex_account_credits_2`: único; columnas: sale_id; completo.
+- `sqlite_autoindex_account_credits_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE account_credits (
+ id TEXT PRIMARY KEY NOT NULL,party_id TEXT NOT NULL REFERENCES parties(id) ON DELETE RESTRICT,
+ sale_id TEXT UNIQUE REFERENCES sales(id) ON DELETE RESTRICT,purchase_id TEXT UNIQUE REFERENCES purchases(id) ON DELETE RESTRICT,
+ amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),reason TEXT NOT NULL,created_at_utc TEXT NOT NULL,
+ CHECK((sale_id IS NOT NULL)+(purchase_id IS NOT NULL)=1),CHECK(purchase_id IS NULL OR length(reason) BETWEEN 3 AND 240)
+) STRICT;
+```
+
+## account-payment-allocations
+
+Nombre SQL: `account_payment_allocations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | INTEGER | No | — | 1 |
+| payment_id | TEXT | Sí | — | — |
+| sale_id | TEXT | No | — | — |
+| expense_id | TEXT | No | — | — |
+| invoice_id | TEXT | No | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| reversal_key | TEXT | No | — | — |
+| reversal_hash | TEXT | No | — | — |
+| reversal_reason | TEXT | No | — | — |
+| reversed_at_utc | TEXT | No | — | — |
+
+**Relaciones**
+
+- `invoice_id` → `supplier_invoices.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `expense_id` → `expenses.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `payment_id` → `account_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `account_allocations_active_payment`: no único; columnas: payment_id; parcial. SQL: `CREATE INDEX account_allocations_active_payment ON account_payment_allocations(payment_id) WHERE reversed_at_utc IS NULL`
+- `account_allocations_invoice`: no único; columnas: invoice_id, payment_id; parcial. SQL: `CREATE INDEX account_allocations_invoice ON account_payment_allocations(invoice_id,payment_id) WHERE invoice_id IS NOT NULL`
+- `account_allocations_expense`: no único; columnas: expense_id, payment_id; parcial. SQL: `CREATE INDEX account_allocations_expense ON account_payment_allocations(expense_id,payment_id) WHERE expense_id IS NOT NULL`
+- `account_allocations_sale`: no único; columnas: sale_id, payment_id; parcial. SQL: `CREATE INDEX account_allocations_sale ON account_payment_allocations(sale_id,payment_id) WHERE sale_id IS NOT NULL`
+- `allocation_reversal_key`: único; columnas: reversal_key; parcial. SQL: `CREATE UNIQUE INDEX allocation_reversal_key ON account_payment_allocations(reversal_key) WHERE reversal_key IS NOT NULL`
+- `allocation_active_expense`: único; columnas: payment_id, expense_id; parcial. SQL: `CREATE UNIQUE INDEX allocation_active_expense ON account_payment_allocations(payment_id,expense_id) WHERE expense_id IS NOT NULL AND reversed_at_utc IS NULL`
+- `allocation_active_invoice`: único; columnas: payment_id, invoice_id; parcial. SQL: `CREATE UNIQUE INDEX allocation_active_invoice ON account_payment_allocations(payment_id,invoice_id) WHERE invoice_id IS NOT NULL AND reversed_at_utc IS NULL`
+- `allocation_active_sale`: único; columnas: payment_id, sale_id; parcial. SQL: `CREATE UNIQUE INDEX allocation_active_sale ON account_payment_allocations(payment_id,sale_id) WHERE sale_id IS NOT NULL AND reversed_at_utc IS NULL`
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE "account_payment_allocations" (
+ id INTEGER PRIMARY KEY, payment_id TEXT NOT NULL REFERENCES account_payments(id) ON DELETE RESTRICT,
+ sale_id TEXT REFERENCES sales(id) ON DELETE RESTRICT, expense_id TEXT REFERENCES expenses(id) ON DELETE RESTRICT,
+ invoice_id TEXT REFERENCES supplier_invoices(id) ON DELETE RESTRICT,
+ amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
+ reversal_key TEXT, reversal_hash TEXT, reversal_reason TEXT, reversed_at_utc TEXT,
+ CHECK((sale_id IS NOT NULL)+(invoice_id IS NOT NULL)+(expense_id IS NOT NULL)=1),
+ CHECK((reversal_key IS NULL AND reversal_hash IS NULL AND reversal_reason IS NULL AND reversed_at_utc IS NULL)
+    OR (reversal_key IS NOT NULL AND reversal_hash IS NOT NULL AND length(reversal_reason) BETWEEN 3 AND 240 AND reversed_at_utc IS NOT NULL))
+) STRICT;
+```
+
+## account-payments
+
+Nombre SQL: `account_payments`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| party_id | TEXT | No | — | — |
+| business_date | TEXT | Sí | — | — |
+| method | TEXT | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| note | TEXT | No | — | — |
+| actor_user_id | TEXT | Sí | — | — |
+| actor_name | TEXT | Sí | — | — |
+| shift_id | TEXT | No | — | — |
+| register_movement_id | TEXT | No | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| direction | TEXT | Sí | — | — |
+| refund_operation_key | TEXT | No | — | — |
+| refund_payload_hash | TEXT | No | — | — |
+| refund_business_date | TEXT | No | — | — |
+| refund_reason | TEXT | No | — | — |
+| refund_actor_user_id | TEXT | No | — | — |
+| refund_shift_id | TEXT | No | — | — |
+| refund_movement_id | TEXT | No | — | — |
+| is_advance | INTEGER | Sí | 0 | — |
+| advance_parent_id | TEXT | No | — | — |
+
+**Relaciones**
+
+- `advance_parent_id` → `account_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `refund_movement_id` → `register_movements.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `refund_shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `refund_actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `party_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `fund_unlinked_payments_date`: no único; columnas: business_date, id; parcial. SQL: `CREATE INDEX fund_unlinked_payments_date ON account_payments(business_date DESC,id DESC) WHERE method<>'CASH'`
+- `account_payments_advance_page`: no único; columnas: party_id, direction, created_at_utc, id; parcial. SQL: `CREATE INDEX account_payments_advance_page ON account_payments(party_id,direction,created_at_utc DESC,id DESC) WHERE is_advance=1`
+- `account_payments_advance_party`: no único; columnas: party_id, direction, id; parcial. SQL: `CREATE INDEX account_payments_advance_party ON account_payments(party_id,direction,id) WHERE is_advance=1`
+- `account_payments_advance_parent`: no único; columnas: advance_parent_id; parcial. SQL: `CREATE INDEX account_payments_advance_parent ON account_payments(advance_parent_id) WHERE advance_parent_id IS NOT NULL`
+- `account_payments_refund_key`: único; columnas: refund_operation_key; parcial. SQL: `CREATE UNIQUE INDEX account_payments_refund_key ON account_payments(refund_operation_key) WHERE refund_operation_key IS NOT NULL`
+- `account_payments_party_date`: no único; columnas: direction, party_id, business_date, created_at_utc, id; completo. SQL: `CREATE INDEX account_payments_party_date ON account_payments(direction,party_id,business_date DESC,created_at_utc DESC,id)`
+- `sqlite_autoindex_account_payments_2`: único; columnas: direction, operation_key; completo.
+- `sqlite_autoindex_account_payments_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE "account_payments" (
+ id TEXT PRIMARY KEY NOT NULL, operation_key TEXT NOT NULL, payload_hash TEXT NOT NULL,
+ party_id TEXT REFERENCES parties(id) ON DELETE RESTRICT,
+ business_date TEXT NOT NULL, method TEXT NOT NULL CHECK(method IN ('CASH','DEBIT','CREDIT','TRANSFER','OTHER')),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999), note TEXT,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, actor_name TEXT NOT NULL,
+ shift_id TEXT REFERENCES register_shifts(id) ON DELETE RESTRICT, register_movement_id TEXT,
+ created_at_utc TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('IN','OUT')), refund_operation_key TEXT, refund_payload_hash TEXT, refund_business_date TEXT, refund_reason TEXT, refund_actor_user_id TEXT REFERENCES users(id), refund_shift_id TEXT REFERENCES register_shifts(id), refund_movement_id TEXT REFERENCES register_movements(id), is_advance INTEGER NOT NULL DEFAULT 0 CHECK(is_advance IN (0,1)), advance_parent_id TEXT REFERENCES account_payments(id) ON DELETE RESTRICT,
+ UNIQUE(direction,operation_key), CHECK(direction='OUT' OR party_id IS NOT NULL),
+ CHECK((method='CASH' AND shift_id IS NOT NULL) OR (method<>'CASH' AND shift_id IS NULL))
+) STRICT;
+```
 
 ## app-settings
 
@@ -1928,9 +2382,22 @@ Nombre SQL: `audit_events`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
+| id | TEXT | Sí | — | 2 |
+| event_type | TEXT | Sí | 'ACTION' | 1 |
 | operation | TEXT | Sí | — | — |
+| entity_type | TEXT | No | — | — |
 | entity_id | TEXT | No | — | — |
+| before_json | TEXT | No | — | — |
+| after_json | TEXT | No | — | — |
+| reason | TEXT | No | — | — |
+| note | TEXT | No | — | — |
+| revision | INTEGER | No | — | — |
+| shift_id | TEXT | No | — | — |
+| sale_id | TEXT | No | — | — |
+| purchase_id | TEXT | No | — | — |
+| obligation_kind | TEXT | No | — | — |
+| previous_due_on | TEXT | No | — | — |
+| due_on | TEXT | No | — | — |
 | actor_user_id | TEXT | Sí | — | — |
 | actor_name | TEXT | Sí | — | — |
 | created_at_utc | TEXT | Sí | — | — |
@@ -1938,17 +2405,34 @@ Nombre SQL: `audit_events`.
 **Relaciones**
 
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 
 **Índices**
 
-- `audit_date_id`: no único; columnas: created_at_utc, id; completo. SQL: `CREATE INDEX audit_date_id ON audit_events(created_at_utc,id)`
-- `audit_events_date`: no único; columnas: created_at_utc; completo. SQL: `CREATE INDEX audit_events_date ON audit_events(created_at_utc)`
-- `sqlite_autoindex_audit_events_1`: único; columnas: id; completo.
+- `audit_due_purchase`: no único; columnas: obligation_kind, purchase_id, revision; parcial. SQL: `CREATE INDEX audit_due_purchase ON audit_events(obligation_kind,purchase_id,revision) WHERE event_type='DUE_DATE'`
+- `audit_due_sale`: no único; columnas: obligation_kind, sale_id, revision; parcial. SQL: `CREATE INDEX audit_due_sale ON audit_events(obligation_kind,sale_id,revision) WHERE event_type='DUE_DATE'`
+- `audit_entity`: no único; columnas: event_type, entity_type, entity_id, created_at_utc; completo. SQL: `CREATE INDEX audit_entity ON audit_events(event_type,entity_type,entity_id,created_at_utc)`
+- `audit_events_date`: no único; columnas: event_type, created_at_utc, id; completo. SQL: `CREATE INDEX audit_events_date ON audit_events(event_type,created_at_utc,id)`
+- `sqlite_autoindex_audit_events_1`: único; columnas: event_type, id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE audit_events (id TEXT PRIMARY KEY NOT NULL,operation TEXT NOT NULL,entity_id TEXT,actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,actor_name TEXT NOT NULL,created_at_utc TEXT NOT NULL) STRICT;
+CREATE TABLE "audit_events" (
+ id TEXT NOT NULL,event_type TEXT NOT NULL DEFAULT 'ACTION' CHECK(event_type IN ('ACTION','DETAIL','CASH_REVIEW','DUE_DATE')),
+ operation TEXT NOT NULL,entity_type TEXT,entity_id TEXT,
+ before_json TEXT CHECK(before_json IS NULL OR json_valid(before_json)),after_json TEXT CHECK(after_json IS NULL OR json_valid(after_json)),
+ reason TEXT,note TEXT,revision INTEGER,
+ shift_id TEXT REFERENCES register_shifts(id),sale_id TEXT REFERENCES sales(id),purchase_id TEXT REFERENCES purchases(id),
+ obligation_kind TEXT CHECK(obligation_kind IN ('CUSTOMER','SUPPLIER')),previous_due_on TEXT,due_on TEXT,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,actor_name TEXT NOT NULL,created_at_utc TEXT NOT NULL,
+ PRIMARY KEY(event_type,id),
+ CHECK(event_type<>'DETAIL' OR (entity_type IS NOT NULL AND entity_id IS NOT NULL AND before_json IS NOT NULL AND after_json IS NOT NULL AND reason IS NOT NULL)),
+ CHECK(event_type<>'CASH_REVIEW' OR (shift_id IS NOT NULL AND revision IS NOT NULL AND note IS NOT NULL)),
+ CHECK(event_type<>'DUE_DATE' OR (revision IS NOT NULL AND reason IS NOT NULL AND ((obligation_kind='CUSTOMER' AND sale_id IS NOT NULL AND purchase_id IS NULL) OR (obligation_kind='SUPPLIER' AND purchase_id IS NOT NULL AND sale_id IS NULL))))
+) STRICT;
 ```
 
 ## auth-attempts
@@ -2040,6 +2524,7 @@ Nombre SQL: `business_features`.
 | feature_key | TEXT | Sí | — | 1 |
 | enabled | INTEGER | Sí | — | — |
 | updated_at_utc | TEXT | Sí | — | — |
+| mode | TEXT | Sí | 'OFF' | — |
 
 **Relaciones**
 
@@ -2056,7 +2541,7 @@ CREATE TABLE business_features (
   feature_key TEXT PRIMARY KEY NOT NULL,
   enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
   updated_at_utc TEXT NOT NULL
-) STRICT;
+, mode TEXT NOT NULL DEFAULT 'OFF' CHECK(mode IN ('ACTIVE','CLOSING','OFF'))) STRICT;
 ```
 
 ## business-settings
@@ -2072,6 +2557,9 @@ Nombre SQL: `business_settings`.
 | revision | INTEGER | Sí | — | — |
 | updated_at_utc | TEXT | Sí | — | — |
 | features_revision | INTEGER | Sí | 1 | — |
+| margin_basis_points | INTEGER | Sí | 2000 | — |
+| stale_days | INTEGER | Sí | 60 | — |
+| commercial_revision | INTEGER | Sí | 1 | — |
 
 **Relaciones**
 
@@ -2088,34 +2576,194 @@ CREATE TABLE business_settings (
  id INTEGER PRIMARY KEY CHECK(id=1), business_name TEXT NOT NULL, currency TEXT NOT NULL CHECK(currency='ARS'),
  payment_methods_json TEXT NOT NULL CHECK(json_valid(payment_methods_json)), revision INTEGER NOT NULL CHECK(revision>0),
  updated_at_utc TEXT NOT NULL
-, features_revision INTEGER NOT NULL DEFAULT 1 CHECK(features_revision>0)) STRICT;
+, features_revision INTEGER NOT NULL DEFAULT 1 CHECK(features_revision>0), margin_basis_points INTEGER NOT NULL DEFAULT 2000, stale_days INTEGER NOT NULL DEFAULT 60, commercial_revision INTEGER NOT NULL DEFAULT 1) STRICT;
 ```
 
-## checkout-drafts
+## business-units
 
-Nombre SQL: `checkout_drafts`.
+Nombre SQL: `business_units`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
-| owner_user_id | TEXT | No | — | — |
-| revision | INTEGER | Sí | — | — |
-| body_json | TEXT | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
+| name | TEXT | Sí | — | — |
+| secondary | INTEGER | Sí | — | — |
+| revision | INTEGER | Sí | 1 | — |
 
 **Relaciones**
 
-- `owner_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+Sin claves foráneas declaradas.
 
 **Índices**
 
-- `sqlite_autoindex_checkout_drafts_2`: único; columnas: owner_user_id; completo.
-- `sqlite_autoindex_checkout_drafts_1`: único; columnas: id; completo.
+- `sqlite_autoindex_business_units_2`: único; columnas: secondary; completo.
+- `sqlite_autoindex_business_units_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE checkout_drafts (id TEXT PRIMARY KEY NOT NULL,owner_user_id TEXT UNIQUE REFERENCES users(id) ON DELETE RESTRICT,revision INTEGER NOT NULL CHECK(revision>=1),body_json TEXT NOT NULL CHECK(json_valid(body_json)),updated_at_utc TEXT NOT NULL) STRICT;
+CREATE TABLE business_units (
+ id TEXT PRIMARY KEY NOT NULL,
+ name TEXT NOT NULL CHECK(length(name) BETWEEN 2 AND 100),
+ secondary INTEGER NOT NULL UNIQUE CHECK(secondary IN (0,1)),
+ revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0)
+) STRICT;
+```
+
+## collection-numbers
+
+Nombre SQL: `collection_numbers`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| number | INTEGER | No | — | 1 |
+| payment_id | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `payment_id` → `account_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `sqlite_autoindex_collection_numbers_1`: único; columnas: payment_id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE collection_numbers (
+  number INTEGER PRIMARY KEY,
+  payment_id TEXT NOT NULL UNIQUE REFERENCES account_payments(id) ON DELETE RESTRICT
+) STRICT;
+```
+
+## commercial-documents
+
+Nombre SQL: `commercial_documents`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| kind | TEXT | Sí | — | — |
+| status | TEXT | Sí | — | — |
+| revision | INTEGER | Sí | 1 | — |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| customer_id | TEXT | No | — | — |
+| valid_until | TEXT | No | — | — |
+| conditions | TEXT | No | — | — |
+| source_quote_id | TEXT | No | — | — |
+| source_version_id | TEXT | No | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| actor_id | TEXT | Sí | — | — |
+| customer_reference | TEXT | No | — | — |
+| is_orc | INTEGER | Sí | 0 | — |
+| origin_id | TEXT | No | — | — |
+| selling_unit_id | TEXT | No | — | — |
+
+**Relaciones**
+
+- `selling_unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `origin_id` → `commercial_documents.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `actor_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `source_version_id` → `commercial_documents.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `source_quote_id` → `commercial_documents.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `customer_id` → `parties.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `commercial_kind_page`: no único; columnas: kind, is_orc, created_at_utc, id; completo. SQL: `CREATE INDEX commercial_kind_page ON commercial_documents(kind,is_orc,created_at_utc DESC,id DESC)`
+- `commercial_origin`: no único; columnas: origin_id; completo. SQL: `CREATE INDEX commercial_origin ON commercial_documents(origin_id)`
+- `commercial_customer_reference`: único; columnas: customer_id, customer_reference; parcial. SQL: `CREATE UNIQUE INDEX commercial_customer_reference
+      ON commercial_documents(customer_id, customer_reference COLLATE NOCASE)
+      WHERE customer_reference IS NOT NULL`
+- `commercial_documents_listing`: no único; columnas: kind, created_at_utc, id; completo. SQL: `CREATE INDEX commercial_documents_listing ON commercial_documents(kind,created_at_utc DESC,id DESC)`
+- `sqlite_autoindex_commercial_documents_3`: único; columnas: source_quote_id; completo.
+- `sqlite_autoindex_commercial_documents_2`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_commercial_documents_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE commercial_documents (
+ id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('QUOTE','ORDER')),
+ status TEXT NOT NULL CHECK(status IN ('DRAFT','SENT','ACCEPTED','REJECTED','EXPIRED','CONFIRMED','PARTIAL','FULFILLED','CANCELLED')),
+ revision INTEGER NOT NULL DEFAULT 1, operation_key TEXT NOT NULL UNIQUE, payload_hash TEXT NOT NULL,
+ customer_id TEXT REFERENCES parties(id), valid_until TEXT, conditions TEXT CHECK(conditions IS NULL OR length(conditions)<=2000), source_quote_id TEXT UNIQUE REFERENCES commercial_documents(id),
+ source_version_id TEXT REFERENCES commercial_documents(id),
+ created_at_utc TEXT NOT NULL, actor_id TEXT NOT NULL REFERENCES users(id)
+, customer_reference TEXT, is_orc INTEGER NOT NULL DEFAULT 0 CHECK(is_orc IN(0,1)), origin_id TEXT REFERENCES commercial_documents(id), selling_unit_id TEXT REFERENCES business_units(id)) STRICT;
+```
+
+## commercial-lines
+
+Nombre SQL: `commercial_lines`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| document_id | TEXT | Sí | — | — |
+| position | INTEGER | Sí | — | — |
+| product_id | TEXT | Sí | — | — |
+| product_name | TEXT | Sí | — | — |
+| unit | TEXT | Sí | — | — |
+| quantity_base | INTEGER | Sí | — | — |
+| unit_price_cents | INTEGER | Sí | — | — |
+| origin_line_id | TEXT | No | — | — |
+| presentation | TEXT | No | — | — |
+
+**Relaciones**
+
+- `origin_line_id` → `commercial_lines.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `document_id` → `commercial_documents.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `commercial_line_origin`: no único; columnas: origin_line_id; completo. SQL: `CREATE INDEX commercial_line_origin ON commercial_lines(origin_line_id)`
+- `commercial_lines_product`: no único; columnas: product_id, id; completo. SQL: `CREATE INDEX commercial_lines_product ON commercial_lines(product_id,id)`
+- `commercial_lines_document`: no único; columnas: document_id, position; completo. SQL: `CREATE INDEX commercial_lines_document ON commercial_lines(document_id,position)`
+- `sqlite_autoindex_commercial_lines_2`: único; columnas: document_id, position; completo.
+- `sqlite_autoindex_commercial_lines_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE commercial_lines (
+ id TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES commercial_documents(id), position INTEGER NOT NULL,
+ product_id TEXT NOT NULL REFERENCES products(id), product_name TEXT NOT NULL, unit TEXT NOT NULL,
+ quantity_base INTEGER NOT NULL CHECK(quantity_base>0), unit_price_cents INTEGER NOT NULL CHECK(unit_price_cents>=0), origin_line_id TEXT REFERENCES commercial_lines(id), presentation TEXT,
+ UNIQUE(document_id,position)
+) STRICT;
+```
+
+## commercial-plan
+
+Nombre SQL: `commercial_plan`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | INTEGER | No | — | 1 |
+| plan | TEXT | Sí | — | — |
+| revision | INTEGER | Sí | — | — |
+| updated_at_utc | TEXT | Sí | — | — |
+
+**Relaciones**
+
+Sin claves foráneas declaradas.
+
+**Índices**
+
+Sin índices adicionales.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE commercial_plan (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  plan TEXT NOT NULL CHECK(plan IN ('LEGACY','NEGRA','NACAR','DORADA')),
+  revision INTEGER NOT NULL CHECK(revision>0),
+  updated_at_utc TEXT NOT NULL
+) STRICT;
 ```
 
 ## commercial-price-events
@@ -2136,7 +2784,8 @@ Nombre SQL: `commercial_price_events`.
 
 **Índices**
 
-Sin índices adicionales.
+- `commercial_events_product_time`: no único; columnas: product_id, created_at_utc; completo. SQL: `CREATE INDEX commercial_events_product_time ON commercial_price_events(product_id,created_at_utc DESC)`
+- `commercial_events_product_version`: no único; columnas: product_id, id; completo. SQL: `CREATE INDEX commercial_events_product_version ON commercial_price_events(product_id,id DESC)`
 
 **Definición efectiva**
 
@@ -2181,133 +2830,6 @@ CREATE TABLE commercial_price_reviews (
  id TEXT PRIMARY KEY, operation_key TEXT NOT NULL, product_id TEXT NOT NULL REFERENCES products(id),
  price_cents INTEGER NOT NULL, price_version INTEGER NOT NULL, cost_revision INTEGER, actor_user_id TEXT NOT NULL REFERENCES users(id),
  actor_name TEXT NOT NULL, created_at_utc TEXT NOT NULL, UNIQUE(operation_key,product_id)
-) STRICT;
-```
-
-## commercial-settings
-
-Nombre SQL: `commercial_settings`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| margin_basis_points | INTEGER | Sí | 2000 | — |
-| stale_days | INTEGER | Sí | 60 | — |
-| revision | INTEGER | Sí | 1 | — |
-
-**Relaciones**
-
-Sin claves foráneas declaradas.
-
-**Índices**
-
-- `sqlite_autoindex_commercial_settings_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE commercial_settings (
- id TEXT PRIMARY KEY CHECK(id='main'), margin_basis_points INTEGER NOT NULL DEFAULT 2000,
- stale_days INTEGER NOT NULL DEFAULT 60, revision INTEGER NOT NULL DEFAULT 1
-) STRICT;
-```
-
-## control-audit-details
-
-Nombre SQL: `control_audit_details`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| entity_type | TEXT | Sí | — | — |
-| entity_id | TEXT | Sí | — | — |
-| operation | TEXT | Sí | — | — |
-| before_json | TEXT | Sí | — | — |
-| after_json | TEXT | Sí | — | — |
-| reason | TEXT | Sí | — | — |
-| actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-
-**Índices**
-
-- `control_audit_entity`: no único; columnas: entity_type, entity_id, created_at_utc; completo. SQL: `CREATE INDEX control_audit_entity ON control_audit_details(entity_type,entity_id,created_at_utc)`
-- `sqlite_autoindex_control_audit_details_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE control_audit_details (
- id TEXT PRIMARY KEY, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, operation TEXT NOT NULL,
- before_json TEXT NOT NULL CHECK(json_valid(before_json)), after_json TEXT NOT NULL CHECK(json_valid(after_json)),
- reason TEXT NOT NULL, actor_user_id TEXT NOT NULL REFERENCES users(id), actor_name TEXT NOT NULL, created_at_utc TEXT NOT NULL
-) STRICT;
-```
-
-## control-cash-review-history
-
-Nombre SQL: `control_cash_review_history`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| shift_id | TEXT | Sí | — | — |
-| revision | INTEGER | Sí | — | — |
-| note | TEXT | Sí | — | — |
-| actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-- `shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-
-**Índices**
-
-- `sqlite_autoindex_control_cash_review_history_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE control_cash_review_history (
- id TEXT PRIMARY KEY NOT NULL, shift_id TEXT NOT NULL REFERENCES register_shifts(id), revision INTEGER NOT NULL, note TEXT NOT NULL,
- actor_user_id TEXT NOT NULL REFERENCES users(id), actor_name TEXT NOT NULL, created_at_utc TEXT NOT NULL
-) STRICT;
-```
-
-## control-cash-reviews
-
-Nombre SQL: `control_cash_reviews`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| shift_id | TEXT | Sí | — | 1 |
-| revision | INTEGER | Sí | — | — |
-| note | TEXT | Sí | — | — |
-| actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-| reviewed_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-- `shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-
-**Índices**
-
-- `sqlite_autoindex_control_cash_reviews_1`: único; columnas: shift_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE control_cash_reviews (
- shift_id TEXT PRIMARY KEY NOT NULL REFERENCES register_shifts(id), revision INTEGER NOT NULL, note TEXT NOT NULL,
- actor_user_id TEXT NOT NULL REFERENCES users(id), actor_name TEXT NOT NULL, reviewed_at_utc TEXT NOT NULL
 ) STRICT;
 ```
 
@@ -2384,273 +2906,376 @@ CREATE TABLE control_count_sessions (
 ) STRICT;
 ```
 
-## control-due-history
+## delivery-notes
 
-Nombre SQL: `control_due_history`.
+Nombre SQL: `delivery_notes`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
+| number | INTEGER | Sí | — | — |
 | kind | TEXT | Sí | — | — |
-| obligation_id | TEXT | Sí | — | — |
-| previous_due_on | TEXT | No | — | — |
-| due_on | TEXT | No | — | — |
-| revision | INTEGER | Sí | — | — |
-| reason | TEXT | Sí | — | — |
+| sale_id | TEXT | No | — | — |
+| purchase_id | TEXT | No | — | — |
+| transfer_id | TEXT | No | — | — |
+| supersedes_id | TEXT | No | — | — |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| snapshot_json | TEXT | Sí | — | — |
+| status | TEXT | Sí | — | — |
+| revision | INTEGER | Sí | 1 | — |
+| created_at_utc | TEXT | Sí | — | — |
 | actor_user_id | TEXT | Sí | — | — |
 | actor_name | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
+| delivered_at_utc | TEXT | No | — | — |
+| delivered_by | TEXT | No | — | — |
+| delivered_by_name | TEXT | No | — | — |
+| delivery_reason | TEXT | No | — | — |
+| delivery_key | TEXT | No | — | — |
+| delivery_hash | TEXT | No | — | — |
+| cancelled_at_utc | TEXT | No | — | — |
+| cancelled_by | TEXT | No | — | — |
+| cancelled_by_name | TEXT | No | — | — |
+| cancel_reason | TEXT | No | — | — |
+| cancel_key | TEXT | No | — | — |
+| cancel_hash | TEXT | No | — | — |
 
 **Relaciones**
 
-- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `cancelled_by` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `delivered_by` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `supersedes_id` → `delivery_notes.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `transfer_id` → `stock_transfers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
-- `control_due_obligation`: no único; columnas: kind, obligation_id, revision; completo. SQL: `CREATE INDEX control_due_obligation ON control_due_history(kind,obligation_id,revision)`
-- `sqlite_autoindex_control_due_history_1`: único; columnas: id; completo.
+- `delivery_notes_transfer_active`: único; columnas: transfer_id; parcial. SQL: `CREATE UNIQUE INDEX delivery_notes_transfer_active ON delivery_notes(transfer_id) WHERE status<>'CANCELLED'`
+- `delivery_notes_purchase_active`: único; columnas: purchase_id; parcial. SQL: `CREATE UNIQUE INDEX delivery_notes_purchase_active ON delivery_notes(purchase_id) WHERE status<>'CANCELLED'`
+- `delivery_notes_sale_active`: único; columnas: sale_id; parcial. SQL: `CREATE UNIQUE INDEX delivery_notes_sale_active ON delivery_notes(sale_id) WHERE status<>'CANCELLED'`
+- `delivery_notes_status_number`: no único; columnas: status, number; completo. SQL: `CREATE INDEX delivery_notes_status_number ON delivery_notes(status,number DESC)`
+- `delivery_notes_kind_number`: no único; columnas: kind, number; completo. SQL: `CREATE INDEX delivery_notes_kind_number ON delivery_notes(kind,number DESC)`
+- `sqlite_autoindex_delivery_notes_6`: único; columnas: cancel_key; completo.
+- `sqlite_autoindex_delivery_notes_5`: único; columnas: delivery_key; completo.
+- `sqlite_autoindex_delivery_notes_4`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_delivery_notes_3`: único; columnas: supersedes_id; completo.
+- `sqlite_autoindex_delivery_notes_2`: único; columnas: number; completo.
+- `sqlite_autoindex_delivery_notes_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE control_due_history (
- id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('CUSTOMER','SUPPLIER')), obligation_id TEXT NOT NULL,
- previous_due_on TEXT, due_on TEXT, revision INTEGER NOT NULL, reason TEXT NOT NULL,
- actor_user_id TEXT NOT NULL REFERENCES users(id), actor_name TEXT NOT NULL, created_at_utc TEXT NOT NULL
+CREATE TABLE delivery_notes (
+ id TEXT PRIMARY KEY NOT NULL,
+ number INTEGER NOT NULL UNIQUE CHECK(number>0),
+ kind TEXT NOT NULL CHECK(kind IN ('SALE','PURCHASE','TRANSFER')),
+ sale_id TEXT REFERENCES sales(id) ON DELETE RESTRICT,
+ purchase_id TEXT REFERENCES purchases(id) ON DELETE RESTRICT,
+ transfer_id TEXT REFERENCES stock_transfers(id) ON DELETE RESTRICT,
+ supersedes_id TEXT UNIQUE REFERENCES delivery_notes(id) ON DELETE RESTRICT,
+ operation_key TEXT NOT NULL UNIQUE,
+ payload_hash TEXT NOT NULL,
+ snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json)),
+ status TEXT NOT NULL CHECK(status IN ('ISSUED','DELIVERED','CANCELLED')),
+ revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0),
+ created_at_utc TEXT NOT NULL,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+ actor_name TEXT NOT NULL,
+ delivered_at_utc TEXT,
+ delivered_by TEXT REFERENCES users(id) ON DELETE RESTRICT,
+ delivered_by_name TEXT,
+ delivery_reason TEXT,
+ delivery_key TEXT UNIQUE,
+ delivery_hash TEXT,
+ cancelled_at_utc TEXT,
+ cancelled_by TEXT REFERENCES users(id) ON DELETE RESTRICT,
+ cancelled_by_name TEXT,
+ cancel_reason TEXT,
+ cancel_key TEXT UNIQUE,
+ cancel_hash TEXT,
+ CHECK((kind='SALE' AND sale_id IS NOT NULL AND purchase_id IS NULL AND transfer_id IS NULL)
+ OR (kind='PURCHASE' AND purchase_id IS NOT NULL AND sale_id IS NULL AND transfer_id IS NULL)
+ OR (kind='TRANSFER' AND transfer_id IS NOT NULL AND sale_id IS NULL AND purchase_id IS NULL)),
+ CHECK((status='ISSUED' AND delivered_at_utc IS NULL AND cancelled_at_utc IS NULL)
+ OR (status='DELIVERED' AND delivered_at_utc IS NOT NULL AND delivered_by IS NOT NULL AND cancelled_at_utc IS NULL)
+ OR (status='CANCELLED' AND cancelled_at_utc IS NOT NULL AND cancelled_by IS NOT NULL AND cancel_reason IS NOT NULL))
 ) STRICT;
 ```
 
-## control-operation-results
+## drafts
 
-Nombre SQL: `control_operation_results`.
+Nombre SQL: `drafts`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
-| operation_key | TEXT | Sí | — | 1 |
-| payload_hash | TEXT | Sí | — | — |
-| result_json | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
+| document_type | TEXT | Sí | — | 1 |
+| id | TEXT | Sí | — | 2 |
+| owner_user_id | TEXT | No | — | — |
+| terminal_id | TEXT | No | — | — |
+| revision | INTEGER | Sí | — | — |
+| body_json | TEXT | Sí | — | — |
+| updated_at_utc | TEXT | Sí | — | — |
 
 **Relaciones**
 
-Sin claves foráneas declaradas.
+- `terminal_id` → `terminals.id`; al actualizar: NO ACTION; al borrar: SET NULL.
+- `owner_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
-- `sqlite_autoindex_control_operation_results_1`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_drafts_2`: único; columnas: document_type, owner_user_id; completo.
+- `sqlite_autoindex_drafts_1`: único; columnas: document_type, id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE control_operation_results (
- operation_key TEXT PRIMARY KEY NOT NULL, payload_hash TEXT NOT NULL, result_json TEXT NOT NULL CHECK(json_valid(result_json)), created_at_utc TEXT NOT NULL
+CREATE TABLE drafts (
+ document_type TEXT NOT NULL CHECK(document_type IN ('SALE','PURCHASE')),id TEXT NOT NULL,
+ owner_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT,terminal_id TEXT REFERENCES terminals(id) ON DELETE SET NULL,
+ revision INTEGER NOT NULL CHECK(revision>0),body_json TEXT NOT NULL CHECK(json_valid(body_json)),updated_at_utc TEXT NOT NULL,
+ PRIMARY KEY(document_type,id),UNIQUE(document_type,owner_user_id),CHECK(document_type='SALE' OR (owner_user_id IS NOT NULL AND owner_user_id=id))
 ) STRICT;
 ```
 
-## customer-collection-allocations
+## expenses
 
-Nombre SQL: `customer_collection_allocations`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| collection_id | TEXT | Sí | — | 1 |
-| sale_id | TEXT | Sí | — | 2 |
-| amount_cents | INTEGER | Sí | — | — |
-
-**Relaciones**
-
-- `sale_id` → `customer_receivables.sale_id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `collection_id` → `customer_collections.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sqlite_autoindex_customer_collection_allocations_1`: único; columnas: collection_id, sale_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE customer_collection_allocations (
-  collection_id TEXT NOT NULL REFERENCES customer_collections(id) ON DELETE RESTRICT,
-  sale_id TEXT NOT NULL REFERENCES customer_receivables(sale_id) ON DELETE RESTRICT,
-  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
-  PRIMARY KEY(collection_id,sale_id)
-) STRICT, WITHOUT ROWID;
-```
-
-## customer-collections
-
-Nombre SQL: `customer_collections`.
+Nombre SQL: `expenses`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
 | operation_key | TEXT | Sí | — | — |
 | payload_hash | TEXT | Sí | — | — |
-| customer_id | TEXT | Sí | — | — |
 | business_date | TEXT | Sí | — | — |
-| method | TEXT | Sí | — | — |
+| category | TEXT | Sí | — | — |
+| description | TEXT | Sí | — | — |
 | amount_cents | INTEGER | Sí | — | — |
-| note | TEXT | No | — | — |
+| balance_cents | INTEGER | Sí | — | — |
+| party_id | TEXT | No | — | — |
+| reference | TEXT | No | — | — |
+| status | TEXT | Sí | — | — |
+| revision | INTEGER | Sí | 1 | — |
 | actor_user_id | TEXT | Sí | — | — |
 | actor_name | TEXT | Sí | — | — |
-| shift_id | TEXT | No | — | — |
-| register_movement_id | TEXT | No | — | — |
 | created_at_utc | TEXT | Sí | — | — |
+| reversed_at_utc | TEXT | No | — | — |
+| reverse_reason | TEXT | No | — | — |
+| due_on | TEXT | No | — | — |
+| due_revision | INTEGER | Sí | 1 | — |
+| location_id | TEXT | No | — | — |
 
 **Relaciones**
 
-- `shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `customer_id` → `customers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `party_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
-- `customer_collections_customer_date`: no único; columnas: customer_id, business_date, created_at_utc, id; completo. SQL: `CREATE INDEX customer_collections_customer_date ON customer_collections(customer_id,business_date DESC,created_at_utc DESC,id)`
-- `sqlite_autoindex_customer_collections_2`: único; columnas: operation_key; completo.
-- `sqlite_autoindex_customer_collections_1`: único; columnas: id; completo.
+- `expenses_location_date`: no único; columnas: location_id, business_date; parcial. SQL: `CREATE INDEX expenses_location_date ON expenses(location_id,business_date) WHERE status='POSTED'`
+- `expenses_due`: no único; columnas: status, due_on, id; completo. SQL: `CREATE INDEX expenses_due ON expenses(status,due_on,id)`
+- `expenses_date_status`: no único; columnas: business_date, status, id; completo. SQL: `CREATE INDEX expenses_date_status ON expenses(business_date,status,id)`
+- `sqlite_autoindex_expenses_2`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_expenses_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE customer_collections (
+CREATE TABLE expenses (
   id TEXT PRIMARY KEY NOT NULL,
   operation_key TEXT NOT NULL UNIQUE,
   payload_hash TEXT NOT NULL,
-  customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
   business_date TEXT NOT NULL,
-  method TEXT NOT NULL CHECK(method IN ('CASH','DEBIT','CREDIT','TRANSFER','OTHER')),
+  category TEXT NOT NULL CHECK(length(category) BETWEEN 1 AND 100),
+  description TEXT NOT NULL CHECK(length(description) BETWEEN 1 AND 240),
   amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
-  note TEXT,
+  balance_cents INTEGER NOT NULL CHECK(balance_cents BETWEEN 0 AND amount_cents),
+  party_id TEXT REFERENCES parties(id) ON DELETE RESTRICT,
+  reference TEXT,
+  status TEXT NOT NULL CHECK(status IN ('POSTED','REVERSED')),
+  revision INTEGER NOT NULL DEFAULT 1,
   actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   actor_name TEXT NOT NULL,
-  shift_id TEXT REFERENCES register_shifts(id) ON DELETE RESTRICT,
-  register_movement_id TEXT,
   created_at_utc TEXT NOT NULL,
-  CHECK((method='CASH' AND shift_id IS NOT NULL) OR (method<>'CASH' AND shift_id IS NULL))
+  reversed_at_utc TEXT,
+  reverse_reason TEXT, due_on TEXT, due_revision INTEGER NOT NULL DEFAULT 1 CHECK(due_revision>0), location_id TEXT REFERENCES locations(id),
+  CHECK((status='POSTED' AND reversed_at_utc IS NULL AND reverse_reason IS NULL) OR
+        (status='REVERSED' AND reversed_at_utc IS NOT NULL AND reverse_reason IS NOT NULL))
 ) STRICT;
 ```
 
-## customer-credits
+## fiscal-invoices
 
-Nombre SQL: `customer_credits`.
+Nombre SQL: `fiscal_invoices`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
-| customer_id | TEXT | Sí | — | — |
-| sale_id | TEXT | Sí | — | — |
-| amount_cents | INTEGER | Sí | — | — |
-| reason | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
+| unit_id | TEXT | Sí | — | — |
+| source_id | TEXT | Sí | — | — |
+| environment | TEXT | Sí | — | — |
+| cuit | TEXT | Sí | — | — |
+| point | INTEGER | Sí | — | — |
+| type | INTEGER | Sí | — | — |
+| number | INTEGER | No | — | — |
+| payload | TEXT | Sí | — | — |
+| state | TEXT | Sí | — | — |
+| cae | TEXT | No | — | — |
+| expires | TEXT | No | — | — |
+| message | TEXT | No | — | — |
+| actor_id | TEXT | Sí | — | — |
 
 **Relaciones**
 
-- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `customer_id` → `customers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `actor_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `source_id` → `sales.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 
 **Índices**
 
-- `sqlite_autoindex_customer_credits_2`: único; columnas: sale_id; completo.
-- `sqlite_autoindex_customer_credits_1`: único; columnas: id; completo.
+- `fiscal_unit_issue_date`: no único; columnas: unit_id, (expresión); completo. SQL: `CREATE INDEX fiscal_unit_issue_date ON fiscal_invoices(unit_id,json_extract(payload,'$.date'))`
+- `fiscal_pending_series`: único; columnas: environment, cuit, point, type; parcial. SQL: `CREATE UNIQUE INDEX fiscal_pending_series ON fiscal_invoices(environment,cuit,point,type) WHERE state='PENDIENTE'`
+- `sqlite_autoindex_fiscal_invoices_3`: único; columnas: environment, cuit, point, type, number; completo.
+- `sqlite_autoindex_fiscal_invoices_2`: único; columnas: source_id, environment; completo.
+- `sqlite_autoindex_fiscal_invoices_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE customer_credits (
-  id TEXT PRIMARY KEY NOT NULL,
-  customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
-  sale_id TEXT NOT NULL UNIQUE REFERENCES sales(id) ON DELETE RESTRICT,
-  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
-  reason TEXT NOT NULL,
-  created_at_utc TEXT NOT NULL
+CREATE TABLE fiscal_invoices(
+ id TEXT PRIMARY KEY,unit_id TEXT NOT NULL REFERENCES business_units(id),source_id TEXT NOT NULL REFERENCES sales(id),
+ environment TEXT NOT NULL, cuit TEXT NOT NULL,point INTEGER NOT NULL,type INTEGER NOT NULL,number INTEGER,
+ payload TEXT NOT NULL CHECK(json_valid(payload)),state TEXT NOT NULL CHECK(state IN('BORRADOR','PENDIENTE','AUTORIZADA','RECHAZADA')),
+ cae TEXT, expires TEXT,message TEXT,actor_id TEXT NOT NULL REFERENCES users(id),
+ UNIQUE(source_id,environment), UNIQUE(environment,cuit,point,type,number)
 ) STRICT;
 ```
 
-## customer-receivables
+## fiscal-profiles
 
-Nombre SQL: `customer_receivables`.
+Nombre SQL: `fiscal_profiles`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
-| sale_id | TEXT | Sí | — | 1 |
-| customer_id | TEXT | Sí | — | — |
-| original_cents | INTEGER | Sí | — | — |
-| balance_cents | INTEGER | Sí | — | — |
-| status | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
-| due_on | TEXT | No | — | — |
-| due_revision | INTEGER | Sí | 1 | — |
+| unit_id | TEXT | Sí | — | 1 |
+| config | TEXT | Sí | — | — |
 
 **Relaciones**
 
-- `customer_id` → `customers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 
 **Índices**
 
-- `control_customer_due`: no único; columnas: status, due_on, sale_id; completo. SQL: `CREATE INDEX control_customer_due ON customer_receivables(status,due_on,sale_id)`
-- `customer_receivables_customer_status_date`: no único; columnas: customer_id, status, created_at_utc, sale_id; completo. SQL: `CREATE INDEX customer_receivables_customer_status_date ON customer_receivables(customer_id,status,created_at_utc,sale_id)`
-- `sqlite_autoindex_customer_receivables_1`: único; columnas: sale_id; completo.
+- `sqlite_autoindex_fiscal_profiles_1`: único; columnas: unit_id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE customer_receivables (
-  sale_id TEXT PRIMARY KEY NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
-  customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
-  original_cents INTEGER NOT NULL CHECK(original_cents BETWEEN 1 AND 9999999999),
-  balance_cents INTEGER NOT NULL CHECK(balance_cents BETWEEN 0 AND original_cents),
-  status TEXT NOT NULL CHECK(status IN ('OPEN','PAID','VOIDED')),
-  created_at_utc TEXT NOT NULL,
-  updated_at_utc TEXT NOT NULL
-, due_on TEXT, due_revision INTEGER NOT NULL DEFAULT 1) STRICT;
+CREATE TABLE fiscal_profiles(unit_id TEXT PRIMARY KEY REFERENCES business_units(id), config TEXT NOT NULL CHECK(json_valid(config))) STRICT;
 ```
 
-## customers
+## fund-accounts
 
-Nombre SQL: `customers`.
+Nombre SQL: `fund_accounts`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
 | name | TEXT | Sí | — | — |
-| search_name | TEXT | Sí | — | — |
-| phone | TEXT | No | — | — |
-| email | TEXT | No | — | — |
-| notes | TEXT | No | — | — |
 | active | INTEGER | Sí | 1 | — |
-| credit_enabled | INTEGER | Sí | 0 | — |
-| credit_limit_cents | INTEGER | Sí | 0 | — |
-| revision | INTEGER | Sí | 1 | — |
+| opening_date | TEXT | Sí | — | — |
+| opening_cents | INTEGER | Sí | — | — |
 | created_at_utc | TEXT | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
+| actor_user_id | TEXT | Sí | — | — |
 
 **Relaciones**
 
-Sin claves foráneas declaradas.
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
-- `customers_search`: no único; columnas: active, search_name, id; completo. SQL: `CREATE INDEX customers_search ON customers(active,search_name,id)`
-- `sqlite_autoindex_customers_1`: único; columnas: id; completo.
+- `sqlite_autoindex_fund_accounts_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE customers (
-  id TEXT PRIMARY KEY NOT NULL,
-  name TEXT NOT NULL CHECK(length(name) BETWEEN 2 AND 140),
-  search_name TEXT NOT NULL,
-  phone TEXT,
-  email TEXT,
-  notes TEXT,
-  active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
-  credit_enabled INTEGER NOT NULL DEFAULT 0 CHECK(credit_enabled IN (0,1)),
-  credit_limit_cents INTEGER NOT NULL DEFAULT 0 CHECK(credit_limit_cents BETWEEN 0 AND 9999999999),
-  revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0),
-  created_at_utc TEXT NOT NULL,
-  updated_at_utc TEXT NOT NULL
+CREATE TABLE fund_accounts (
+  id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+  opening_date TEXT NOT NULL, opening_cents INTEGER NOT NULL CHECK(opening_cents>=0),
+  created_at_utc TEXT NOT NULL, actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT
+) STRICT;
+```
+
+## fund-movements
+
+Nombre SQL: `fund_movements`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| account_id | TEXT | Sí | — | — |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| kind | TEXT | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| business_date | TEXT | Sí | — | — |
+| actor_user_id | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| reconcile_reference | TEXT | No | — | — |
+| reconcile_date | TEXT | No | — | — |
+| reconcile_revision | INTEGER | Sí | 0 | — |
+| reason | TEXT | No | — | — |
+| expense_id | TEXT | No | — | — |
+| account_payment_id | TEXT | No | — | — |
+| sale_payment_id | TEXT | No | — | — |
+| sale_void_payment_id | TEXT | No | — | — |
+| register_movement_id | TEXT | No | — | — |
+| reverses_id | TEXT | No | — | — |
+
+**Relaciones**
+
+- `reverses_id` → `fund_movements.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `register_movement_id` → `register_movements.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `sale_void_payment_id` → `sale_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `sale_payment_id` → `sale_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `account_payment_id` → `account_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `expense_id` → `expenses.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `account_id` → `fund_accounts.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `fund_movements_account_date`: no único; columnas: account_id, business_date, id; completo. SQL: `CREATE INDEX fund_movements_account_date ON fund_movements(account_id,business_date DESC,id DESC)`
+- `sqlite_autoindex_fund_movements_8`: único; columnas: operation_key, kind; completo.
+- `sqlite_autoindex_fund_movements_7`: único; columnas: reverses_id; completo.
+- `sqlite_autoindex_fund_movements_6`: único; columnas: register_movement_id; completo.
+- `sqlite_autoindex_fund_movements_5`: único; columnas: sale_void_payment_id; completo.
+- `sqlite_autoindex_fund_movements_4`: único; columnas: sale_payment_id; completo.
+- `sqlite_autoindex_fund_movements_3`: único; columnas: account_payment_id; completo.
+- `sqlite_autoindex_fund_movements_2`: único; columnas: expense_id; completo.
+- `sqlite_autoindex_fund_movements_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE fund_movements (
+  id TEXT PRIMARY KEY NOT NULL, account_id TEXT NOT NULL REFERENCES fund_accounts(id) ON DELETE RESTRICT,
+  operation_key TEXT NOT NULL, payload_hash TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('OPENING','TRANSFER_IN','TRANSFER_OUT','MANUAL_IN','MANUAL_OUT','REFUND_IN')),
+  amount_cents INTEGER NOT NULL CHECK(amount_cents>=0), business_date TEXT NOT NULL,
+  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, created_at_utc TEXT NOT NULL,
+  reconcile_reference TEXT, reconcile_date TEXT, reconcile_revision INTEGER NOT NULL DEFAULT 0, reason TEXT,
+  expense_id TEXT UNIQUE REFERENCES expenses(id) ON DELETE RESTRICT,
+  account_payment_id TEXT UNIQUE REFERENCES account_payments(id) ON DELETE RESTRICT,
+  sale_payment_id TEXT UNIQUE REFERENCES sale_payments(id) ON DELETE RESTRICT,
+  sale_void_payment_id TEXT UNIQUE REFERENCES sale_payments(id) ON DELETE RESTRICT,
+  register_movement_id TEXT UNIQUE REFERENCES register_movements(id) ON DELETE RESTRICT,
+  reverses_id TEXT UNIQUE REFERENCES fund_movements(id) ON DELETE RESTRICT,
+  CHECK((kind='REFUND_IN')=(reverses_id IS NOT NULL)),
+  CHECK(expense_id IS NULL OR kind='MANUAL_OUT'),
+  CHECK((reconcile_reference IS NULL AND reconcile_date IS NULL) OR (reconcile_reference IS NOT NULL AND reconcile_date IS NOT NULL)),
+  UNIQUE(operation_key,kind)
 ) STRICT;
 ```
 
@@ -2668,6 +3293,7 @@ Nombre SQL: `import_batches`.
 | status | TEXT | Sí | — | — |
 | rows_applied | INTEGER | Sí | — | — |
 | created_at_utc | TEXT | Sí | — | — |
+| opening_total_rows | INTEGER | No | — | — |
 
 **Relaciones**
 
@@ -2692,6 +3318,159 @@ CREATE TABLE import_batches (
   status TEXT NOT NULL CHECK(status='APPLIED'),
   rows_applied INTEGER NOT NULL CHECK(rows_applied>0),
   created_at_utc TEXT NOT NULL
+, opening_total_rows INTEGER
+  CHECK(opening_total_rows IS NULL OR (opening_total_rows > 0 AND rows_applied <= opening_total_rows))) STRICT;
+```
+
+## installment-adjustments
+
+Nombre SQL: `installment_adjustments`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| installment_id | TEXT | Sí | — | — |
+| kind | TEXT | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `installment_id` → `obligation_installments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `installment_adjustments_item`: no único; columnas: installment_id, id; completo. SQL: `CREATE INDEX installment_adjustments_item ON installment_adjustments(installment_id,id)`
+- `sqlite_autoindex_installment_adjustments_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE installment_adjustments (
+ id TEXT PRIMARY KEY NOT NULL,
+ installment_id TEXT NOT NULL REFERENCES obligation_installments(id) ON DELETE RESTRICT,
+ kind TEXT NOT NULL CHECK(kind IN ('SALE_RETURN','SALE_VOID','INVOICE_VOID')),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+ created_at_utc TEXT NOT NULL
+) STRICT;
+```
+
+## installment-allocations
+
+Nombre SQL: `installment_allocations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| allocation_id | INTEGER | Sí | — | 1 |
+| installment_id | TEXT | Sí | — | 2 |
+| amount_cents | INTEGER | Sí | — | — |
+| reversed_at_utc | TEXT | No | — | — |
+
+**Relaciones**
+
+- `installment_id` → `obligation_installments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `allocation_id` → `account_payment_allocations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `installment_allocations_installment`: no único; columnas: installment_id, allocation_id; completo. SQL: `CREATE INDEX installment_allocations_installment ON installment_allocations(installment_id,allocation_id)`
+- `sqlite_autoindex_installment_allocations_1`: único; columnas: allocation_id, installment_id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE installment_allocations (
+  allocation_id INTEGER NOT NULL REFERENCES account_payment_allocations(id) ON DELETE RESTRICT,
+  installment_id TEXT NOT NULL REFERENCES obligation_installments(id) ON DELETE RESTRICT,
+  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
+  reversed_at_utc TEXT,
+  PRIMARY KEY(allocation_id,installment_id)
+) STRICT;
+```
+
+## installment-credit-allocations
+
+Nombre SQL: `installment_credit_allocations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | INTEGER | No | — | 1 |
+| installment_id | TEXT | Sí | — | — |
+| opening_credit_id | TEXT | No | — | — |
+| return_settlement_id | TEXT | No | — | — |
+| return_credit_application_id | TEXT | No | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| reversed_at_utc | TEXT | No | — | — |
+
+**Relaciones**
+
+- `return_credit_application_id` → `supplier_return_credit_applications.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `return_settlement_id` → `supplier_return_settlements.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `opening_credit_id` → `opening_credit_allocations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `installment_id` → `obligation_installments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `installment_credit_allocations_installment`: no único; columnas: installment_id, id; completo. SQL: `CREATE INDEX installment_credit_allocations_installment ON installment_credit_allocations(installment_id,id)`
+- `installment_return_credit_unique`: único; columnas: return_credit_application_id, installment_id; parcial. SQL: `CREATE UNIQUE INDEX installment_return_credit_unique ON installment_credit_allocations(return_credit_application_id,installment_id) WHERE return_credit_application_id IS NOT NULL`
+- `installment_return_settlement_unique`: único; columnas: return_settlement_id, installment_id; parcial. SQL: `CREATE UNIQUE INDEX installment_return_settlement_unique ON installment_credit_allocations(return_settlement_id,installment_id) WHERE return_settlement_id IS NOT NULL`
+- `installment_opening_credit_unique`: único; columnas: opening_credit_id, installment_id; parcial. SQL: `CREATE UNIQUE INDEX installment_opening_credit_unique ON installment_credit_allocations(opening_credit_id,installment_id) WHERE opening_credit_id IS NOT NULL`
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE installment_credit_allocations (
+ id INTEGER PRIMARY KEY,
+ installment_id TEXT NOT NULL REFERENCES obligation_installments(id) ON DELETE RESTRICT,
+ opening_credit_id TEXT REFERENCES opening_credit_allocations(id) ON DELETE RESTRICT,
+ return_settlement_id TEXT REFERENCES supplier_return_settlements(id) ON DELETE RESTRICT,
+ return_credit_application_id TEXT REFERENCES supplier_return_credit_applications(id) ON DELETE RESTRICT,
+ amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
+ reversed_at_utc TEXT,
+ CHECK((opening_credit_id IS NOT NULL)+(return_settlement_id IS NOT NULL)+(return_credit_application_id IS NOT NULL)=1)
+) STRICT;
+```
+
+## internal-notes
+
+Nombre SQL: `internal_notes`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| number | INTEGER | No | — | 1 |
+| kind | TEXT | Sí | — | — |
+| sale_id | TEXT | Sí | — | — |
+| order_id | TEXT | Sí | — | — |
+| source_unit_id | TEXT | Sí | — | — |
+| seller_id | TEXT | Sí | — | — |
+| source_name | TEXT | Sí | — | — |
+| seller_name | TEXT | Sí | — | — |
+| location_name | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `seller_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `source_unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `order_id` → `commercial_documents.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `sqlite_autoindex_internal_notes_1`: único; columnas: sale_id, kind; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE internal_notes (
+ number INTEGER PRIMARY KEY,
+ kind TEXT NOT NULL CHECK(kind IN ('REM','REE','RDT')),
+ sale_id TEXT NOT NULL REFERENCES sales(id),
+ order_id TEXT NOT NULL REFERENCES commercial_documents(id),
+ source_unit_id TEXT NOT NULL REFERENCES business_units(id),
+ seller_id TEXT NOT NULL REFERENCES business_units(id),
+ source_name TEXT NOT NULL, seller_name TEXT NOT NULL,
+ location_name TEXT NOT NULL,
+ UNIQUE(sale_id,kind), CHECK(source_unit_id<>seller_id)
 ) STRICT;
 ```
 
@@ -2763,6 +3542,41 @@ CREATE TABLE inventory_lots (
   created_at_utc TEXT NOT NULL,
   updated_at_utc TEXT NOT NULL,
   UNIQUE(product_id,code)
+) STRICT;
+```
+
+## invoice-receipt-allocations
+
+Nombre SQL: `invoice_receipt_allocations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| invoice_line_id | TEXT | Sí | — | — |
+| purchase_item_id | TEXT | Sí | — | — |
+| quantity_base | INTEGER | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+
+**Relaciones**
+
+- `purchase_item_id` → `purchase_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `invoice_line_id` → `supplier_invoice_lines.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `invoice_receipt_by_receipt`: no único; columnas: purchase_item_id; completo. SQL: `CREATE INDEX invoice_receipt_by_receipt ON invoice_receipt_allocations(purchase_item_id)`
+- `invoice_receipt_by_invoice`: no único; columnas: invoice_line_id; completo. SQL: `CREATE INDEX invoice_receipt_by_invoice ON invoice_receipt_allocations(invoice_line_id)`
+- `sqlite_autoindex_invoice_receipt_allocations_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE invoice_receipt_allocations (
+ id TEXT PRIMARY KEY NOT NULL,
+ invoice_line_id TEXT NOT NULL REFERENCES supplier_invoice_lines(id) ON DELETE RESTRICT,
+ purchase_item_id TEXT NOT NULL REFERENCES purchase_items(id) ON DELETE RESTRICT,
+ quantity_base INTEGER NOT NULL CHECK(quantity_base>0),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents>=0)
 ) STRICT;
 ```
 
@@ -2846,6 +3660,11 @@ Nombre SQL: `locations`.
 | revision | INTEGER | Sí | — | — |
 | created_at_utc | TEXT | Sí | — | — |
 | updated_at_utc | TEXT | Sí | — | — |
+| calendar_revision | INTEGER | No | — | — |
+| weekdays_json | TEXT | No | — | — |
+| closed_dates_json | TEXT | No | — | — |
+| kind | TEXT | Sí | 'STORE' | — |
+| requests_enabled | INTEGER | Sí | 0 | — |
 
 **Relaciones**
 
@@ -2870,7 +3689,7 @@ CREATE TABLE locations (
   revision INTEGER NOT NULL CHECK(revision>0),
   created_at_utc TEXT NOT NULL,
   updated_at_utc TEXT NOT NULL
-) STRICT;
+, calendar_revision INTEGER CHECK(calendar_revision>0), weekdays_json TEXT CHECK(weekdays_json IS NULL OR json_valid(weekdays_json)), closed_dates_json TEXT CHECK(closed_dates_json IS NULL OR json_valid(closed_dates_json)), kind TEXT NOT NULL DEFAULT 'STORE' CHECK(kind IN ('STORE','WAREHOUSE')), requests_enabled INTEGER NOT NULL DEFAULT 0 CHECK(requests_enabled IN (0,1))) STRICT;
 ```
 
 ## lot-movements
@@ -2893,18 +3712,24 @@ Nombre SQL: `lot_movements`.
 | actor_user_id | TEXT | Sí | — | — |
 | actor_name | TEXT | Sí | — | — |
 | created_at_utc | TEXT | Sí | — | — |
+| operation_scope | TEXT | Sí | 'LOTS' | — |
+| location_id | TEXT | No | — | — |
 
 **Relaciones**
 
+- `operation_scope` → `operation_results.scope`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `operation_key` → `operation_results.operation_key`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `return_item_id` → `sale_return_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `return_item_id` → `sale_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `purchase_item_id` → `purchase_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `sale_item_id` → `sale_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `operation_key` → `lot_operations.operation_key`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `lot_id` → `inventory_lots.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
+- `lot_movements_purchase_item`: no único; columnas: purchase_item_id, sequence; parcial. SQL: `CREATE INDEX lot_movements_purchase_item ON lot_movements(purchase_item_id,sequence) WHERE purchase_item_id IS NOT NULL`
+- `lot_movements_trace_location`: no único; columnas: lot_id, location_id, created_at_utc, sequence; completo. SQL: `CREATE INDEX lot_movements_trace_location ON lot_movements(lot_id,location_id,created_at_utc,sequence)`
 - `lot_movements_sale_item`: no único; columnas: sale_item_id, sequence; completo. SQL: `CREATE INDEX lot_movements_sale_item ON lot_movements(sale_item_id,sequence)`
 - `lot_movements_lot_sequence`: no único; columnas: lot_id, sequence; completo. SQL: `CREATE INDEX lot_movements_lot_sequence ON lot_movements(lot_id,sequence DESC)`
 - `sqlite_autoindex_lot_movements_1`: único; columnas: id; completo.
@@ -2912,7 +3737,7 @@ Nombre SQL: `lot_movements`.
 **Definición efectiva**
 
 ```sql
-CREATE TABLE lot_movements (
+CREATE TABLE "lot_movements" (
   sequence INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT NOT NULL UNIQUE,
   lot_id TEXT NOT NULL REFERENCES inventory_lots(id) ON DELETE RESTRICT,
@@ -2920,83 +3745,14 @@ CREATE TABLE lot_movements (
   balance_after_base INTEGER NOT NULL CHECK(balance_after_base BETWEEN 0 AND 1000000000),
   kind TEXT NOT NULL CHECK(kind IN ('RECEIPT','SALE','RETURN','VOID','WASTE','ADJUSTMENT')),
   reason TEXT NOT NULL,
-  operation_key TEXT NOT NULL REFERENCES lot_operations(operation_key) ON DELETE RESTRICT,
+  operation_key TEXT NOT NULL ,
   sale_item_id TEXT REFERENCES sale_items(id) ON DELETE RESTRICT,
   purchase_item_id TEXT REFERENCES purchase_items(id) ON DELETE RESTRICT,
-  return_item_id TEXT REFERENCES sale_return_items(id) ON DELETE RESTRICT,
+  return_item_id TEXT REFERENCES sale_items(id) ON DELETE RESTRICT,
   actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   actor_name TEXT NOT NULL,
   created_at_utc TEXT NOT NULL
-) STRICT;
-```
-
-## lot-operations
-
-Nombre SQL: `lot_operations`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| operation_key | TEXT | Sí | — | 1 |
-| payload_hash | TEXT | Sí | — | — |
-| kind | TEXT | Sí | — | — |
-| result_json | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-Sin claves foráneas declaradas.
-
-**Índices**
-
-- `sqlite_autoindex_lot_operations_1`: único; columnas: operation_key; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE lot_operations (
-  operation_key TEXT PRIMARY KEY NOT NULL,
-  payload_hash TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK(kind IN ('RECEIPT','ALLOCATION','RECONCILIATION','VOID')),
-  result_json TEXT NOT NULL CHECK(json_valid(result_json)),
-  created_at_utc TEXT NOT NULL
-) STRICT;
-```
-
-## lot-product-settings
-
-Nombre SQL: `lot_product_settings`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| product_id | TEXT | Sí | — | 1 |
-| enabled | INTEGER | Sí | — | — |
-| reconciled | INTEGER | Sí | — | — |
-| revision | INTEGER | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
-| actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sqlite_autoindex_lot_product_settings_1`: único; columnas: product_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE lot_product_settings (
-  product_id TEXT PRIMARY KEY NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
-  enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
-  reconciled INTEGER NOT NULL CHECK(reconciled IN (0,1)),
-  revision INTEGER NOT NULL CHECK(revision>0),
-  updated_at_utc TEXT NOT NULL,
-  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  actor_name TEXT NOT NULL
-) STRICT;
+,operation_scope TEXT NOT NULL DEFAULT 'LOTS' CHECK(operation_scope='LOTS'), location_id TEXT REFERENCES locations(id) ON DELETE RESTRICT,FOREIGN KEY(operation_scope,operation_key) REFERENCES operation_results(scope,operation_key) ON DELETE RESTRICT) STRICT;
 ```
 
 ## notification-reads
@@ -3030,6 +3786,392 @@ CREATE TABLE notification_reads (
 ) STRICT;
 ```
 
+## obligation-installments
+
+Nombre SQL: `obligation_installments`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| sale_id | TEXT | No | — | — |
+| invoice_id | TEXT | No | — | — |
+| expense_id | TEXT | No | — | — |
+| position | INTEGER | Sí | — | — |
+| due_on | TEXT | Sí | — | — |
+| original_cents | INTEGER | Sí | — | — |
+| balance_cents | INTEGER | Sí | — | — |
+
+**Relaciones**
+
+- `expense_id` → `expenses.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `invoice_id` → `supplier_invoices.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `installments_due`: no único; columnas: due_on, id; parcial. SQL: `CREATE INDEX installments_due ON obligation_installments(due_on,id) WHERE balance_cents > 0`
+- `installments_expense_position`: único; columnas: expense_id, position; parcial. SQL: `CREATE UNIQUE INDEX installments_expense_position ON obligation_installments(expense_id,position) WHERE expense_id IS NOT NULL`
+- `installments_invoice_position`: único; columnas: invoice_id, position; parcial. SQL: `CREATE UNIQUE INDEX installments_invoice_position ON obligation_installments(invoice_id,position) WHERE invoice_id IS NOT NULL`
+- `installments_sale_position`: único; columnas: sale_id, position; parcial. SQL: `CREATE UNIQUE INDEX installments_sale_position ON obligation_installments(sale_id,position) WHERE sale_id IS NOT NULL`
+- `sqlite_autoindex_obligation_installments_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE obligation_installments (
+  id TEXT PRIMARY KEY NOT NULL,
+  sale_id TEXT REFERENCES sales(id) ON DELETE RESTRICT,
+  invoice_id TEXT REFERENCES supplier_invoices(id) ON DELETE RESTRICT,
+  expense_id TEXT REFERENCES expenses(id) ON DELETE RESTRICT,
+  position INTEGER NOT NULL CHECK(position > 0),
+  due_on TEXT NOT NULL,
+  original_cents INTEGER NOT NULL CHECK(original_cents BETWEEN 1 AND 9999999999),
+  balance_cents INTEGER NOT NULL CHECK(balance_cents BETWEEN 0 AND original_cents),
+  CHECK((sale_id IS NOT NULL)+(invoice_id IS NOT NULL)+(expense_id IS NOT NULL)=1)
+) STRICT;
+```
+
+## opening-balance-allocations
+
+Nombre SQL: `opening_balance_allocations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| payment_id | TEXT | Sí | — | 1 |
+| opening_id | TEXT | Sí | — | 2 |
+| amount_cents | INTEGER | Sí | — | — |
+
+**Relaciones**
+
+- `opening_id` → `opening_balances.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `payment_id` → `account_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `opening_allocations_opening`: no único; columnas: opening_id, payment_id; completo. SQL: `CREATE INDEX opening_allocations_opening ON opening_balance_allocations(opening_id,payment_id)`
+- `sqlite_autoindex_opening_balance_allocations_1`: único; columnas: payment_id, opening_id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE opening_balance_allocations (
+  payment_id TEXT NOT NULL REFERENCES account_payments(id) ON DELETE RESTRICT,
+  opening_id TEXT NOT NULL REFERENCES opening_balances(id) ON DELETE RESTRICT,
+  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
+  PRIMARY KEY(payment_id,opening_id)
+) STRICT;
+```
+
+## opening-balances
+
+Nombre SQL: `opening_balances`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| batch_id | TEXT | Sí | — | — |
+| row_number | INTEGER | Sí | — | — |
+| party_id | TEXT | Sí | — | — |
+| direction | TEXT | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| balance_cents | INTEGER | Sí | — | — |
+| business_date | TEXT | Sí | — | — |
+| due_on | TEXT | No | — | — |
+| due_revision | INTEGER | Sí | 1 | — |
+
+**Relaciones**
+
+- `party_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `batch_id` → `import_batches.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `opening_balances_pending`: no único; columnas: direction, business_date, id; parcial. SQL: `CREATE INDEX opening_balances_pending ON opening_balances(direction,business_date,id) WHERE balance_cents>0`
+- `opening_balances_party`: no único; columnas: party_id, direction, business_date, id; completo. SQL: `CREATE INDEX opening_balances_party ON opening_balances(party_id,direction,business_date,id)`
+- `sqlite_autoindex_opening_balances_2`: único; columnas: batch_id, row_number; completo.
+- `sqlite_autoindex_opening_balances_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE opening_balances (
+  id TEXT PRIMARY KEY NOT NULL,
+  batch_id TEXT NOT NULL REFERENCES import_batches(id) ON DELETE RESTRICT,
+  row_number INTEGER NOT NULL CHECK(row_number >= 2),
+  party_id TEXT NOT NULL REFERENCES parties(id) ON DELETE RESTRICT,
+  direction TEXT NOT NULL CHECK(direction IN ('RECEIVABLE','PAYABLE','CUSTOMER_CREDIT','SUPPLIER_CREDIT')),
+  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
+  balance_cents INTEGER NOT NULL CHECK(balance_cents BETWEEN 0 AND amount_cents),
+  business_date TEXT NOT NULL,
+  due_on TEXT,
+  due_revision INTEGER NOT NULL DEFAULT 1 CHECK(due_revision>0),
+  UNIQUE(batch_id,row_number)
+) STRICT;
+```
+
+## opening-credit-allocations
+
+Nombre SQL: `opening_credit_allocations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| credit_id | TEXT | Sí | — | — |
+| target_id | TEXT | No | — | — |
+| invoice_id | TEXT | No | — | — |
+| sale_id | TEXT | No | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| reversal_operation_key | TEXT | No | — | — |
+| reversal_payload_hash | TEXT | No | — | — |
+| reversed_at_utc | TEXT | No | — | — |
+| reversal_reason | TEXT | No | — | — |
+
+**Relaciones**
+
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `invoice_id` → `supplier_invoices.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `target_id` → `opening_balances.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `credit_id` → `opening_balances.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `opening_credit_allocations_target`: no único; columnas: target_id; completo. SQL: `CREATE INDEX opening_credit_allocations_target ON opening_credit_allocations(target_id)`
+- `opening_credit_allocations_credit`: no único; columnas: credit_id; completo. SQL: `CREATE INDEX opening_credit_allocations_credit ON opening_credit_allocations(credit_id)`
+- `sqlite_autoindex_opening_credit_allocations_3`: único; columnas: reversal_operation_key; completo.
+- `sqlite_autoindex_opening_credit_allocations_2`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_opening_credit_allocations_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE opening_credit_allocations (
+  id TEXT PRIMARY KEY NOT NULL,
+  operation_key TEXT NOT NULL UNIQUE,
+  payload_hash TEXT NOT NULL,
+  credit_id TEXT NOT NULL REFERENCES opening_balances(id) ON DELETE RESTRICT,
+  target_id TEXT REFERENCES opening_balances(id) ON DELETE RESTRICT,
+  invoice_id TEXT REFERENCES supplier_invoices(id) ON DELETE RESTRICT,
+  sale_id TEXT REFERENCES sales(id) ON DELETE RESTRICT,
+  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
+  created_at_utc TEXT NOT NULL,
+  reversal_operation_key TEXT UNIQUE,
+  reversal_payload_hash TEXT,
+  reversed_at_utc TEXT,
+  reversal_reason TEXT,
+  CHECK((reversal_operation_key IS NULL AND reversal_payload_hash IS NULL AND reversed_at_utc IS NULL AND reversal_reason IS NULL) OR
+        (reversal_operation_key IS NOT NULL AND reversal_payload_hash IS NOT NULL AND reversed_at_utc IS NOT NULL AND reversal_reason IS NOT NULL)),
+  CHECK((target_id IS NOT NULL)+(invoice_id IS NOT NULL)+(sale_id IS NOT NULL)=1),
+  CHECK(target_id IS NULL OR credit_id<>target_id)
+) STRICT;
+```
+
+## operation-results
+
+Nombre SQL: `operation_results`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| scope | TEXT | Sí | — | 1 |
+| operation_key | TEXT | Sí | — | 2 |
+| payload_hash | TEXT | Sí | — | — |
+| kind | TEXT | No | — | — |
+| result_json | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+
+**Relaciones**
+
+Sin claves foráneas declaradas.
+
+**Índices**
+
+- `sqlite_autoindex_operation_results_1`: único; columnas: scope, operation_key; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE operation_results (
+ scope TEXT NOT NULL CHECK(scope IN ('LOTS','CONTROL')),operation_key TEXT NOT NULL,payload_hash TEXT NOT NULL,
+ kind TEXT CHECK(kind IN ('RECEIPT','ALLOCATION','RECONCILIATION','VOID')),result_json TEXT NOT NULL CHECK(json_valid(result_json)),created_at_utc TEXT NOT NULL,
+ PRIMARY KEY(scope,operation_key),CHECK(scope<>'LOTS' OR kind IS NOT NULL)
+) STRICT;
+```
+
+## order-sources
+
+Nombre SQL: `order_sources`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| line_id | TEXT | Sí | — | 1 |
+| unit_id | TEXT | Sí | — | — |
+| location_id | TEXT | Sí | — | — |
+| route | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `line_id` → `commercial_lines.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `sqlite_autoindex_order_sources_1`: único; columnas: line_id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE order_sources (
+ line_id TEXT PRIMARY KEY REFERENCES commercial_lines(id),
+ unit_id TEXT NOT NULL REFERENCES business_units(id),
+ location_id TEXT NOT NULL REFERENCES locations(id),
+ route TEXT NOT NULL CHECK(route IN ('REM','RDT'))
+) STRICT;
+```
+
+## parties
+
+Nombre SQL: `parties`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| name | TEXT | Sí | — | — |
+| search_name | TEXT | Sí | — | — |
+| phone | TEXT | No | — | — |
+| email | TEXT | No | — | — |
+| contact_name | TEXT | No | — | — |
+| address | TEXT | No | — | — |
+| notes | TEXT | No | — | — |
+| active | INTEGER | Sí | 1 | — |
+| revision | INTEGER | Sí | 1 | — |
+| credit_enabled | INTEGER | Sí | 0 | — |
+| credit_limit_cents | INTEGER | Sí | 0 | — |
+| is_customer | INTEGER | Sí | 0 | — |
+| is_supplier | INTEGER | Sí | 0 | — |
+| created_at_utc | TEXT | Sí | — | — |
+| updated_at_utc | TEXT | Sí | — | — |
+| default_price_list_id | TEXT | No | — | — |
+
+**Relaciones**
+
+- `default_price_list_id` → `price_lists.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `parties_supplier_name`: no único; columnas: is_supplier, search_name, id; completo. SQL: `CREATE INDEX parties_supplier_name ON parties(is_supplier,search_name,id)`
+- `parties_supplier_search`: no único; columnas: is_supplier, active, search_name, id; completo. SQL: `CREATE INDEX parties_supplier_search ON parties(is_supplier,active,search_name,id)`
+- `parties_customer_search`: no único; columnas: is_customer, active, search_name, id; completo. SQL: `CREATE INDEX parties_customer_search ON parties(is_customer,active,search_name,id)`
+- `sqlite_autoindex_parties_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE parties (
+ id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL CHECK(length(name) BETWEEN 2 AND 140), search_name TEXT NOT NULL,
+ phone TEXT,email TEXT,contact_name TEXT CHECK(contact_name IS NULL OR length(contact_name) BETWEEN 1 AND 120),
+ address TEXT CHECK(address IS NULL OR length(address) BETWEEN 1 AND 240), notes TEXT,
+ active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)), revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0),
+ credit_enabled INTEGER NOT NULL DEFAULT 0 CHECK(credit_enabled IN (0,1)), credit_limit_cents INTEGER NOT NULL DEFAULT 0 CHECK(credit_limit_cents BETWEEN 0 AND 9999999999),
+ is_customer INTEGER NOT NULL DEFAULT 0 CHECK(is_customer IN (0,1)), is_supplier INTEGER NOT NULL DEFAULT 0 CHECK(is_supplier IN (0,1)),
+ created_at_utc TEXT NOT NULL,updated_at_utc TEXT NOT NULL, default_price_list_id TEXT REFERENCES price_lists(id) ON DELETE RESTRICT,
+ CHECK(is_customer=1 OR is_supplier=1),
+ CHECK(is_supplier=0 OR ((phone IS NULL OR length(phone) BETWEEN 1 AND 40) AND (notes IS NULL OR length(notes) BETWEEN 1 AND 1000)))
+) STRICT;
+```
+
+## prepared-orders
+
+Nombre SQL: `prepared_orders`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| number | INTEGER | Sí | — | — |
+| status | TEXT | Sí | — | — |
+| revision | INTEGER | Sí | 1 | — |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| checkout_key | TEXT | Sí | — | — |
+| location_id | TEXT | Sí | — | — |
+| customer_name | TEXT | Sí | — | — |
+| note | TEXT | Sí | — | — |
+| body_json | TEXT | Sí | — | — |
+| quote_json | TEXT | Sí | — | — |
+| items_json | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| prepared_by | TEXT | Sí | — | — |
+| prepared_by_name | TEXT | Sí | — | — |
+| sale_id | TEXT | No | — | — |
+| paid_at_utc | TEXT | No | — | — |
+| paid_by | TEXT | No | — | — |
+| paid_by_name | TEXT | No | — | — |
+| cancelled_at_utc | TEXT | No | — | — |
+| cancelled_by | TEXT | No | — | — |
+| cancelled_by_name | TEXT | No | — | — |
+| cancel_reason | TEXT | No | — | — |
+| cancel_key | TEXT | No | — | — |
+| cancel_hash | TEXT | No | — | — |
+| business_unit_id | TEXT | No | — | — |
+| business_unit_name | TEXT | Sí | 'Unidad principal' | — |
+
+**Relaciones**
+
+- `business_unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `cancelled_by` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `paid_by` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `prepared_by` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `prepared_orders_status_number`: no único; columnas: status, number; completo. SQL: `CREATE INDEX prepared_orders_status_number ON prepared_orders(status,number DESC)`
+- `sqlite_autoindex_prepared_orders_6`: único; columnas: cancel_key; completo.
+- `sqlite_autoindex_prepared_orders_5`: único; columnas: sale_id; completo.
+- `sqlite_autoindex_prepared_orders_4`: único; columnas: checkout_key; completo.
+- `sqlite_autoindex_prepared_orders_3`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_prepared_orders_2`: único; columnas: number; completo.
+- `sqlite_autoindex_prepared_orders_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE prepared_orders (
+ id TEXT PRIMARY KEY NOT NULL,
+ number INTEGER NOT NULL UNIQUE CHECK(number>0),
+ status TEXT NOT NULL CHECK(status IN ('READY','PAID','CANCELLED')),
+ revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0),
+ operation_key TEXT NOT NULL UNIQUE,
+ payload_hash TEXT NOT NULL,
+ checkout_key TEXT NOT NULL UNIQUE,
+ location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE RESTRICT,
+ customer_name TEXT NOT NULL,
+ note TEXT NOT NULL,
+ body_json TEXT NOT NULL CHECK(json_valid(body_json)),
+ quote_json TEXT NOT NULL CHECK(json_valid(quote_json)),
+ items_json TEXT NOT NULL CHECK(json_valid(items_json)),
+ created_at_utc TEXT NOT NULL,
+ prepared_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+ prepared_by_name TEXT NOT NULL,
+ sale_id TEXT UNIQUE REFERENCES sales(id) ON DELETE RESTRICT,
+ paid_at_utc TEXT,
+ paid_by TEXT REFERENCES users(id) ON DELETE RESTRICT,
+ paid_by_name TEXT,
+ cancelled_at_utc TEXT,
+ cancelled_by TEXT REFERENCES users(id) ON DELETE RESTRICT,
+ cancelled_by_name TEXT,
+ cancel_reason TEXT,
+ cancel_key TEXT UNIQUE,
+ cancel_hash TEXT, business_unit_id TEXT REFERENCES business_units(id) ON DELETE RESTRICT, business_unit_name TEXT NOT NULL DEFAULT 'Unidad principal',
+ CHECK((status='READY' AND sale_id IS NULL AND paid_at_utc IS NULL AND cancelled_at_utc IS NULL)
+ OR (status='PAID' AND sale_id IS NOT NULL AND paid_at_utc IS NOT NULL AND paid_by IS NOT NULL AND cancelled_at_utc IS NULL)
+ OR (status='CANCELLED' AND sale_id IS NULL AND paid_at_utc IS NULL AND cancelled_at_utc IS NOT NULL AND cancelled_by IS NOT NULL AND cancel_reason IS NOT NULL))
+) STRICT;
+```
+
 ## price-change-batches
 
 Nombre SQL: `price_change_batches`.
@@ -3037,35 +4179,48 @@ Nombre SQL: `price_change_batches`.
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
-| operation_key | TEXT | Sí | — | — |
-| payload_hash | TEXT | Sí | — | — |
-| change_json | TEXT | Sí | — | — |
-| item_count | INTEGER | Sí | — | — |
-| actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
+| operation_key | TEXT | No | — | — |
+| payload_hash | TEXT | No | — | — |
+| change_json | TEXT | No | — | — |
+| item_count | INTEGER | No | — | — |
+| actor_user_id | TEXT | No | — | — |
+| actor_name | TEXT | No | — | — |
+| created_at_utc | TEXT | No | — | — |
+| record_type | TEXT | Sí | 'APPLIED' | — |
+| input_json | TEXT | No | — | — |
+| result_json | TEXT | No | — | — |
+| expires_at_ms | INTEGER | No | — | — |
+| source_preview_id | TEXT | No | — | — |
 
 **Relaciones**
 
+- `source_preview_id` → `price_change_batches.id`; al actualizar: NO ACTION; al borrar: SET NULL.
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
+- `price_preview_source`: no único; columnas: source_preview_id; parcial. SQL: `CREATE INDEX price_preview_source ON price_change_batches(source_preview_id) WHERE source_preview_id IS NOT NULL`
+- `price_preview_expiry`: no único; columnas: expires_at_ms; parcial. SQL: `CREATE INDEX price_preview_expiry ON price_change_batches(expires_at_ms) WHERE record_type='PREVIEW'`
 - `sqlite_autoindex_price_change_batches_2`: único; columnas: operation_key; completo.
 - `sqlite_autoindex_price_change_batches_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE price_change_batches (
+CREATE TABLE "price_change_batches" (
   id TEXT PRIMARY KEY NOT NULL,
-  operation_key TEXT NOT NULL UNIQUE,
-  payload_hash TEXT NOT NULL,
-  change_json TEXT NOT NULL CHECK(json_valid(change_json)),
-  item_count INTEGER NOT NULL CHECK(item_count>0),
-  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  actor_name TEXT NOT NULL,
-  created_at_utc TEXT NOT NULL
+  operation_key TEXT UNIQUE,
+  payload_hash TEXT,
+  change_json TEXT CHECK(json_valid(change_json)),
+  item_count INTEGER CHECK(item_count>0),
+  actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT,
+  actor_name TEXT,
+  created_at_utc TEXT
+,record_type TEXT NOT NULL DEFAULT 'APPLIED' CHECK(record_type IN ('PREVIEW','APPLIED')),
+ input_json TEXT CHECK(input_json IS NULL OR json_valid(input_json)),result_json TEXT CHECK(result_json IS NULL OR json_valid(result_json)),expires_at_ms INTEGER,
+ source_preview_id TEXT REFERENCES price_change_batches(id) ON DELETE SET NULL,
+ CHECK((record_type='PREVIEW' AND input_json IS NOT NULL AND result_json IS NOT NULL AND expires_at_ms IS NOT NULL AND operation_key IS NULL)
+ OR (record_type='APPLIED' AND operation_key IS NOT NULL AND payload_hash IS NOT NULL AND change_json IS NOT NULL AND item_count IS NOT NULL AND actor_user_id IS NOT NULL AND actor_name IS NOT NULL AND created_at_utc IS NOT NULL))
 ) STRICT;
 ```
 
@@ -3108,16 +4263,56 @@ CREATE TABLE price_change_items (
 ) STRICT;
 ```
 
-## price-change-previews
+## price-list-items
 
-Nombre SQL: `price_change_previews`.
+Nombre SQL: `price_list_items`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
-| input_json | TEXT | Sí | — | — |
-| result_json | TEXT | Sí | — | — |
-| expires_at_ms | INTEGER | Sí | — | — |
+| list_id | TEXT | Sí | — | — |
+| product_id | TEXT | Sí | — | — |
+| presentation_id | TEXT | No | — | — |
+| price_cents | INTEGER | Sí | — | — |
+
+**Relaciones**
+
+- `presentation_id` → `product_presentations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `list_id` → `price_lists.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `price_list_presentation_unique`: único; columnas: list_id, product_id, presentation_id; parcial. SQL: `CREATE UNIQUE INDEX price_list_presentation_unique ON price_list_items(list_id,product_id,presentation_id) WHERE presentation_id IS NOT NULL`
+- `price_list_items_page`: no único; columnas: list_id, id; completo. SQL: `CREATE INDEX price_list_items_page ON price_list_items(list_id,id)`
+- `price_list_base_unique`: único; columnas: list_id, product_id; parcial. SQL: `CREATE UNIQUE INDEX price_list_base_unique ON price_list_items(list_id,product_id) WHERE presentation_id IS NULL`
+- `sqlite_autoindex_price_list_items_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE price_list_items (
+  id TEXT PRIMARY KEY NOT NULL,
+  list_id TEXT NOT NULL REFERENCES price_lists(id) ON DELETE RESTRICT,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+  presentation_id TEXT REFERENCES product_presentations(id) ON DELETE RESTRICT,
+  price_cents INTEGER NOT NULL CHECK(price_cents BETWEEN 1 AND 9999999999)
+) STRICT;
+```
+
+## price-lists
+
+Nombre SQL: `price_lists`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| name | TEXT | Sí | — | — |
+| active | INTEGER | Sí | — | — |
+| valid_from | TEXT | No | — | — |
+| valid_until | TEXT | No | — | — |
+| allow_promotion | INTEGER | Sí | 0 | — |
+| revision | INTEGER | Sí | 1 | — |
 
 **Relaciones**
 
@@ -3125,61 +4320,21 @@ Sin claves foráneas declaradas.
 
 **Índices**
 
-- `sqlite_autoindex_price_change_previews_1`: único; columnas: id; completo.
+- `price_lists_name_id`: no único; columnas: name, id; completo. SQL: `CREATE INDEX price_lists_name_id ON price_lists(name,id)`
+- `sqlite_autoindex_price_lists_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE price_change_previews (
+CREATE TABLE price_lists (
   id TEXT PRIMARY KEY NOT NULL,
-  input_json TEXT NOT NULL CHECK(json_valid(input_json)),
-  result_json TEXT NOT NULL CHECK(json_valid(result_json)),
-  expires_at_ms INTEGER NOT NULL
-) STRICT;
-```
-
-## printer-profiles
-
-Nombre SQL: `printer_profiles`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| terminal_id | TEXT | No | — | — |
-| name | TEXT | Sí | — | — |
-| format | TEXT | Sí | — | — |
-| mode | TEXT | Sí | — | — |
-| header | TEXT | Sí | '' | — |
-| footer | TEXT | Sí | '' | — |
-| active | INTEGER | Sí | — | — |
-| revision | INTEGER | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `terminal_id` → `terminals.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-
-**Índices**
-
-- `printer_profiles_terminal`: no único; columnas: terminal_id, active; completo. SQL: `CREATE INDEX printer_profiles_terminal ON printer_profiles(terminal_id,active)`
-- `sqlite_autoindex_printer_profiles_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE printer_profiles (
-  id TEXT PRIMARY KEY NOT NULL,
-  terminal_id TEXT REFERENCES terminals(id),
-  name TEXT NOT NULL,
-  format TEXT NOT NULL CHECK(format IN ('THERMAL_58','THERMAL_80','A4')),
-  mode TEXT NOT NULL CHECK(mode IN ('MANUAL','AUTO')),
-  header TEXT NOT NULL DEFAULT '',
-  footer TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100),
   active INTEGER NOT NULL CHECK(active IN (0,1)),
-  revision INTEGER NOT NULL CHECK(revision>0),
-  created_at_utc TEXT NOT NULL,
-  updated_at_utc TEXT NOT NULL
+  valid_from TEXT,
+  valid_until TEXT,
+  allow_promotion INTEGER NOT NULL DEFAULT 0 CHECK(allow_promotion IN (0,1)),
+  revision INTEGER NOT NULL DEFAULT 1 CHECK(revision > 0),
+  CHECK(valid_from IS NULL OR valid_until IS NULL OR valid_from <= valid_until)
 ) STRICT;
 ```
 
@@ -3319,45 +4474,6 @@ CREATE TABLE product_cost_events (
 ) STRICT;
 ```
 
-## product-cost-states
-
-Nombre SQL: `product_cost_states`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| product_id | TEXT | Sí | — | 1 |
-| method | TEXT | Sí | — | — |
-| rate_micros_per_base | INTEGER | Sí | — | — |
-| covered_quantity_base | INTEGER | Sí | — | — |
-| revision | INTEGER | Sí | — | — |
-| effective_at_utc | TEXT | Sí | — | — |
-| actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sqlite_autoindex_product_cost_states_1`: único; columnas: product_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE product_cost_states (
-  product_id TEXT PRIMARY KEY NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
-  method TEXT NOT NULL CHECK(method IN ('WEIGHTED_AVERAGE','REFERENCE')),
-  rate_micros_per_base INTEGER NOT NULL CHECK(rate_micros_per_base>0),
-  covered_quantity_base INTEGER NOT NULL CHECK(covered_quantity_base>=0),
-  revision INTEGER NOT NULL CHECK(revision>0),
-  effective_at_utc TEXT NOT NULL,
-  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  actor_name TEXT NOT NULL
-) STRICT;
-```
-
 ## product-labels
 
 Nombre SQL: `product_labels`.
@@ -3400,6 +4516,47 @@ CREATE TABLE product_labels (
 ) STRICT;
 ```
 
+## product-presentations
+
+Nombre SQL: `product_presentations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| product_id | TEXT | Sí | — | — |
+| name | TEXT | Sí | — | — |
+| barcode | TEXT | No | — | — |
+| factor_base | INTEGER | Sí | — | — |
+| price_cents | INTEGER | No | — | — |
+| active | INTEGER | Sí | — | — |
+| revision | INTEGER | Sí | 1 | — |
+
+**Relaciones**
+
+- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `product_presentations_listing`: no único; columnas: product_id, name, id; completo. SQL: `CREATE INDEX product_presentations_listing ON product_presentations(product_id,name,id)`
+- `product_presentations_product`: no único; columnas: product_id, active, id; completo. SQL: `CREATE INDEX product_presentations_product ON product_presentations(product_id,active,id)`
+- `sqlite_autoindex_product_presentations_2`: único; columnas: barcode; completo.
+- `sqlite_autoindex_product_presentations_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE product_presentations (
+  id TEXT PRIMARY KEY NOT NULL,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+  name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100),
+  barcode TEXT UNIQUE,
+  factor_base INTEGER NOT NULL CHECK(factor_base BETWEEN 1 AND 1000000000),
+  price_cents INTEGER CHECK(price_cents BETWEEN 1 AND 9999999999),
+  active INTEGER NOT NULL CHECK(active IN (0,1)),
+  revision INTEGER NOT NULL DEFAULT 1 CHECK(revision > 0)
+) STRICT;
+```
+
 ## products
 
 Nombre SQL: `products`.
@@ -3424,10 +4581,27 @@ Nombre SQL: `products`.
 | category_id | TEXT | No | — | — |
 | brand_id | TEXT | No | — | — |
 | internal_barcode | TEXT | No | — | — |
+| cost_method | TEXT | No | — | — |
+| cost_rate_micros_per_base | INTEGER | No | — | — |
+| cost_covered_quantity_base | INTEGER | No | — | — |
+| cost_revision | INTEGER | No | — | — |
+| cost_effective_at_utc | TEXT | No | — | — |
+| cost_actor_user_id | TEXT | No | — | — |
+| cost_actor_name | TEXT | No | — | — |
+| lots_enabled | INTEGER | No | — | — |
+| lots_reconciled | INTEGER | No | — | — |
+| lots_revision | INTEGER | No | — | — |
+| lots_updated_at_utc | TEXT | No | — | — |
+| lots_actor_user_id | TEXT | No | — | — |
+| lots_actor_name | TEXT | No | — | — |
+| replenishment_revision | INTEGER | No | — | — |
+| purchase_multiple_base | INTEGER | No | — | — |
+| vat_rate_id | INTEGER | No | — | — |
 
 **Relaciones**
 
-Sin claves foráneas declaradas.
+- `lots_actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `cost_actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
@@ -3459,7 +4633,11 @@ CREATE TABLE products (
   revision INTEGER NOT NULL CHECK(revision >= 1),
   created_at_utc TEXT NOT NULL,
   updated_at_utc TEXT NOT NULL
-, category_id TEXT, brand_id TEXT, internal_barcode TEXT) STRICT;
+, category_id TEXT, brand_id TEXT, internal_barcode TEXT, cost_method TEXT CHECK(cost_method IN ('WEIGHTED_AVERAGE','REFERENCE')), cost_rate_micros_per_base INTEGER CHECK(cost_rate_micros_per_base>0), cost_covered_quantity_base INTEGER CHECK(cost_covered_quantity_base>=0), cost_revision INTEGER CHECK(cost_revision>0), cost_effective_at_utc TEXT, cost_actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT, cost_actor_name TEXT CHECK(
+ (cost_method IS NULL AND cost_rate_micros_per_base IS NULL AND cost_covered_quantity_base IS NULL AND cost_revision IS NULL AND cost_effective_at_utc IS NULL AND cost_actor_user_id IS NULL AND cost_actor_name IS NULL)
+ OR (cost_method IS NOT NULL AND cost_rate_micros_per_base IS NOT NULL AND cost_covered_quantity_base IS NOT NULL AND cost_revision IS NOT NULL AND cost_effective_at_utc IS NOT NULL AND cost_actor_user_id IS NOT NULL AND cost_actor_name IS NOT NULL)), lots_enabled INTEGER CHECK(lots_enabled IN (0,1)), lots_reconciled INTEGER CHECK(lots_reconciled IN (0,1)), lots_revision INTEGER CHECK(lots_revision>0), lots_updated_at_utc TEXT, lots_actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT, lots_actor_name TEXT CHECK(
+ (lots_enabled IS NULL AND lots_reconciled IS NULL AND lots_revision IS NULL AND lots_updated_at_utc IS NULL AND lots_actor_user_id IS NULL AND lots_actor_name IS NULL)
+ OR (lots_enabled IS NOT NULL AND lots_reconciled IS NOT NULL AND lots_revision IS NOT NULL AND lots_updated_at_utc IS NOT NULL AND lots_actor_user_id IS NOT NULL AND lots_actor_name IS NOT NULL)), replenishment_revision INTEGER CHECK(replenishment_revision>0), purchase_multiple_base INTEGER CHECK(purchase_multiple_base BETWEEN 1 AND 1000000000), vat_rate_id INTEGER CHECK(vat_rate_id IN (3,4,5,6,8,9))) STRICT;
 ```
 
 ## promotions
@@ -3511,39 +4689,6 @@ CREATE TABLE promotions (
   created_at_utc TEXT NOT NULL,
   updated_at_utc TEXT NOT NULL,
   CHECK(ends_at_utc IS NULL OR starts_at_utc IS NULL OR ends_at_utc>starts_at_utc)
-) STRICT;
-```
-
-## purchase-drafts
-
-Nombre SQL: `purchase_drafts`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| user_id | TEXT | Sí | — | 1 |
-| terminal_id | TEXT | No | — | — |
-| revision | INTEGER | Sí | — | — |
-| body_json | TEXT | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `terminal_id` → `terminals.id`; al actualizar: NO ACTION; al borrar: SET NULL.
-- `user_id` → `users.id`; al actualizar: NO ACTION; al borrar: CASCADE.
-
-**Índices**
-
-- `sqlite_autoindex_purchase_drafts_1`: único; columnas: user_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE purchase_drafts (
-  user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  terminal_id TEXT REFERENCES terminals(id) ON DELETE SET NULL,
-  revision INTEGER NOT NULL CHECK(revision>0),
-  body_json TEXT NOT NULL CHECK(json_valid(body_json)),
-  updated_at_utc TEXT NOT NULL
 ) STRICT;
 ```
 
@@ -3613,14 +4758,24 @@ Nombre SQL: `purchase_items`.
 | unit_cost_cents | INTEGER | Sí | — | — |
 | subtotal_cents | INTEGER | Sí | — | — |
 | product_revision | INTEGER | Sí | — | — |
+| replenishment_order_line_id | TEXT | No | — | — |
+| replenishment_received_base | INTEGER | No | — | — |
+| presentation_id | TEXT | No | — | — |
+| presentation_revision | INTEGER | No | — | — |
+| presentation_factor_base | INTEGER | No | — | — |
+| presentation_count | INTEGER | No | — | — |
+| presentation_price_cents | INTEGER | No | — | — |
 
 **Relaciones**
 
+- `presentation_id` → `product_presentations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `replenishment_order_line_id` → `replenishment_order_lines.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
+- `purchase_items_replenishment_line`: no único; columnas: replenishment_order_line_id; parcial. SQL: `CREATE INDEX purchase_items_replenishment_line ON purchase_items(replenishment_order_line_id) WHERE replenishment_order_line_id IS NOT NULL`
 - `purchase_items_product_purchase`: no único; columnas: product_id, purchase_id; completo. SQL: `CREATE INDEX purchase_items_product_purchase ON purchase_items(product_id,purchase_id)`
 - `sqlite_autoindex_purchase_items_4`: único; columnas: purchase_id, product_id; completo.
 - `sqlite_autoindex_purchase_items_3`: único; columnas: purchase_id, line_id; completo.
@@ -3643,7 +4798,7 @@ CREATE TABLE purchase_items (
   quantity_base INTEGER NOT NULL CHECK(quantity_base BETWEEN 1 AND 1000000000),
   unit_cost_cents INTEGER NOT NULL CHECK(unit_cost_cents BETWEEN 1 AND 9999999999),
   subtotal_cents INTEGER NOT NULL CHECK(subtotal_cents BETWEEN 0 AND 9999999999),
-  product_revision INTEGER NOT NULL CHECK(product_revision>0),
+  product_revision INTEGER NOT NULL CHECK(product_revision>0), replenishment_order_line_id TEXT REFERENCES replenishment_order_lines(id) ON DELETE RESTRICT, replenishment_received_base INTEGER CHECK((replenishment_order_line_id IS NULL AND replenishment_received_base IS NULL) OR (replenishment_order_line_id IS NOT NULL AND replenishment_received_base IS NOT NULL AND replenishment_received_base>0)), presentation_id TEXT REFERENCES product_presentations(id) ON DELETE RESTRICT, presentation_revision INTEGER CHECK(presentation_revision > 0), presentation_factor_base INTEGER CHECK(presentation_factor_base > 0), presentation_count INTEGER CHECK(presentation_count > 0), presentation_price_cents INTEGER CHECK(presentation_price_cents > 0),
   UNIQUE(purchase_id,position),
   UNIQUE(purchase_id,line_id),
   UNIQUE(purchase_id,product_id)
@@ -3670,16 +4825,28 @@ Nombre SQL: `purchases`.
 | stock_applied | INTEGER | Sí | — | — |
 | actor_user_id | TEXT | Sí | — | — |
 | actor_name | TEXT | Sí | — | — |
+| debt_party_id | TEXT | No | — | — |
+| debt_original_cents | INTEGER | No | — | — |
+| debt_balance_cents | INTEGER | No | — | — |
+| debt_status | TEXT | No | — | — |
+| debt_created_at_utc | TEXT | No | — | — |
+| debt_updated_at_utc | TEXT | No | — | — |
+| due_on | TEXT | No | — | — |
+| due_revision | INTEGER | Sí | 1 | — |
+| receipt_only | INTEGER | Sí | 0 | — |
 
 **Relaciones**
 
+- `debt_party_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `supplier_id` → `suppliers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `supplier_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
-- `purchases_status_number`: no único; columnas: status, number; completo. SQL: `CREATE INDEX purchases_status_number ON purchases(status,number DESC)`
 - `purchases_supplier_date`: no único; columnas: supplier_id, business_date, number; completo. SQL: `CREATE INDEX purchases_supplier_date ON purchases(supplier_id,business_date DESC,number DESC)`
+- `purchases_status_number`: no único; columnas: status, number; completo. SQL: `CREATE INDEX purchases_status_number ON purchases(status,number DESC)`
+- `purchases_debt_party`: no único; columnas: debt_party_id, debt_status, debt_created_at_utc, id; completo. SQL: `CREATE INDEX purchases_debt_party ON purchases(debt_party_id,debt_status,debt_created_at_utc,id)`
+- `purchases_debt_due`: no único; columnas: debt_status, due_on, id; completo. SQL: `CREATE INDEX purchases_debt_due ON purchases(debt_status,due_on,id)`
 - `purchases_date_number`: no único; columnas: business_date, number; completo. SQL: `CREATE INDEX purchases_date_number ON purchases(business_date,number DESC)`
 - `sqlite_autoindex_purchases_3`: único; columnas: receipt_key; completo.
 - `sqlite_autoindex_purchases_2`: único; columnas: number; completo.
@@ -3688,12 +4855,12 @@ Nombre SQL: `purchases`.
 **Definición efectiva**
 
 ```sql
-CREATE TABLE purchases (
+CREATE TABLE "purchases" (
   id TEXT PRIMARY KEY NOT NULL,
   number INTEGER NOT NULL UNIQUE CHECK(number>0),
   receipt_key TEXT NOT NULL UNIQUE,
   payload_hash TEXT NOT NULL,
-  supplier_id TEXT NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+  supplier_id TEXT NOT NULL REFERENCES parties(id) ON DELETE RESTRICT,
   supplier_name TEXT NOT NULL,
   supplier_phone TEXT,
   status TEXT NOT NULL CHECK(status IN ('RECEIVED','VOIDED')),
@@ -3703,7 +4870,7 @@ CREATE TABLE purchases (
   stock_applied INTEGER NOT NULL CHECK(stock_applied IN (0,1)),
   actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   actor_name TEXT NOT NULL
-) STRICT;
+, debt_party_id TEXT REFERENCES parties(id) ON DELETE RESTRICT, debt_original_cents INTEGER CHECK(debt_original_cents BETWEEN 1 AND 9999999999), debt_balance_cents INTEGER CHECK(debt_balance_cents BETWEEN 0 AND debt_original_cents), debt_status TEXT CHECK(debt_status IN ('OPEN','PAID','VOIDED')), debt_created_at_utc TEXT, debt_updated_at_utc TEXT, due_on TEXT, due_revision INTEGER NOT NULL DEFAULT 1, receipt_only INTEGER NOT NULL DEFAULT 0 CHECK(receipt_only IN (0,1))) STRICT;
 ```
 
 ## register-movements
@@ -3728,21 +4895,21 @@ Nombre SQL: `register_movements`.
 
 **Relaciones**
 
-- `customer_collection_id` → `customer_collections.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `supplier_payment_id` → `supplier_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `return_id` → `sale_returns.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `customer_collection_id` → `account_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `supplier_payment_id` → `account_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `return_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 
 **Índices**
 
-- `register_customer_collection`: único; columnas: customer_collection_id; parcial. SQL: `CREATE UNIQUE INDEX register_customer_collection ON register_movements(customer_collection_id) WHERE customer_collection_id IS NOT NULL`
 - `register_supplier_payment`: único; columnas: supplier_payment_id; parcial. SQL: `CREATE UNIQUE INDEX register_supplier_payment ON register_movements(supplier_payment_id)
   WHERE supplier_payment_id IS NOT NULL`
 - `register_return_refund`: único; columnas: return_id; parcial. SQL: `CREATE UNIQUE INDEX register_return_refund ON register_movements(return_id)
   WHERE return_id IS NOT NULL`
 - `register_movements_shift`: no único; columnas: shift_id; completo. SQL: `CREATE INDEX register_movements_shift ON register_movements(shift_id)`
+- `register_customer_collection`: único; columnas: customer_collection_id; parcial. SQL: `CREATE UNIQUE INDEX register_customer_collection ON register_movements(customer_collection_id) WHERE customer_collection_id IS NOT NULL`
 - `one_cash_refund_per_sale`: único; columnas: sale_id; parcial. SQL: `CREATE UNIQUE INDEX one_cash_refund_per_sale ON register_movements(sale_id) WHERE kind='REFUND'`
 - `sqlite_autoindex_register_movements_2`: único; columnas: operation_key; completo.
 - `sqlite_autoindex_register_movements_1`: único; columnas: id; completo.
@@ -3750,14 +4917,14 @@ Nombre SQL: `register_movements`.
 **Definición efectiva**
 
 ```sql
-CREATE TABLE register_movements (
+CREATE TABLE "register_movements" (
  id TEXT PRIMARY KEY NOT NULL, shift_id TEXT NOT NULL REFERENCES register_shifts(id),
  kind TEXT NOT NULL CHECK(kind IN ('IN','OUT','REFUND')),
  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999), reason TEXT NOT NULL,
  actor_user_id TEXT NOT NULL REFERENCES users(id), created_at_utc TEXT NOT NULL,
  operation_key TEXT NOT NULL UNIQUE, payload_hash TEXT NOT NULL,
  sale_id TEXT REFERENCES sales(id)
-, return_id TEXT REFERENCES sale_returns(id) ON DELETE RESTRICT, supplier_payment_id TEXT REFERENCES supplier_payments(id) ON DELETE RESTRICT, customer_collection_id TEXT REFERENCES customer_collections(id) ON DELETE RESTRICT) STRICT;
+, return_id TEXT REFERENCES sales(id) ON DELETE RESTRICT, supplier_payment_id TEXT REFERENCES account_payments(id) ON DELETE RESTRICT, customer_collection_id TEXT REFERENCES account_payments(id) ON DELETE RESTRICT) STRICT;
 ```
 
 ## register-shifts
@@ -3782,9 +4949,17 @@ Nombre SQL: `register_shifts`.
 | open_hash | TEXT | Sí | — | — |
 | close_key | TEXT | No | — | — |
 | close_hash | TEXT | No | — | — |
+| review_revision | INTEGER | No | — | — |
+| review_note | TEXT | No | — | — |
+| review_actor_user_id | TEXT | No | — | — |
+| review_actor_name | TEXT | No | — | — |
+| reviewed_at_utc | TEXT | No | — | — |
+| location_id | TEXT | No | — | — |
 
 **Relaciones**
 
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `review_actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `closed_by` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `opened_by` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `terminal_id` → `terminals.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
@@ -3809,36 +4984,8 @@ CREATE TABLE register_shifts (
  counted_cash_cents INTEGER, expected_cash_cents INTEGER, difference_cents INTEGER,
  revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0),
  open_key TEXT NOT NULL UNIQUE, open_hash TEXT NOT NULL,
- close_key TEXT UNIQUE, close_hash TEXT,
+ close_key TEXT UNIQUE, close_hash TEXT, review_revision INTEGER, review_note TEXT, review_actor_user_id TEXT REFERENCES users(id), review_actor_name TEXT, reviewed_at_utc TEXT, location_id TEXT REFERENCES locations(id),
  CHECK((status='OPEN' AND closed_at_utc IS NULL) OR (status='CLOSED' AND closed_at_utc IS NOT NULL))
-) STRICT;
-```
-
-## replenishment-calendars
-
-Nombre SQL: `replenishment_calendars`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| location_id | TEXT | Sí | — | 1 |
-| revision | INTEGER | Sí | — | — |
-| weekdays_json | TEXT | Sí | — | — |
-| closed_dates_json | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-
-**Índices**
-
-- `sqlite_autoindex_replenishment_calendars_1`: único; columnas: location_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE replenishment_calendars (
-  location_id TEXT PRIMARY KEY REFERENCES locations(id), revision INTEGER NOT NULL CHECK(revision>0),
-  weekdays_json TEXT NOT NULL CHECK(json_valid(weekdays_json)), closed_dates_json TEXT NOT NULL CHECK(json_valid(closed_dates_json))
 ) STRICT;
 ```
 
@@ -3936,7 +5083,7 @@ Nombre SQL: `replenishment_orders`.
 
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-- `supplier_id` → `suppliers.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `supplier_id` → `parties.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 
 **Índices**
 
@@ -3947,65 +5094,66 @@ Nombre SQL: `replenishment_orders`.
 **Definición efectiva**
 
 ```sql
-CREATE TABLE replenishment_orders (
-  id TEXT PRIMARY KEY, number INTEGER NOT NULL UNIQUE CHECK(number>0), supplier_id TEXT NOT NULL REFERENCES suppliers(id),
+CREATE TABLE "replenishment_orders" (
+  id TEXT PRIMARY KEY, number INTEGER NOT NULL UNIQUE CHECK(number>0), supplier_id TEXT NOT NULL REFERENCES parties(id),
   location_id TEXT NOT NULL REFERENCES locations(id), status TEXT NOT NULL CHECK(status IN ('DRAFT','ORDERED','PARTIAL','RECEIVED','CANCELLED')),
   expected_date TEXT, revision INTEGER NOT NULL CHECK(revision>0), actor_user_id TEXT NOT NULL REFERENCES users(id), created_at_utc TEXT NOT NULL
 ) STRICT;
 ```
 
-## replenishment-product-rules
+## replenishment-receipt-observations
 
-Nombre SQL: `replenishment_product_rules`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| product_id | TEXT | Sí | — | 1 |
-| revision | INTEGER | Sí | — | — |
-| purchase_multiple_base | INTEGER | Sí | — | — |
-
-**Relaciones**
-
-- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-
-**Índices**
-
-- `sqlite_autoindex_replenishment_product_rules_1`: único; columnas: product_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE replenishment_product_rules (
-  product_id TEXT PRIMARY KEY REFERENCES products(id),revision INTEGER NOT NULL CHECK(revision>0),purchase_multiple_base INTEGER NOT NULL CHECK(purchase_multiple_base BETWEEN 1 AND 1000000000)
-) STRICT;
-```
-
-## replenishment-receipts
-
-Nombre SQL: `replenishment_receipts`.
+Nombre SQL: `replenishment_receipt_observations`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
-| line_id | TEXT | Sí | — | 1 |
-| purchase_item_id | TEXT | Sí | — | 2 |
+| id | TEXT | Sí | — | 1 |
+| line_id | TEXT | Sí | — | — |
 | quantity_base | INTEGER | Sí | — | — |
+| unit_cost_cents | INTEGER | Sí | — | — |
+| lot_code | TEXT | Sí | — | — |
+| expires_on | TEXT | No | — | — |
+| reason | TEXT | Sí | — | — |
+| business_date | TEXT | Sí | — | — |
+| created_by | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| state | TEXT | Sí | 'HELD' | — |
+| resolution | TEXT | No | — | — |
+| resolved_by | TEXT | No | — | — |
+| resolved_at_utc | TEXT | No | — | — |
+| purchase_id | TEXT | No | — | — |
 
 **Relaciones**
 
-- `purchase_item_id` → `purchase_items.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `resolved_by` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `created_by` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `line_id` → `replenishment_order_lines.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 
 **Índices**
 
-- `sqlite_autoindex_replenishment_receipts_2`: único; columnas: line_id, purchase_item_id; completo.
-- `sqlite_autoindex_replenishment_receipts_1`: único; columnas: purchase_item_id; completo.
+- `replenishment_receipt_observations_line`: no único; columnas: line_id, state; completo. SQL: `CREATE INDEX replenishment_receipt_observations_line ON replenishment_receipt_observations(line_id,state)`
+- `sqlite_autoindex_replenishment_receipt_observations_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE replenishment_receipts (
-  line_id TEXT NOT NULL REFERENCES replenishment_order_lines(id), purchase_item_id TEXT NOT NULL UNIQUE REFERENCES purchase_items(id),
-  quantity_base INTEGER NOT NULL CHECK(quantity_base>0), PRIMARY KEY(line_id,purchase_item_id)
+CREATE TABLE replenishment_receipt_observations (
+  id TEXT PRIMARY KEY,
+  line_id TEXT NOT NULL REFERENCES replenishment_order_lines(id),
+  quantity_base INTEGER NOT NULL CHECK(quantity_base>0),
+  unit_cost_cents INTEGER NOT NULL CHECK(unit_cost_cents>0),
+  lot_code TEXT NOT NULL,
+  expires_on TEXT,
+  reason TEXT NOT NULL,
+  business_date TEXT NOT NULL,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at_utc TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'HELD' CHECK(state IN ('HELD','ACCEPTED','REJECTED')),
+  resolution TEXT,
+  resolved_by TEXT REFERENCES users(id),
+  resolved_at_utc TEXT,
+  purchase_id TEXT REFERENCES purchases(id)
 ) STRICT;
 ```
 
@@ -4019,8 +5167,8 @@ Nombre SQL: `sale_events`.
 | sale_id | TEXT | Sí | — | — |
 | kind | TEXT | Sí | — | — |
 | reason | TEXT | Sí | — | — |
-| operation_key | TEXT | Sí | — | — |
-| payload_hash | TEXT | Sí | — | — |
+| operation_key | TEXT | No | — | — |
+| payload_hash | TEXT | No | — | — |
 | created_at_utc | TEXT | Sí | — | — |
 | clock_warning | TEXT | No | — | — |
 | actor_user_id | TEXT | No | — | — |
@@ -4041,10 +5189,11 @@ Nombre SQL: `sale_events`.
 **Definición efectiva**
 
 ```sql
-CREATE TABLE sale_events (
+CREATE TABLE "sale_events" (
  id TEXT PRIMARY KEY NOT NULL, sale_id TEXT NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
- kind TEXT NOT NULL CHECK(kind IN ('COMPLETED','VOIDED')), reason TEXT NOT NULL,
- operation_key TEXT NOT NULL UNIQUE, payload_hash TEXT NOT NULL, created_at_utc TEXT NOT NULL, clock_warning TEXT, actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT, actor_name TEXT,
+ kind TEXT NOT NULL CHECK(kind IN ('COMPLETED','VOIDED','CONFIRMED')), reason TEXT NOT NULL,
+ operation_key TEXT UNIQUE, payload_hash TEXT, created_at_utc TEXT NOT NULL, clock_warning TEXT, actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT, actor_name TEXT,
+ CHECK(kind='CONFIRMED' OR (operation_key IS NOT NULL AND payload_hash IS NOT NULL)),
  UNIQUE(sale_id,kind)
 ) STRICT;
 ```
@@ -4106,23 +5255,41 @@ Nombre SQL: `sale_items`.
 | category_name | TEXT | No | — | — |
 | promotion_discount_cents | INTEGER | Sí | 0 | — |
 | manual_discount_cents | INTEGER | Sí | 0 | — |
+| document_type | TEXT | Sí | 'SALE' | — |
+| original_sale_item_id | TEXT | No | — | — |
+| disposition | TEXT | No | — | — |
+| commercial_line_id | TEXT | No | — | — |
+| presentation_id | TEXT | No | — | — |
+| presentation_revision | INTEGER | No | — | — |
+| presentation_factor_base | INTEGER | No | — | — |
+| presentation_count | INTEGER | No | — | — |
+| presentation_price_cents | INTEGER | No | — | — |
+| vat_rate_id | INTEGER | No | — | — |
 
 **Relaciones**
 
+- `document_type` → `sales.document_type`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `presentation_id` → `product_presentations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `commercial_line_id` → `commercial_lines.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `original_sale_item_id` → `sale_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
+- `sale_items_commercial_line`: no único; columnas: commercial_line_id; parcial. SQL: `CREATE INDEX sale_items_commercial_line ON sale_items(commercial_line_id) WHERE commercial_line_id IS NOT NULL`
+- `sale_items_original`: no único; columnas: original_sale_item_id, sale_id; parcial. SQL: `CREATE INDEX sale_items_original ON sale_items(original_sale_item_id,sale_id) WHERE original_sale_item_id IS NOT NULL`
 - `sale_items_product`: no único; columnas: product_id, sale_id; completo. SQL: `CREATE INDEX sale_items_product ON sale_items(product_id,sale_id)`
-- `sqlite_autoindex_sale_items_3`: único; columnas: sale_id, position; completo.
-- `sqlite_autoindex_sale_items_2`: único; columnas: sale_id, line_id; completo.
+- `sqlite_autoindex_sale_items_4`: único; columnas: sale_id, position; completo.
+- `sqlite_autoindex_sale_items_3`: único; columnas: sale_id, line_id; completo.
+- `sqlite_autoindex_sale_items_2`: único; columnas: sale_id, original_sale_item_id; completo.
 - `sqlite_autoindex_sale_items_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE sale_items (
+CREATE TABLE "sale_items" (
  id TEXT PRIMARY KEY NOT NULL, sale_id TEXT NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
  line_id TEXT NOT NULL, position INTEGER NOT NULL, product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
  sku TEXT NOT NULL, barcode TEXT, name TEXT NOT NULL, unit TEXT NOT NULL CHECK(unit IN ('UNIT','KG')),
@@ -4131,6 +5298,12 @@ CREATE TABLE sale_items (
  gross_cents INTEGER NOT NULL CHECK(gross_cents BETWEEN 0 AND 9999999999),
  discount_cents INTEGER NOT NULL CHECK(discount_cents BETWEEN 0 AND gross_cents),
  net_cents INTEGER NOT NULL CHECK(net_cents = gross_cents - discount_cents), cost_method TEXT CHECK(cost_method IS NULL OR cost_method IN ('WEIGHTED_AVERAGE','REFERENCE')), cost_rate_micros_per_base INTEGER CHECK(cost_rate_micros_per_base IS NULL OR cost_rate_micros_per_base>0), cost_cents INTEGER CHECK(cost_cents IS NULL OR cost_cents>=0), cost_effective_at_utc TEXT, category_name TEXT, promotion_discount_cents INTEGER NOT NULL DEFAULT 0 CHECK(promotion_discount_cents>=0), manual_discount_cents INTEGER NOT NULL DEFAULT 0 CHECK(manual_discount_cents>=0),
+ document_type TEXT NOT NULL DEFAULT 'SALE' CHECK(document_type IN ('SALE','RETURN')),
+ original_sale_item_id TEXT REFERENCES sale_items(id) ON DELETE RESTRICT,
+ disposition TEXT CHECK(disposition IN ('RESTOCK','WASTE','NONE')), commercial_line_id TEXT REFERENCES commercial_lines(id), presentation_id TEXT REFERENCES product_presentations(id) ON DELETE RESTRICT, presentation_revision INTEGER CHECK(presentation_revision > 0), presentation_factor_base INTEGER CHECK(presentation_factor_base > 0), presentation_count INTEGER CHECK(presentation_count > 0), presentation_price_cents INTEGER CHECK(presentation_price_cents > 0), vat_rate_id INTEGER CHECK(vat_rate_id IN (3,4,5,6,8,9)),
+ FOREIGN KEY(document_type,sale_id) REFERENCES sales(document_type,id) ON DELETE RESTRICT,
+ CHECK((document_type='SALE' AND original_sale_item_id IS NULL AND disposition IS NULL) OR (document_type='RETURN' AND original_sale_item_id IS NOT NULL AND disposition IS NOT NULL)),
+ UNIQUE(sale_id,original_sale_item_id),
  UNIQUE(sale_id,line_id), UNIQUE(sale_id,position)
 ) STRICT;
 ```
@@ -4148,25 +5321,35 @@ Nombre SQL: `sale_payments`.
 | amount_cents | INTEGER | Sí | — | — |
 | tendered_cents | INTEGER | No | — | — |
 | change_cents | INTEGER | Sí | — | — |
+| direction | TEXT | Sí | 'PAYMENT' | — |
+| register_shift_id | TEXT | No | — | — |
+| register_movement_id | TEXT | No | — | — |
 
 **Relaciones**
 
+- `register_movement_id` → `register_movements.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `register_shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
+- `one_refund_per_return`: único; columnas: sale_id; parcial. SQL: `CREATE UNIQUE INDEX one_refund_per_return ON sale_payments(sale_id) WHERE direction='REFUND'`
 - `sqlite_autoindex_sale_payments_2`: único; columnas: sale_id, position; completo.
 - `sqlite_autoindex_sale_payments_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE sale_payments (
+CREATE TABLE "sale_payments" (
  id TEXT PRIMARY KEY NOT NULL, sale_id TEXT NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
  position INTEGER NOT NULL, method TEXT NOT NULL CHECK(method IN ('CASH','DEBIT','CREDIT','TRANSFER','OTHER')),
- amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 0 AND 9999999999),
  tendered_cents INTEGER CHECK(tendered_cents BETWEEN amount_cents AND 9999999999),
  change_cents INTEGER NOT NULL CHECK(change_cents >= 0),
+ direction TEXT NOT NULL DEFAULT 'PAYMENT' CHECK(direction IN ('PAYMENT','REFUND')),
+ register_shift_id TEXT REFERENCES register_shifts(id) ON DELETE RESTRICT,
+ register_movement_id TEXT REFERENCES register_movements(id) ON DELETE RESTRICT,
+ CHECK(direction='REFUND' OR amount_cents>0),
  CHECK(method = 'CASH' OR (tendered_cents IS NULL AND change_cents = 0)),
  CHECK(change_cents = COALESCE(tendered_cents,amount_cents) - amount_cents), UNIQUE(sale_id,position)
 ) STRICT;
@@ -4291,216 +5474,6 @@ CREATE TABLE sale_receipts (
 ) STRICT;
 ```
 
-## sale-return-events
-
-Nombre SQL: `sale_return_events`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| return_id | TEXT | Sí | — | — |
-| kind | TEXT | Sí | — | — |
-| reason | TEXT | Sí | — | — |
-| actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `return_id` → `sale_returns.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sqlite_autoindex_sale_return_events_2`: único; columnas: return_id, kind; completo.
-- `sqlite_autoindex_sale_return_events_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE sale_return_events (
-  id TEXT PRIMARY KEY NOT NULL,
-  return_id TEXT NOT NULL REFERENCES sale_returns(id) ON DELETE RESTRICT,
-  kind TEXT NOT NULL CHECK(kind='CONFIRMED'),
-  reason TEXT NOT NULL,
-  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  actor_name TEXT NOT NULL,
-  created_at_utc TEXT NOT NULL,
-  UNIQUE(return_id,kind)
-) STRICT;
-```
-
-## sale-return-item-lots
-
-Nombre SQL: `sale_return_item_lots`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| return_item_id | TEXT | Sí | — | 1 |
-| lot_id | TEXT | Sí | — | 2 |
-| quantity_base | INTEGER | Sí | — | — |
-
-**Relaciones**
-
-- `lot_id` → `inventory_lots.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `return_item_id` → `sale_return_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sqlite_autoindex_sale_return_item_lots_1`: único; columnas: return_item_id, lot_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE sale_return_item_lots (
-  return_item_id TEXT NOT NULL REFERENCES sale_return_items(id) ON DELETE RESTRICT,
-  lot_id TEXT NOT NULL REFERENCES inventory_lots(id) ON DELETE RESTRICT,
-  quantity_base INTEGER NOT NULL CHECK(quantity_base>0),
-  PRIMARY KEY(return_item_id,lot_id)
-) STRICT;
-```
-
-## sale-return-items
-
-Nombre SQL: `sale_return_items`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| return_id | TEXT | Sí | — | — |
-| sale_item_id | TEXT | Sí | — | — |
-| product_id | TEXT | Sí | — | — |
-| quantity_base | INTEGER | Sí | — | — |
-| gross_cents | INTEGER | Sí | — | — |
-| discount_cents | INTEGER | Sí | — | — |
-| net_cents | INTEGER | Sí | — | — |
-| cost_cents | INTEGER | No | — | — |
-| disposition | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `sale_item_id` → `sale_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `return_id` → `sale_returns.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sale_return_items_sale_item`: no único; columnas: sale_item_id, return_id; completo. SQL: `CREATE INDEX sale_return_items_sale_item ON sale_return_items(sale_item_id,return_id)`
-- `sqlite_autoindex_sale_return_items_2`: único; columnas: return_id, sale_item_id; completo.
-- `sqlite_autoindex_sale_return_items_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE sale_return_items (
-  id TEXT PRIMARY KEY NOT NULL,
-  return_id TEXT NOT NULL REFERENCES sale_returns(id) ON DELETE RESTRICT,
-  sale_item_id TEXT NOT NULL REFERENCES sale_items(id) ON DELETE RESTRICT,
-  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
-  quantity_base INTEGER NOT NULL CHECK(quantity_base BETWEEN 1 AND 1000000000),
-  gross_cents INTEGER NOT NULL CHECK(gross_cents>=0),
-  discount_cents INTEGER NOT NULL CHECK(discount_cents>=0),
-  net_cents INTEGER NOT NULL CHECK(net_cents=gross_cents-discount_cents),
-  cost_cents INTEGER CHECK(cost_cents IS NULL OR cost_cents>=0),
-  disposition TEXT NOT NULL CHECK(disposition IN ('RESTOCK','WASTE','NONE')),
-  UNIQUE(return_id,sale_item_id)
-) STRICT;
-```
-
-## sale-return-refunds
-
-Nombre SQL: `sale_return_refunds`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| return_id | TEXT | Sí | — | — |
-| method | TEXT | Sí | — | — |
-| amount_cents | INTEGER | Sí | — | — |
-| register_shift_id | TEXT | No | — | — |
-| register_movement_id | TEXT | No | — | — |
-
-**Relaciones**
-
-- `register_movement_id` → `register_movements.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `register_shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `return_id` → `sale_returns.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sqlite_autoindex_sale_return_refunds_2`: único; columnas: return_id; completo.
-- `sqlite_autoindex_sale_return_refunds_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE sale_return_refunds (
-  id TEXT PRIMARY KEY NOT NULL,
-  return_id TEXT NOT NULL UNIQUE REFERENCES sale_returns(id) ON DELETE RESTRICT,
-  method TEXT NOT NULL CHECK(method IN ('CASH','DEBIT','CREDIT','TRANSFER','OTHER')),
-  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 0 AND 9999999999),
-  register_shift_id TEXT REFERENCES register_shifts(id) ON DELETE RESTRICT,
-  register_movement_id TEXT REFERENCES register_movements(id) ON DELETE RESTRICT
-) STRICT;
-```
-
-## sale-returns
-
-Nombre SQL: `sale_returns`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| number | INTEGER | Sí | — | — |
-| sale_id | TEXT | Sí | — | — |
-| operation_key | TEXT | Sí | — | — |
-| payload_hash | TEXT | Sí | — | — |
-| input_json | TEXT | Sí | — | — |
-| status | TEXT | Sí | — | — |
-| reason | TEXT | Sí | — | — |
-| total_cents | INTEGER | Sí | — | — |
-| cost_cents | INTEGER | No | — | — |
-| actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-| business_date | TEXT | Sí | — | — |
-| local_month | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sale_returns_month`: no único; columnas: local_month, status; completo. SQL: `CREATE INDEX sale_returns_month ON sale_returns(local_month,status)`
-- `sale_returns_sale_number`: no único; columnas: sale_id, number; completo. SQL: `CREATE INDEX sale_returns_sale_number ON sale_returns(sale_id,number)`
-- `sqlite_autoindex_sale_returns_3`: único; columnas: operation_key; completo.
-- `sqlite_autoindex_sale_returns_2`: único; columnas: number; completo.
-- `sqlite_autoindex_sale_returns_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE sale_returns (
-  id TEXT PRIMARY KEY NOT NULL,
-  number INTEGER NOT NULL UNIQUE CHECK(number>0),
-  sale_id TEXT NOT NULL REFERENCES sales(id) ON DELETE RESTRICT,
-  operation_key TEXT NOT NULL UNIQUE,
-  payload_hash TEXT NOT NULL,
-  input_json TEXT NOT NULL CHECK(json_valid(input_json)),
-  status TEXT NOT NULL CHECK(status='CONFIRMED'),
-  reason TEXT NOT NULL,
-  total_cents INTEGER NOT NULL CHECK(total_cents BETWEEN 0 AND 9999999999),
-  cost_cents INTEGER CHECK(cost_cents IS NULL OR cost_cents BETWEEN 0 AND 9999999999),
-  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  actor_name TEXT NOT NULL,
-  created_at_utc TEXT NOT NULL,
-  business_date TEXT NOT NULL,
-  local_month TEXT NOT NULL
-) STRICT;
-```
-
 ## sales
 
 Nombre SQL: `sales`.
@@ -4509,16 +5482,16 @@ Nombre SQL: `sales`.
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
 | number | INTEGER | Sí | — | — |
-| checkout_key | TEXT | Sí | — | — |
+| checkout_key | TEXT | No | — | — |
 | payload_hash | TEXT | Sí | — | — |
 | status | TEXT | Sí | — | — |
 | created_at_utc | TEXT | Sí | — | — |
 | business_date | TEXT | Sí | — | — |
 | local_month | TEXT | Sí | — | — |
-| subtotal_cents | INTEGER | Sí | — | — |
-| discount_cents | INTEGER | Sí | — | — |
+| subtotal_cents | INTEGER | No | — | — |
+| discount_cents | INTEGER | No | — | — |
 | total_cents | INTEGER | Sí | — | — |
-| discount_json | TEXT | Sí | — | — |
+| discount_json | TEXT | No | — | — |
 | actor_user_id | TEXT | No | — | — |
 | actor_name | TEXT | No | — | — |
 | terminal_id | TEXT | No | — | — |
@@ -4528,40 +5501,76 @@ Nombre SQL: `sales`.
 | customer_name | TEXT | No | — | — |
 | on_account_cents | INTEGER | Sí | 0 | — |
 | location_id | TEXT | No | — | — |
+| debt_party_id | TEXT | No | — | — |
+| debt_original_cents | INTEGER | No | — | — |
+| debt_balance_cents | INTEGER | No | — | — |
+| debt_status | TEXT | No | — | — |
+| debt_created_at_utc | TEXT | No | — | — |
+| debt_updated_at_utc | TEXT | No | — | — |
+| due_on | TEXT | No | — | — |
+| due_revision | INTEGER | Sí | 1 | — |
+| document_type | TEXT | Sí | 'SALE' | — |
+| original_sale_id | TEXT | No | — | — |
+| operation_key | TEXT | No | — | — |
+| input_json | TEXT | No | — | — |
+| reason | TEXT | No | — | — |
+| cost_cents | INTEGER | No | — | — |
+| business_unit_id | TEXT | No | — | — |
+| business_unit_name | TEXT | Sí | 'Unidad principal' | — |
 
 **Relaciones**
 
+- `business_unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `original_sale_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `debt_party_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `customer_id` → `customers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `customer_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `register_shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `terminal_id` → `terminals.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
-- `sales_location_date`: no único; columnas: location_id, business_date, status; completo. SQL: `CREATE INDEX sales_location_date ON sales(location_id,business_date,status)`
-- `sales_customer_date`: no único; columnas: customer_id, created_at_utc; parcial. SQL: `CREATE INDEX sales_customer_date ON sales(customer_id,created_at_utc DESC) WHERE customer_id IS NOT NULL`
-- `sales_shift`: no único; columnas: register_shift_id, status; completo. SQL: `CREATE INDEX sales_shift ON sales(register_shift_id,status)`
-- `sales_month`: no único; columnas: local_month, status; completo. SQL: `CREATE INDEX sales_month ON sales(local_month,status)`
+- `sales_fiscal_sources`: no único; columnas: business_unit_id, created_at_utc, id; parcial. SQL: `CREATE INDEX sales_fiscal_sources ON sales(business_unit_id, created_at_utc DESC, id DESC)
+WHERE status IN ('CONFIRMED','COMPLETED') AND total_cents>0`
+- `sales_unit_date`: no único; columnas: business_unit_id, business_date, number; completo. SQL: `CREATE INDEX sales_unit_date ON sales(business_unit_id,business_date,number DESC)`
 - `sales_status_number`: no único; columnas: status, number; completo. SQL: `CREATE INDEX sales_status_number ON sales(status,number DESC)`
+- `sales_status_business_date`: no único; columnas: status, business_date; completo. SQL: `CREATE INDEX sales_status_business_date ON sales(status,business_date)`
+- `sales_shift`: no único; columnas: register_shift_id, status; completo. SQL: `CREATE INDEX sales_shift ON sales(register_shift_id,status)`
+- `sales_original`: no único; columnas: original_sale_id, number; parcial. SQL: `CREATE INDEX sales_original ON sales(original_sale_id,number) WHERE document_type='RETURN'`
+- `sales_month`: no único; columnas: local_month, status; completo. SQL: `CREATE INDEX sales_month ON sales(local_month,status)`
+- `sales_location_date`: no único; columnas: location_id, business_date, status; completo. SQL: `CREATE INDEX sales_location_date ON sales(location_id,business_date,status)`
+- `sales_debt_party`: no único; columnas: debt_party_id, debt_status, debt_created_at_utc, id; completo. SQL: `CREATE INDEX sales_debt_party ON sales(debt_party_id,debt_status,debt_created_at_utc,id)`
+- `sales_debt_due`: no único; columnas: debt_status, due_on, id; completo. SQL: `CREATE INDEX sales_debt_due ON sales(debt_status,due_on,id)`
 - `sales_date_number`: no único; columnas: business_date, number; completo. SQL: `CREATE INDEX sales_date_number ON sales(business_date,number DESC)`
-- `sqlite_autoindex_sales_3`: único; columnas: checkout_key; completo.
-- `sqlite_autoindex_sales_2`: único; columnas: number; completo.
+- `sales_customer_date`: no único; columnas: customer_id, created_at_utc; parcial. SQL: `CREATE INDEX sales_customer_date ON sales(customer_id,created_at_utc DESC) WHERE customer_id IS NOT NULL`
+- `sqlite_autoindex_sales_5`: único; columnas: document_type, id; completo.
+- `sqlite_autoindex_sales_4`: único; columnas: document_type, number; completo.
+- `sqlite_autoindex_sales_3`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_sales_2`: único; columnas: checkout_key; completo.
 - `sqlite_autoindex_sales_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE sales (
- id TEXT PRIMARY KEY NOT NULL, number INTEGER NOT NULL UNIQUE CHECK(number > 0),
- checkout_key TEXT NOT NULL UNIQUE, payload_hash TEXT NOT NULL,
- status TEXT NOT NULL CHECK(status IN ('COMPLETED','VOIDED')),
+CREATE TABLE "sales" (
+ id TEXT PRIMARY KEY NOT NULL, number INTEGER NOT NULL CHECK(number > 0),
+ checkout_key TEXT UNIQUE, payload_hash TEXT NOT NULL,
+ status TEXT NOT NULL CHECK(status IN ('COMPLETED','VOIDED','CONFIRMED')),
  created_at_utc TEXT NOT NULL, business_date TEXT NOT NULL, local_month TEXT NOT NULL,
- subtotal_cents INTEGER NOT NULL CHECK(subtotal_cents BETWEEN 0 AND 9999999999),
- discount_cents INTEGER NOT NULL CHECK(discount_cents BETWEEN 0 AND subtotal_cents),
- total_cents INTEGER NOT NULL CHECK(total_cents = subtotal_cents - discount_cents),
- discount_json TEXT NOT NULL CHECK(json_valid(discount_json))
-, actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT, actor_name TEXT, terminal_id TEXT REFERENCES terminals(id), register_shift_id TEXT REFERENCES register_shifts(id), promotions_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(promotions_json)), customer_id TEXT REFERENCES customers(id) ON DELETE RESTRICT, customer_name TEXT, on_account_cents INTEGER NOT NULL DEFAULT 0 CHECK(on_account_cents BETWEEN 0 AND total_cents), location_id TEXT REFERENCES locations(id) ON DELETE RESTRICT) STRICT;
+ subtotal_cents INTEGER CHECK(subtotal_cents BETWEEN 0 AND 9999999999),
+ discount_cents INTEGER CHECK(discount_cents BETWEEN 0 AND subtotal_cents),
+ total_cents INTEGER NOT NULL CHECK(total_cents BETWEEN 0 AND 9999999999 AND (total_cents = subtotal_cents - discount_cents)),
+ discount_json TEXT CHECK(json_valid(discount_json))
+, actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT, actor_name TEXT, terminal_id TEXT REFERENCES terminals(id), register_shift_id TEXT REFERENCES register_shifts(id), promotions_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(promotions_json)), customer_id TEXT REFERENCES parties(id) ON DELETE RESTRICT, customer_name TEXT, on_account_cents INTEGER NOT NULL DEFAULT 0 CHECK(on_account_cents BETWEEN 0 AND total_cents), location_id TEXT REFERENCES locations(id) ON DELETE RESTRICT, debt_party_id TEXT REFERENCES parties(id) ON DELETE RESTRICT, debt_original_cents INTEGER CHECK(debt_original_cents BETWEEN 1 AND 9999999999), debt_balance_cents INTEGER CHECK(debt_balance_cents BETWEEN 0 AND debt_original_cents), debt_status TEXT CHECK(debt_status IN ('OPEN','PAID','VOIDED')), debt_created_at_utc TEXT, debt_updated_at_utc TEXT, due_on TEXT, due_revision INTEGER NOT NULL DEFAULT 1,
+document_type TEXT NOT NULL DEFAULT 'SALE' CHECK(document_type IN ('SALE','RETURN')),
+ original_sale_id TEXT REFERENCES sales(id) ON DELETE RESTRICT,
+ operation_key TEXT UNIQUE, input_json TEXT CHECK(input_json IS NULL OR json_valid(input_json)), reason TEXT,
+ cost_cents INTEGER CHECK(cost_cents BETWEEN 0 AND 9999999999), business_unit_id TEXT REFERENCES business_units(id) ON DELETE RESTRICT, business_unit_name TEXT NOT NULL DEFAULT 'Unidad principal',
+ UNIQUE(document_type,number), UNIQUE(document_type,id),
+ CHECK((document_type='SALE' AND status IN ('COMPLETED','VOIDED') AND original_sale_id IS NULL AND checkout_key IS NOT NULL AND subtotal_cents IS NOT NULL AND discount_cents IS NOT NULL AND discount_json IS NOT NULL)
+ OR (document_type='RETURN' AND status='CONFIRMED' AND original_sale_id IS NOT NULL AND operation_key IS NOT NULL AND input_json IS NOT NULL AND reason IS NOT NULL AND actor_user_id IS NOT NULL AND actor_name IS NOT NULL AND debt_status IS NULL))
+) STRICT;
 ```
 
 ## saved-views
@@ -4665,8 +5674,8 @@ Nombre SQL: `stock_movements`.
 - `transfer_item_id` → `stock_transfer_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `transfer_id` → `stock_transfers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `return_item_id` → `sale_return_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `return_id` → `sale_returns.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `return_item_id` → `sale_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `return_id` → `sales.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `purchase_item_id` → `purchase_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
@@ -4676,24 +5685,24 @@ Nombre SQL: `stock_movements`.
 
 **Índices**
 
-- `stock_return_item_kind`: único; columnas: return_item_id, kind; parcial. SQL: `CREATE UNIQUE INDEX stock_return_item_kind ON stock_movements(return_item_id,kind)
-  WHERE return_item_id IS NOT NULL`
-- `stock_return_sequence`: no único; columnas: return_id, sequence; completo. SQL: `CREATE INDEX stock_return_sequence ON stock_movements(return_id,sequence)`
-- `stock_purchase_item_kind`: único; columnas: purchase_item_id, kind; parcial. SQL: `CREATE UNIQUE INDEX stock_purchase_item_kind ON stock_movements(purchase_item_id,kind)
-  WHERE purchase_item_id IS NOT NULL`
-- `stock_purchase_sequence`: no único; columnas: purchase_id, sequence; completo. SQL: `CREATE INDEX stock_purchase_sequence ON stock_movements(purchase_id,sequence)`
-- `stock_movements_clock`: no único; columnas: created_at_utc; completo. SQL: `CREATE INDEX stock_movements_clock ON stock_movements(created_at_utc)`
 - `stock_sale_sequence`: no único; columnas: sale_id, sequence; completo. SQL: `CREATE INDEX stock_sale_sequence ON stock_movements(sale_id,sequence)`
 - `stock_sale_item_kind`: único; columnas: sale_item_id, kind; parcial. SQL: `CREATE UNIQUE INDEX stock_sale_item_kind ON stock_movements(sale_item_id,kind) WHERE sale_item_id IS NOT NULL`
-- `stock_movements_product_date`: no único; columnas: product_id, business_date, sequence; completo. SQL: `CREATE INDEX stock_movements_product_date ON stock_movements(product_id, business_date, sequence DESC)`
+- `stock_return_sequence`: no único; columnas: return_id, sequence; completo. SQL: `CREATE INDEX stock_return_sequence ON stock_movements(return_id,sequence)`
+- `stock_return_item_kind`: único; columnas: return_item_id, kind; parcial. SQL: `CREATE UNIQUE INDEX stock_return_item_kind ON stock_movements(return_item_id,kind)
+  WHERE return_item_id IS NOT NULL`
+- `stock_purchase_sequence`: no único; columnas: purchase_id, sequence; completo. SQL: `CREATE INDEX stock_purchase_sequence ON stock_movements(purchase_id,sequence)`
+- `stock_purchase_item_kind`: único; columnas: purchase_item_id, kind; parcial. SQL: `CREATE UNIQUE INDEX stock_purchase_item_kind ON stock_movements(purchase_item_id,kind)
+  WHERE purchase_item_id IS NOT NULL`
 - `stock_movements_product_sequence`: no único; columnas: product_id, sequence; completo. SQL: `CREATE INDEX stock_movements_product_sequence ON stock_movements(product_id, sequence DESC)`
+- `stock_movements_product_date`: no único; columnas: product_id, business_date, sequence; completo. SQL: `CREATE INDEX stock_movements_product_date ON stock_movements(product_id, business_date, sequence DESC)`
+- `stock_movements_clock`: no único; columnas: created_at_utc; completo. SQL: `CREATE INDEX stock_movements_clock ON stock_movements(created_at_utc)`
 - `sqlite_autoindex_stock_movements_2`: único; columnas: operation_key; completo.
 - `sqlite_autoindex_stock_movements_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE stock_movements (
+CREATE TABLE "stock_movements" (
   sequence INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT NOT NULL UNIQUE,
   product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
@@ -4705,10 +5714,45 @@ CREATE TABLE stock_movements (
   payload_hash TEXT NOT NULL,
   result_json TEXT NOT NULL CHECK(json_valid(result_json)),
   created_at_utc TEXT NOT NULL,
-  business_date TEXT NOT NULL, sale_id TEXT REFERENCES sales(id) ON DELETE RESTRICT, sale_item_id TEXT REFERENCES sale_items(id) ON DELETE RESTRICT, actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT, actor_name TEXT, purchase_id TEXT REFERENCES purchases(id) ON DELETE RESTRICT, purchase_item_id TEXT REFERENCES purchase_items(id) ON DELETE RESTRICT, return_id TEXT REFERENCES sale_returns(id) ON DELETE RESTRICT, return_item_id TEXT REFERENCES sale_return_items(id) ON DELETE RESTRICT, location_id TEXT REFERENCES locations(id) ON DELETE RESTRICT, transfer_id TEXT REFERENCES stock_transfers(id) ON DELETE RESTRICT, transfer_item_id TEXT REFERENCES stock_transfer_items(id) ON DELETE RESTRICT,
+  business_date TEXT NOT NULL, sale_id TEXT REFERENCES sales(id) ON DELETE RESTRICT, sale_item_id TEXT REFERENCES sale_items(id) ON DELETE RESTRICT, actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT, actor_name TEXT, purchase_id TEXT REFERENCES purchases(id) ON DELETE RESTRICT, purchase_item_id TEXT REFERENCES purchase_items(id) ON DELETE RESTRICT, return_id TEXT REFERENCES sales(id) ON DELETE RESTRICT, return_item_id TEXT REFERENCES sale_items(id) ON DELETE RESTRICT, location_id TEXT REFERENCES locations(id) ON DELETE RESTRICT, transfer_id TEXT REFERENCES stock_transfers(id) ON DELETE RESTRICT, transfer_item_id TEXT REFERENCES stock_transfer_items(id) ON DELETE RESTRICT,
   CHECK(delta_base != 0 OR kind IN ('OPENING','ADJUSTMENT')),
   CHECK(kind != 'RECEIPT' OR delta_base > 0),
   CHECK(kind != 'WASTE' OR delta_base < 0)
+) STRICT;
+```
+
+## stock-reservations
+
+Nombre SQL: `stock_reservations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| line_id | TEXT | Sí | — | — |
+| location_id | TEXT | Sí | — | — |
+| lot_id | TEXT | No | — | — |
+| quantity_base | INTEGER | Sí | — | — |
+
+**Relaciones**
+
+- `lot_id` → `inventory_lots.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `line_id` → `commercial_lines.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `stock_reservations_location_lot`: no único; columnas: location_id, lot_id; parcial. SQL: `CREATE INDEX stock_reservations_location_lot ON stock_reservations(location_id,lot_id) WHERE lot_id IS NOT NULL`
+- `stock_reservations_line_location_lot`: único; columnas: line_id, location_id, lot_id; parcial. SQL: `CREATE UNIQUE INDEX stock_reservations_line_location_lot ON stock_reservations(line_id,location_id,lot_id) WHERE lot_id IS NOT NULL`
+- `stock_reservations_line_location_unassigned`: único; columnas: line_id, location_id; parcial. SQL: `CREATE UNIQUE INDEX stock_reservations_line_location_unassigned ON stock_reservations(line_id,location_id) WHERE lot_id IS NULL`
+- `stock_reservations_location_line`: no único; columnas: location_id, line_id; completo. SQL: `CREATE INDEX stock_reservations_location_line ON stock_reservations(location_id,line_id)`
+- `sqlite_autoindex_stock_reservations_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE stock_reservations (
+ id TEXT PRIMARY KEY, line_id TEXT NOT NULL REFERENCES commercial_lines(id),
+ location_id TEXT NOT NULL REFERENCES locations(id), lot_id TEXT REFERENCES inventory_lots(id), quantity_base INTEGER NOT NULL CHECK(quantity_base>0)
 ) STRICT;
 ```
 
@@ -4775,6 +5819,7 @@ Nombre SQL: `stock_transfer_item_lots`.
 
 **Índices**
 
+- `stock_transfer_item_lots_lot`: no único; columnas: lot_id, transfer_item_id; completo. SQL: `CREATE INDEX stock_transfer_item_lots_lot ON stock_transfer_item_lots(lot_id,transfer_item_id)`
 - `sqlite_autoindex_stock_transfer_item_lots_1`: único; columnas: transfer_item_id, lot_id; completo.
 
 **Definición efectiva**
@@ -4836,6 +5881,93 @@ CREATE TABLE stock_transfer_items (
 ) STRICT;
 ```
 
+## stock-transfer-request-lines
+
+Nombre SQL: `stock_transfer_request_lines`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| request_id | TEXT | Sí | — | 1 |
+| product_id | TEXT | Sí | — | 2 |
+| product_name | TEXT | Sí | — | — |
+| unit | TEXT | Sí | — | — |
+| requested_base | INTEGER | Sí | — | — |
+
+**Relaciones**
+
+- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `request_id` → `stock_transfer_requests.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `sqlite_autoindex_stock_transfer_request_lines_1`: único; columnas: request_id, product_id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE stock_transfer_request_lines (
+  request_id TEXT NOT NULL REFERENCES stock_transfer_requests(id),
+  product_id TEXT NOT NULL REFERENCES products(id),
+  product_name TEXT NOT NULL,
+  unit TEXT NOT NULL CHECK(unit IN ('UNIT','KG')),
+  requested_base INTEGER NOT NULL CHECK(requested_base>0),
+  PRIMARY KEY(request_id,product_id)
+) STRICT;
+```
+
+## stock-transfer-requests
+
+Nombre SQL: `stock_transfer_requests`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| number | INTEGER | Sí | — | — |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| from_location_id | TEXT | Sí | — | — |
+| to_location_id | TEXT | Sí | — | — |
+| note | TEXT | Sí | — | — |
+| created_by | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| closed_at_utc | TEXT | No | — | — |
+| closed_by | TEXT | No | — | — |
+| close_reason | TEXT | No | — | — |
+
+**Relaciones**
+
+- `closed_by` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `created_by` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `to_location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `from_location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `stock_transfer_requests_route`: no único; columnas: to_location_id, from_location_id, number; completo. SQL: `CREATE INDEX stock_transfer_requests_route ON stock_transfer_requests(to_location_id,from_location_id,number)`
+- `sqlite_autoindex_stock_transfer_requests_3`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_stock_transfer_requests_2`: único; columnas: number; completo.
+- `sqlite_autoindex_stock_transfer_requests_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE stock_transfer_requests (
+  id TEXT PRIMARY KEY,
+  number INTEGER NOT NULL UNIQUE,
+  operation_key TEXT NOT NULL UNIQUE,
+  payload_hash TEXT NOT NULL,
+  from_location_id TEXT NOT NULL REFERENCES locations(id),
+  to_location_id TEXT NOT NULL REFERENCES locations(id),
+  note TEXT NOT NULL,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at_utc TEXT NOT NULL,
+  closed_at_utc TEXT,
+  closed_by TEXT REFERENCES users(id),
+  close_reason TEXT,
+  CHECK(from_location_id<>to_location_id)
+) STRICT;
+```
+
 ## stock-transfers
 
 Nombre SQL: `stock_transfers`.
@@ -4859,9 +5991,11 @@ Nombre SQL: `stock_transfers`.
 | cancelled_at_utc | TEXT | No | — | — |
 | cancel_reason | TEXT | No | — | — |
 | revision | INTEGER | Sí | — | — |
+| request_id | TEXT | No | — | — |
 
 **Relaciones**
 
+- `request_id` → `stock_transfer_requests.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `cancelled_by` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `received_by` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `dispatched_by` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
@@ -4870,6 +6004,7 @@ Nombre SQL: `stock_transfers`.
 
 **Índices**
 
+- `stock_transfers_request`: no único; columnas: request_id, status; completo. SQL: `CREATE INDEX stock_transfers_request ON stock_transfers(request_id,status)`
 - `stock_transfers_to_status`: no único; columnas: to_location_id, status; completo. SQL: `CREATE INDEX stock_transfers_to_status ON stock_transfers(to_location_id,status)`
 - `stock_transfers_from_status`: no único; columnas: from_location_id, status; completo. SQL: `CREATE INDEX stock_transfers_from_status ON stock_transfers(from_location_id,status)`
 - `stock_transfers_status_time`: no único; columnas: status, dispatched_at_utc, id; completo. SQL: `CREATE INDEX stock_transfers_status_time ON stock_transfers(status,dispatched_at_utc DESC,id)`
@@ -4896,218 +6031,448 @@ CREATE TABLE stock_transfers (
   cancelled_by_name TEXT,
   cancelled_at_utc TEXT,
   cancel_reason TEXT,
-  revision INTEGER NOT NULL CHECK(revision>0),
+  revision INTEGER NOT NULL CHECK(revision>0), request_id TEXT REFERENCES stock_transfer_requests(id),
   CHECK(from_location_id<>to_location_id)
 ) STRICT;
 ```
 
-## supplier-credits
+## supplier-invoice-inventory-valuations
 
-Nombre SQL: `supplier_credits`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
-| supplier_id | TEXT | Sí | — | — |
-| purchase_id | TEXT | Sí | — | — |
-| amount_cents | INTEGER | Sí | — | — |
-| reason | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `supplier_id` → `suppliers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `supplier_credits_supplier_date`: no único; columnas: supplier_id, created_at_utc, id; completo. SQL: `CREATE INDEX supplier_credits_supplier_date ON supplier_credits(supplier_id,created_at_utc DESC,id)`
-- `sqlite_autoindex_supplier_credits_2`: único; columnas: purchase_id; completo.
-- `sqlite_autoindex_supplier_credits_1`: único; columnas: id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE supplier_credits (
-  id TEXT PRIMARY KEY NOT NULL,
-  supplier_id TEXT NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
-  purchase_id TEXT NOT NULL UNIQUE REFERENCES purchases(id) ON DELETE RESTRICT,
-  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
-  reason TEXT NOT NULL CHECK(length(reason) BETWEEN 3 AND 240),
-  created_at_utc TEXT NOT NULL
-) STRICT;
-```
-
-## supplier-payables
-
-Nombre SQL: `supplier_payables`.
+Nombre SQL: `supplier_invoice_inventory_valuations`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
-| purchase_id | TEXT | Sí | — | 1 |
-| supplier_id | TEXT | Sí | — | — |
-| original_cents | INTEGER | Sí | — | — |
-| balance_cents | INTEGER | Sí | — | — |
-| status | TEXT | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
-| due_on | TEXT | No | — | — |
-| due_revision | INTEGER | Sí | 1 | — |
-
-**Relaciones**
-
-- `supplier_id` → `suppliers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `control_supplier_due`: no único; columnas: status, due_on, purchase_id; completo. SQL: `CREATE INDEX control_supplier_due ON supplier_payables(status,due_on,purchase_id)`
-- `supplier_payables_supplier_status_date`: no único; columnas: supplier_id, status, created_at_utc, purchase_id; completo. SQL: `CREATE INDEX supplier_payables_supplier_status_date
-  ON supplier_payables(supplier_id,status,created_at_utc,purchase_id)`
-- `sqlite_autoindex_supplier_payables_1`: único; columnas: purchase_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE supplier_payables (
-  purchase_id TEXT PRIMARY KEY NOT NULL REFERENCES purchases(id) ON DELETE RESTRICT,
-  supplier_id TEXT NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
-  original_cents INTEGER NOT NULL CHECK(original_cents BETWEEN 1 AND 9999999999),
-  balance_cents INTEGER NOT NULL CHECK(balance_cents BETWEEN 0 AND original_cents),
-  status TEXT NOT NULL CHECK(status IN ('OPEN','PAID','VOIDED')),
-  created_at_utc TEXT NOT NULL,
-  updated_at_utc TEXT NOT NULL
-, due_on TEXT, due_revision INTEGER NOT NULL DEFAULT 1) STRICT;
-```
-
-## supplier-payment-allocations
-
-Nombre SQL: `supplier_payment_allocations`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| payment_id | TEXT | Sí | — | 1 |
-| purchase_id | TEXT | Sí | — | 2 |
-| amount_cents | INTEGER | Sí | — | — |
-
-**Relaciones**
-
-- `purchase_id` → `supplier_payables.purchase_id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `payment_id` → `supplier_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `supplier_allocations_purchase`: no único; columnas: purchase_id, payment_id; completo. SQL: `CREATE INDEX supplier_allocations_purchase ON supplier_payment_allocations(purchase_id,payment_id)`
-- `sqlite_autoindex_supplier_payment_allocations_1`: único; columnas: payment_id, purchase_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE supplier_payment_allocations (
-  payment_id TEXT NOT NULL REFERENCES supplier_payments(id) ON DELETE RESTRICT,
-  purchase_id TEXT NOT NULL REFERENCES supplier_payables(purchase_id) ON DELETE RESTRICT,
-  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
-  PRIMARY KEY(payment_id,purchase_id)
-) STRICT, WITHOUT ROWID;
-```
-
-## supplier-payments
-
-Nombre SQL: `supplier_payments`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | TEXT | Sí | — | 1 |
+| invoice_line_id | TEXT | Sí | — | 1 |
+| product_id | TEXT | Sí | — | — |
+| difference_cents | INTEGER | Sí | — | — |
+| inventory_part_cents | INTEGER | Sí | — | — |
+| period_part_cents | INTEGER | Sí | — | — |
+| stock_quantity_base | INTEGER | Sí | — | — |
+| stock_revision | INTEGER | Sí | — | — |
+| confirmed_inventory_value_cents | INTEGER | Sí | — | — |
+| resulting_rate_micros | INTEGER | No | — | — |
 | operation_key | TEXT | Sí | — | — |
 | payload_hash | TEXT | Sí | — | — |
-| supplier_id | TEXT | Sí | — | — |
-| business_date | TEXT | Sí | — | — |
-| method | TEXT | Sí | — | — |
-| amount_cents | INTEGER | Sí | — | — |
-| note | TEXT | No | — | — |
+| reason | TEXT | Sí | — | — |
 | actor_user_id | TEXT | Sí | — | — |
-| actor_name | TEXT | Sí | — | — |
-| shift_id | TEXT | No | — | — |
-| register_movement_id | TEXT | No | — | — |
 | created_at_utc | TEXT | Sí | — | — |
 
 **Relaciones**
 
-- `shift_id` → `register_shifts.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 - `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `supplier_id` → `suppliers.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `invoice_line_id` → `supplier_invoice_lines.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
-- `supplier_payments_supplier_date`: no único; columnas: supplier_id, business_date, created_at_utc, id; completo. SQL: `CREATE INDEX supplier_payments_supplier_date
-  ON supplier_payments(supplier_id,business_date DESC,created_at_utc DESC,id)`
-- `sqlite_autoindex_supplier_payments_2`: único; columnas: operation_key; completo.
-- `sqlite_autoindex_supplier_payments_1`: único; columnas: id; completo.
+- `sqlite_autoindex_supplier_invoice_inventory_valuations_2`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_supplier_invoice_inventory_valuations_1`: único; columnas: invoice_line_id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE supplier_payments (
-  id TEXT PRIMARY KEY NOT NULL,
-  operation_key TEXT NOT NULL UNIQUE,
-  payload_hash TEXT NOT NULL,
-  supplier_id TEXT NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
-  business_date TEXT NOT NULL,
-  method TEXT NOT NULL CHECK(method IN ('CASH','DEBIT','CREDIT','TRANSFER','OTHER')),
-  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999),
-  note TEXT CHECK(note IS NULL OR length(note) BETWEEN 1 AND 240),
-  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  actor_name TEXT NOT NULL,
-  shift_id TEXT REFERENCES register_shifts(id) ON DELETE RESTRICT,
-  register_movement_id TEXT,
-  created_at_utc TEXT NOT NULL,
-  CHECK((method='CASH' AND shift_id IS NOT NULL) OR (method<>'CASH' AND shift_id IS NULL))
+CREATE TABLE supplier_invoice_inventory_valuations (
+ invoice_line_id TEXT PRIMARY KEY NOT NULL REFERENCES supplier_invoice_lines(id) ON DELETE RESTRICT,
+ product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+ difference_cents INTEGER NOT NULL,
+ inventory_part_cents INTEGER NOT NULL,
+ period_part_cents INTEGER NOT NULL,
+ stock_quantity_base INTEGER NOT NULL CHECK(stock_quantity_base>=0),
+ stock_revision INTEGER NOT NULL CHECK(stock_revision>=0),
+ confirmed_inventory_value_cents INTEGER NOT NULL CHECK(confirmed_inventory_value_cents>=0),
+ resulting_rate_micros INTEGER,
+ operation_key TEXT NOT NULL UNIQUE,
+ payload_hash TEXT NOT NULL,
+ reason TEXT NOT NULL,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+ created_at_utc TEXT NOT NULL
 ) STRICT;
 ```
 
-## suppliers
+## supplier-invoice-lines
 
-Nombre SQL: `suppliers`.
+Nombre SQL: `supplier_invoice_lines`.
 
 | Columna | Tipo | NOT NULL | Predeterminado | PK |
 |---|---|---|---|---|
 | id | TEXT | Sí | — | 1 |
-| name | TEXT | Sí | — | — |
-| search_name | TEXT | Sí | — | — |
-| phone | TEXT | No | — | — |
-| contact_name | TEXT | No | — | — |
-| address | TEXT | No | — | — |
-| notes | TEXT | No | — | — |
-| active | INTEGER | Sí | — | — |
-| revision | INTEGER | Sí | — | — |
-| created_at_utc | TEXT | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
+| invoice_id | TEXT | Sí | — | — |
+| position | INTEGER | Sí | — | — |
+| product_id | TEXT | No | — | — |
+| quantity_base | INTEGER | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
 
 **Relaciones**
 
-Sin claves foráneas declaradas.
+- `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `invoice_id` → `supplier_invoices.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
-- `suppliers_active_search`: no único; columnas: active, search_name, id; completo. SQL: `CREATE INDEX suppliers_active_search ON suppliers(active,search_name,id)`
-- `suppliers_search`: no único; columnas: search_name, id; completo. SQL: `CREATE INDEX suppliers_search ON suppliers(search_name,id)`
-- `sqlite_autoindex_suppliers_1`: único; columnas: id; completo.
+- `sqlite_autoindex_supplier_invoice_lines_2`: único; columnas: invoice_id, position; completo.
+- `sqlite_autoindex_supplier_invoice_lines_1`: único; columnas: id; completo.
 
 **Definición efectiva**
 
 ```sql
-CREATE TABLE suppliers (
-  id TEXT PRIMARY KEY NOT NULL,
-  name TEXT NOT NULL CHECK(length(name) BETWEEN 2 AND 140),
-  search_name TEXT NOT NULL,
-  phone TEXT CHECK(phone IS NULL OR length(phone) BETWEEN 1 AND 40),
-  contact_name TEXT CHECK(contact_name IS NULL OR length(contact_name) BETWEEN 1 AND 120),
-  address TEXT CHECK(address IS NULL OR length(address) BETWEEN 1 AND 240),
-  notes TEXT CHECK(notes IS NULL OR length(notes) BETWEEN 1 AND 1000),
-  active INTEGER NOT NULL CHECK(active IN (0,1)),
-  revision INTEGER NOT NULL CHECK(revision>0),
-  created_at_utc TEXT NOT NULL,
-  updated_at_utc TEXT NOT NULL
+CREATE TABLE supplier_invoice_lines (
+ id TEXT PRIMARY KEY NOT NULL,
+ invoice_id TEXT NOT NULL REFERENCES supplier_invoices(id) ON DELETE RESTRICT,
+ position INTEGER NOT NULL CHECK(position>=0),
+ product_id TEXT REFERENCES products(id) ON DELETE RESTRICT,
+ quantity_base INTEGER NOT NULL CHECK(quantity_base>0),
+ amount_cents INTEGER NOT NULL CHECK(amount_cents>=0),
+ UNIQUE(invoice_id,position)
+) STRICT;
+```
+
+## supplier-invoice-period-adjustments
+
+Nombre SQL: `supplier_invoice_period_adjustments`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| invoice_line_id | TEXT | Sí | — | 1 |
+| business_date | TEXT | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| reason | TEXT | Sí | — | — |
+| actor_user_id | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `invoice_line_id` → `supplier_invoice_inventory_valuations.invoice_line_id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `supplier_invoice_period_date`: no único; columnas: business_date, invoice_line_id; completo. SQL: `CREATE INDEX supplier_invoice_period_date ON supplier_invoice_period_adjustments(business_date,invoice_line_id)`
+- `sqlite_autoindex_supplier_invoice_period_adjustments_2`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_supplier_invoice_period_adjustments_1`: único; columnas: invoice_line_id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE supplier_invoice_period_adjustments (
+ invoice_line_id TEXT PRIMARY KEY NOT NULL REFERENCES supplier_invoice_inventory_valuations(invoice_line_id) ON DELETE RESTRICT,
+ business_date TEXT NOT NULL,
+ amount_cents INTEGER NOT NULL,
+ operation_key TEXT NOT NULL UNIQUE,
+ payload_hash TEXT NOT NULL,
+ reason TEXT NOT NULL,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+ created_at_utc TEXT NOT NULL
+) STRICT;
+```
+
+## supplier-invoices
+
+Nombre SQL: `supplier_invoices`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| number | INTEGER | Sí | — | — |
+| supplier_id | TEXT | Sí | — | — |
+| external_type | TEXT | No | — | — |
+| external_number | TEXT | No | — | — |
+| business_date | TEXT | Sí | — | — |
+| total_cents | INTEGER | Sí | — | — |
+| balance_cents | INTEGER | Sí | — | — |
+| due_on | TEXT | No | — | — |
+| due_revision | INTEGER | Sí | 1 | — |
+| status | TEXT | Sí | — | — |
+| legacy_purchase_id | TEXT | No | — | — |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| actor_user_id | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `legacy_purchase_id` → `purchases.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `supplier_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `supplier_invoices_supplier_number`: no único; columnas: supplier_id, number; completo. SQL: `CREATE INDEX supplier_invoices_supplier_number ON supplier_invoices(supplier_id,number DESC)`
+- `supplier_invoices_supplier_date`: no único; columnas: supplier_id, business_date, id; completo. SQL: `CREATE INDEX supplier_invoices_supplier_date ON supplier_invoices(supplier_id,business_date DESC,id)`
+- `supplier_invoices_external`: único; columnas: supplier_id, external_type, external_number; parcial. SQL: `CREATE UNIQUE INDEX supplier_invoices_external ON supplier_invoices(supplier_id,external_type,external_number)
+ WHERE external_type IS NOT NULL AND external_number IS NOT NULL`
+- `sqlite_autoindex_supplier_invoices_4`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_supplier_invoices_3`: único; columnas: legacy_purchase_id; completo.
+- `sqlite_autoindex_supplier_invoices_2`: único; columnas: number; completo.
+- `sqlite_autoindex_supplier_invoices_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE supplier_invoices (
+ id TEXT PRIMARY KEY NOT NULL,
+ number INTEGER NOT NULL UNIQUE CHECK(number>0),
+ supplier_id TEXT NOT NULL REFERENCES parties(id) ON DELETE RESTRICT,
+ external_type TEXT,
+ external_number TEXT,
+ business_date TEXT NOT NULL,
+ total_cents INTEGER NOT NULL CHECK(total_cents BETWEEN 1 AND 9999999999),
+ balance_cents INTEGER NOT NULL CHECK(balance_cents BETWEEN 0 AND total_cents),
+ due_on TEXT,
+ due_revision INTEGER NOT NULL DEFAULT 1 CHECK(due_revision>0),
+ status TEXT NOT NULL CHECK(status IN ('POSTED','REVERSED')),
+ legacy_purchase_id TEXT UNIQUE REFERENCES purchases(id) ON DELETE RESTRICT,
+ operation_key TEXT NOT NULL UNIQUE,
+ payload_hash TEXT NOT NULL,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+ created_at_utc TEXT NOT NULL,
+ CHECK((external_type IS NULL) = (external_number IS NULL))
+) STRICT;
+```
+
+## supplier-quotations
+
+Nombre SQL: `supplier_quotations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| order_id | TEXT | Sí | — | 1 |
+| supplier_id | TEXT | Sí | — | — |
+| reference | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `supplier_id` → `parties.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `order_id` → `replenishment_orders.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `sqlite_autoindex_supplier_quotations_2`: único; columnas: supplier_id, reference; completo.
+- `sqlite_autoindex_supplier_quotations_1`: único; columnas: order_id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE supplier_quotations (
+      order_id TEXT PRIMARY KEY REFERENCES replenishment_orders(id),
+      supplier_id TEXT NOT NULL REFERENCES parties(id),
+      reference TEXT NOT NULL COLLATE NOCASE,
+      UNIQUE(supplier_id, reference)
+    ) STRICT;
+```
+
+## supplier-return-credit-applications
+
+Nombre SQL: `supplier_return_credit_applications`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| credit_id | TEXT | Sí | — | — |
+| invoice_id | TEXT | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| operation_key | TEXT | Sí | — | — |
+| actor_user_id | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| reversed_at_utc | TEXT | No | — | — |
+| reversal_reason | TEXT | No | — | — |
+| reversal_actor_user_id | TEXT | No | — | — |
+
+**Relaciones**
+
+- `reversal_actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `invoice_id` → `supplier_invoices.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `credit_id` → `supplier_return_credit_balances.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `supplier_return_credit_application_history`: no único; columnas: credit_id, created_at_utc, id; completo. SQL: `CREATE INDEX supplier_return_credit_application_history ON supplier_return_credit_applications(credit_id,created_at_utc DESC,id DESC)`
+- `supplier_return_credit_application_invoice`: no único; columnas: invoice_id, credit_id; completo. SQL: `CREATE INDEX supplier_return_credit_application_invoice ON supplier_return_credit_applications(invoice_id,credit_id)`
+- `sqlite_autoindex_supplier_return_credit_applications_2`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_supplier_return_credit_applications_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE supplier_return_credit_applications (
+ id TEXT PRIMARY KEY NOT NULL, credit_id TEXT NOT NULL REFERENCES supplier_return_credit_balances(id) ON DELETE RESTRICT,
+ invoice_id TEXT NOT NULL REFERENCES supplier_invoices(id) ON DELETE RESTRICT,
+ amount_cents INTEGER NOT NULL CHECK(amount_cents>0), operation_key TEXT NOT NULL UNIQUE,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, created_at_utc TEXT NOT NULL,
+ reversed_at_utc TEXT, reversal_reason TEXT CHECK(reversal_reason IS NULL OR length(reversal_reason) BETWEEN 3 AND 240),
+ reversal_actor_user_id TEXT REFERENCES users(id) ON DELETE RESTRICT,
+ CHECK((reversed_at_utc IS NULL AND reversal_reason IS NULL AND reversal_actor_user_id IS NULL) OR
+       (reversed_at_utc IS NOT NULL AND reversal_reason IS NOT NULL AND reversal_actor_user_id IS NOT NULL))
+) STRICT;
+```
+
+## supplier-return-credit-balances
+
+Nombre SQL: `supplier_return_credit_balances`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| supplier_id | TEXT | Sí | — | — |
+| amount_cents | INTEGER | Sí | — | — |
+| balance_cents | INTEGER | Sí | — | — |
+
+**Relaciones**
+
+- `supplier_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `id` → `supplier_return_settlements.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `supplier_return_credit_supplier`: no único; columnas: supplier_id, balance_cents, id; completo. SQL: `CREATE INDEX supplier_return_credit_supplier ON supplier_return_credit_balances(supplier_id,balance_cents,id)`
+- `sqlite_autoindex_supplier_return_credit_balances_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE supplier_return_credit_balances (
+ id TEXT PRIMARY KEY NOT NULL REFERENCES supplier_return_settlements(id) ON DELETE RESTRICT,
+ supplier_id TEXT NOT NULL REFERENCES parties(id) ON DELETE RESTRICT,
+ amount_cents INTEGER NOT NULL CHECK(amount_cents>0),
+ balance_cents INTEGER NOT NULL CHECK(balance_cents>=0 AND balance_cents<=amount_cents)
+) STRICT;
+```
+
+## supplier-return-lines
+
+Nombre SQL: `supplier_return_lines`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| return_id | TEXT | Sí | — | — |
+| purchase_item_id | TEXT | Sí | — | — |
+| lot_id | TEXT | No | — | — |
+| quantity_base | INTEGER | Sí | — | — |
+
+**Relaciones**
+
+- `lot_id` → `inventory_lots.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `purchase_item_id` → `purchase_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `return_id` → `supplier_returns.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `supplier_return_lines_purchase`: no único; columnas: purchase_item_id, return_id; completo. SQL: `CREATE INDEX supplier_return_lines_purchase ON supplier_return_lines(purchase_item_id,return_id)`
+- `sqlite_autoindex_supplier_return_lines_2`: único; columnas: return_id, purchase_item_id, lot_id; completo.
+- `sqlite_autoindex_supplier_return_lines_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE supplier_return_lines (
+ id TEXT PRIMARY KEY NOT NULL,
+ return_id TEXT NOT NULL REFERENCES supplier_returns(id) ON DELETE RESTRICT,
+ purchase_item_id TEXT NOT NULL REFERENCES purchase_items(id) ON DELETE RESTRICT,
+ lot_id TEXT REFERENCES inventory_lots(id) ON DELETE RESTRICT,
+ quantity_base INTEGER NOT NULL CHECK(quantity_base>0),
+ UNIQUE(return_id,purchase_item_id,lot_id)
+) STRICT;
+```
+
+## supplier-return-settlements
+
+Nombre SQL: `supplier_return_settlements`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| return_line_id | TEXT | Sí | — | — |
+| kind | TEXT | Sí | — | — |
+| quantity_base | INTEGER | Sí | — | — |
+| amount_cents | INTEGER | Sí | 0 | — |
+| invoice_id | TEXT | No | — | — |
+| replacement_item_id | TEXT | No | — | — |
+| reason | TEXT | No | — | — |
+| operation_key | TEXT | Sí | — | — |
+| actor_user_id | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+
+**Relaciones**
+
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `replacement_item_id` → `purchase_items.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `invoice_id` → `supplier_invoices.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `return_line_id` → `supplier_return_lines.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `supplier_return_replacement_item`: único; columnas: replacement_item_id; parcial. SQL: `CREATE UNIQUE INDEX supplier_return_replacement_item ON supplier_return_settlements(replacement_item_id) WHERE replacement_item_id IS NOT NULL`
+- `supplier_return_settlements_line`: no único; columnas: return_line_id; completo. SQL: `CREATE INDEX supplier_return_settlements_line ON supplier_return_settlements(return_line_id)`
+- `sqlite_autoindex_supplier_return_settlements_2`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_supplier_return_settlements_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE supplier_return_settlements (
+ id TEXT PRIMARY KEY NOT NULL,
+ return_line_id TEXT NOT NULL REFERENCES supplier_return_lines(id) ON DELETE RESTRICT,
+ kind TEXT NOT NULL CHECK(kind IN ('CREDIT','REPLACEMENT','REJECTED','LOSS','RETURNED')),
+ quantity_base INTEGER NOT NULL CHECK(quantity_base>0),
+ amount_cents INTEGER NOT NULL DEFAULT 0 CHECK(amount_cents>=0),
+ invoice_id TEXT REFERENCES supplier_invoices(id) ON DELETE RESTRICT,
+ replacement_item_id TEXT REFERENCES purchase_items(id) ON DELETE RESTRICT,
+ reason TEXT,
+ operation_key TEXT NOT NULL UNIQUE,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+ created_at_utc TEXT NOT NULL
+) STRICT;
+```
+
+## supplier-returns
+
+Nombre SQL: `supplier_returns`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| id | TEXT | Sí | — | 1 |
+| supplier_id | TEXT | Sí | — | — |
+| status | TEXT | Sí | — | — |
+| reason | TEXT | Sí | — | — |
+| cancellation_reason | TEXT | No | — | — |
+| location_id | TEXT | No | — | — |
+| operation_key | TEXT | Sí | — | — |
+| payload_hash | TEXT | Sí | — | — |
+| actor_user_id | TEXT | Sí | — | — |
+| created_at_utc | TEXT | Sí | — | — |
+| revision | INTEGER | Sí | 1 | — |
+
+**Relaciones**
+
+- `actor_user_id` → `users.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+- `supplier_id` → `parties.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
+
+**Índices**
+
+- `supplier_returns_supplier_date`: no único; columnas: supplier_id, created_at_utc, id; completo. SQL: `CREATE INDEX supplier_returns_supplier_date ON supplier_returns(supplier_id,created_at_utc DESC,id DESC)`
+- `supplier_returns_supplier_status`: no único; columnas: supplier_id, status, created_at_utc, id; completo. SQL: `CREATE INDEX supplier_returns_supplier_status ON supplier_returns(supplier_id,status,created_at_utc DESC,id)`
+- `sqlite_autoindex_supplier_returns_2`: único; columnas: operation_key; completo.
+- `sqlite_autoindex_supplier_returns_1`: único; columnas: id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE supplier_returns (
+ id TEXT PRIMARY KEY NOT NULL,
+ supplier_id TEXT NOT NULL REFERENCES parties(id) ON DELETE RESTRICT,
+ status TEXT NOT NULL CHECK(status IN ('DRAFT','SENT','CLOSED','CANCELLED')),
+ reason TEXT NOT NULL CHECK(length(reason) BETWEEN 3 AND 240),
+ cancellation_reason TEXT CHECK(cancellation_reason IS NULL OR length(cancellation_reason) BETWEEN 3 AND 240),
+ location_id TEXT REFERENCES locations(id) ON DELETE RESTRICT,
+ operation_key TEXT NOT NULL UNIQUE,
+ payload_hash TEXT NOT NULL,
+ actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+ created_at_utc TEXT NOT NULL,
+ revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0)
 ) STRICT;
 ```
 
@@ -5171,6 +6536,34 @@ CREATE TABLE terminals (
 ) STRICT;
 ```
 
+## user-operating-locations
+
+Nombre SQL: `user_operating_locations`.
+
+| Columna | Tipo | NOT NULL | Predeterminado | PK |
+|---|---|---|---|---|
+| user_id | TEXT | Sí | — | 1 |
+| location_id | TEXT | Sí | — | 2 |
+
+**Relaciones**
+
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `user_id` → `users.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+
+**Índices**
+
+- `sqlite_autoindex_user_operating_locations_1`: único; columnas: user_id, location_id; completo.
+
+**Definición efectiva**
+
+```sql
+CREATE TABLE user_operating_locations (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  location_id TEXT NOT NULL REFERENCES locations(id),
+  PRIMARY KEY(user_id,location_id)
+) STRICT;
+```
+
 ## users
 
 Nombre SQL: `users`.
@@ -5187,10 +6580,12 @@ Nombre SQL: `users`.
 | created_at_utc | TEXT | Sí | — | — |
 | updated_at_utc | TEXT | Sí | — | — |
 | system_admin | INTEGER | Sí | 0 | — |
+| start_module | TEXT | No | — | — |
+| business_unit_id | TEXT | No | — | — |
 
 **Relaciones**
 
-Sin claves foráneas declaradas.
+- `business_unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
@@ -5200,12 +6595,21 @@ Sin claves foráneas declaradas.
 **Definición efectiva**
 
 ```sql
-CREATE TABLE users (
- id TEXT PRIMARY KEY NOT NULL, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
- role TEXT NOT NULL CHECK(role IN ('SELLER','SUPERVISOR','OWNER')), active INTEGER NOT NULL CHECK(active IN (0,1)),
- password_hash TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0),
- created_at_utc TEXT NOT NULL,updated_at_utc TEXT NOT NULL
-, system_admin INTEGER NOT NULL DEFAULT 0 CHECK(system_admin IN (0,1))) STRICT;
+CREATE TABLE "users" (
+ id TEXT PRIMARY KEY NOT NULL,
+ username TEXT NOT NULL UNIQUE,
+ name TEXT NOT NULL,
+ role TEXT NOT NULL CHECK(role IN ('SELLER','SUPERVISOR','OWNER','CONSULTANT')),
+ active INTEGER NOT NULL CHECK(active IN (0,1)),
+ password_hash TEXT NOT NULL,
+ revision INTEGER NOT NULL CHECK(revision>0),
+ created_at_utc TEXT NOT NULL,
+ updated_at_utc TEXT NOT NULL,
+ system_admin INTEGER NOT NULL DEFAULT 0 CHECK(system_admin IN (0,1)),
+ start_module TEXT,
+ business_unit_id TEXT REFERENCES business_units(id) ON DELETE RESTRICT,
+ CHECK(system_admin=0 OR role='OWNER')
+) STRICT;
 ```
 
 ## weekly-snapshots
@@ -5241,29 +6645,6 @@ CREATE TABLE weekly_snapshots (
 ) STRICT;
 ```
 
-## workspace-preferences
-
-Nombre SQL: `workspace_preferences`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| user_id | TEXT | Sí | — | 1 |
-| start_module | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `user_id` → `users.id`; al actualizar: NO ACTION; al borrar: CASCADE.
-
-**Índices**
-
-- `sqlite_autoindex_workspace_preferences_1`: único; columnas: user_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE workspace_preferences(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,start_module TEXT NOT NULL) STRICT;
-```
-
 ## Secuencia de migraciones
 
 | Versión | Primera sentencia (orientación) |
@@ -5291,12 +6672,46 @@ CREATE TABLE workspace_preferences(user_id TEXT PRIMARY KEY REFERENCES users(id)
 | 21 | CREATE TABLE customers (   id TEXT PRIMARY KEY NOT NULL,   name TEXT NOT NULL CHECK(length(name) BETWEEN 2 AND 140),   search_name TEXT NOT NULL,   ph |
 | 22 | CREATE TABLE locations (   id TEXT PRIMARY KEY NOT NULL,   name TEXT NOT NULL COLLATE NOCASE UNIQUE,   code TEXT NOT NULL COLLATE NOCASE UNIQUE,   act |
 | 23 | CREATE INDEX stock_transfers_from_status ON stock_transfers(from_location_id,status) |
-| 24 | CREATE TABLE saved_views (  id TEXT PRIMARY KEY NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,  module TEXT NOT NULL,name TE |
+| 24 | CREATE TABLE saved_views (  id TEXT PRIMARY KEY NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,  module TEXT NOT NULL,name TEXT |
 | 25 | CREATE TABLE replenishment_calendars (   location_id TEXT PRIMARY KEY REFERENCES locations(id), revision INTEGER NOT NULL CHECK(revision>0),   weekday |
 | 26 | CREATE TABLE commercial_price_reviews (  id TEXT PRIMARY KEY, operation_key TEXT NOT NULL, product_id TEXT NOT NULL REFERENCES products(id),  price_ce |
 | 27 | CREATE TABLE control_count_sessions (  id TEXT PRIMARY KEY NOT NULL, location_id TEXT NOT NULL REFERENCES locations(id), category_id TEXT,  revision I |
 | 28 | ALTER TABLE customer_receivables ADD COLUMN due_on TEXT |
 | 29 | CREATE TABLE weekly_snapshots (  id TEXT PRIMARY KEY, week_start TEXT NOT NULL, version INTEGER NOT NULL,  operation_key TEXT UNIQUE, generated_at_utc |
+| 30 | CREATE INDEX commercial_events_product_version ON commercial_price_events(product_id,id DESC) |
+| 31 | ALTER TABLE users ADD COLUMN start_module TEXT |
+| 32 | ALTER TABLE products ADD COLUMN cost_method TEXT CHECK(cost_method IN ('WEIGHTED_AVERAGE','REFERENCE')) |
+| 33 | PRAGMA legacy_alter_table=ON |
+| 34 | PRAGMA legacy_alter_table=ON |
+| 35 | PRAGMA legacy_alter_table=ON |
+| 36 | INSERT INTO business_features(feature_key,enabled,updated_at_utc) VALUES  ('DELIVERY_NOTES_SALES',0,strftime('%Y-%m-%dT%H:%M:%fZ','now')),  ('DELIVERY |
+| 37 | INSERT INTO business_features(feature_key,enabled,updated_at_utc) VALUES ('PREPARED_ORDERS',0,strftime('%Y-%m-%dT%H:%M:%fZ','now')) |
+| 38 | CREATE TABLE business_units (  id TEXT PRIMARY KEY NOT NULL,  name TEXT NOT NULL CHECK(length(name) BETWEEN 2 AND 100),  secondary INTEGER NOT NULL UN |
+| 39 | CREATE TABLE expenses (   id TEXT PRIMARY KEY NOT NULL,   operation_key TEXT NOT NULL UNIQUE,   payload_hash TEXT NOT NULL,   business_date TEXT NOT N |
+| 40 | ALTER TABLE business_features ADD COLUMN mode TEXT NOT NULL DEFAULT 'OFF' CHECK(mode IN ('ACTIVE','CLOSING','OFF')) |
+| 41 | PRAGMA legacy_alter_table=ON |
+| 42 | ALTER TABLE lot_movements ADD COLUMN location_id TEXT REFERENCES locations(id) ON DELETE RESTRICT |
+| 43 | ALTER TABLE account_payments ADD COLUMN refund_operation_key TEXT |
+| 44 | ALTER TABLE expenses ADD COLUMN due_on TEXT |
+| 45 | ALTER TABLE purchases ADD COLUMN receipt_only INTEGER NOT NULL DEFAULT 0 CHECK(receipt_only IN (0,1)) |
+| 47 | ALTER TABLE import_batches ADD COLUMN opening_total_rows INTEGER   CHECK(opening_total_rows IS NULL OR (opening_total_rows > 0 AND rows_applied <= ope |
+| 48 | PRAGMA legacy_alter_table=ON |
+| 49 | CREATE TABLE commercial_documents (  id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('QUOTE','ORDER')),  status TEXT NOT NULL CHECK(status IN ( |
+| 50 | ALTER TABLE account_payments ADD COLUMN is_advance INTEGER NOT NULL DEFAULT 0 CHECK(is_advance IN (0,1)) |
+| 51 | CREATE TABLE supplier_returns (  id TEXT PRIMARY KEY NOT NULL,  supplier_id TEXT NOT NULL REFERENCES parties(id) ON DELETE RESTRICT,  status TEXT NOT  |
+| 52 | CREATE TABLE product_presentations (   id TEXT PRIMARY KEY NOT NULL,   product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,   name TEX |
+| 53 | CREATE TABLE fund_accounts (   id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),   opening_d |
+| 54 | CREATE TABLE commercial_plan (   id INTEGER PRIMARY KEY CHECK(id=1),   plan TEXT NOT NULL CHECK(plan IN ('LEGACY','NEGRA','NACAR','DORADA')),   revisi |
+| 55 | ALTER TABLE locations ADD COLUMN kind TEXT NOT NULL DEFAULT 'STORE' CHECK(kind IN ('STORE','WAREHOUSE')) |
+| 56 | CREATE TABLE replenishment_receipt_observations (   id TEXT PRIMARY KEY,   line_id TEXT NOT NULL REFERENCES replenishment_order_lines(id),   quantity_ |
+| 57 | ALTER TABLE commercial_documents ADD COLUMN customer_reference TEXT |
+| 58 | CREATE TABLE supplier_quotations (       order_id TEXT PRIMARY KEY REFERENCES replenishment_orders(id),       supplier_id TEXT NOT NULL REFERENCES par |
+| 59 | CREATE TABLE fiscal_profiles(unit_id TEXT PRIMARY KEY REFERENCES business_units(id), config TEXT NOT NULL CHECK(json_valid(config))) STRICT |
+| 60 | ALTER TABLE commercial_documents ADD COLUMN is_orc INTEGER NOT NULL DEFAULT 0 CHECK(is_orc IN(0,1)) |
+| 61 | CREATE TABLE collection_numbers (   number INTEGER PRIMARY KEY,   payment_id TEXT NOT NULL UNIQUE REFERENCES account_payments(id) ON DELETE RESTRICT ) |
+| 62 | ALTER TABLE commercial_documents ADD COLUMN selling_unit_id TEXT REFERENCES business_units(id) |
+| 63 | ALTER TABLE products ADD COLUMN vat_rate_id INTEGER CHECK(vat_rate_id IN (3,4,5,6,8,9)) |
+| 64 | CREATE INDEX sales_fiscal_sources ON sales(business_unit_id, created_at_utc DESC, id DESC) WHERE status IN ('CONFIRMED','COMPLETED') AND total_cents>0 |
 
 
 ---
@@ -5305,7 +6720,7 @@ CREATE TABLE workspace_preferences(user_id TEXT PRIMARY KEY REFERENCES users(id)
 
 # Referencia de rutas, permisos, filtros y contratos
 
-Referencia generada desde el código del repositorio. Corte documental: 9 de octubre de 2026. Esquema 29. No contiene datos del comercio.
+Referencia generada desde el código del repositorio. Corte documental: 6 de diciembre de 2026. Esquema 64. No contiene datos del comercio.
 
 ## Interpretación
 
@@ -5313,127 +6728,234 @@ La tabla de permisos describe el conjunto base. El servicio también controla pr
 
 ## Matriz base de permisos
 
-| Operación | Vendedor | Supervisor | Jefe | Administrador |
-|---|---|---|---|---|
-| `audit.list` | — | Sí | Sí | Sí |
-| `auth.changePassword` | Sí | Sí | Sí | Sí |
-| `auth.logout` | Sí | Sí | Sí | Sí |
-| `auth.status` | Sí | Sí | Sí | Sí |
-| `auth.unlockUser` | — | — | Sí | Sí |
-| `backup.create` | — | — | Sí | Sí |
-| `backup.restore` | — | — | Sí | Sí |
-| `cash.close` | Sí | Sí | Sí | Sí |
-| `cash.current` | Sí | Sí | Sí | Sí |
-| `cash.movement` | Sí | Sí | Sí | Sí |
-| `cash.open` | Sí | Sí | Sí | Sí |
-| `checkout.cancelDraft` | Sí | Sí | Sí | Sí |
-| `checkout.getDraft` | Sí | Sí | Sí | Sí |
-| `checkout.saveDraft` | Sí | Sí | Sí | Sí |
-| `control.execute` | — | Sí | Sí | Sí |
-| `costs.get` | — | Sí | Sí | Sí |
-| `costs.setReference` | — | Sí | Sí | Sí |
-| `customerAccounts.collect` | — | Sí | Sí | Sí |
-| `customerAccounts.detail` | — | Sí | Sí | Sí |
-| `customers.get` | Sí | Sí | Sí | Sí |
-| `customers.save` | Sí | Sí | Sí | Sí |
-| `customers.search` | Sí | Sí | Sí | Sí |
-| `customers.setActive` | — | Sí | Sí | Sí |
-| `customers.setCredit` | — | — | Sí | Sí |
-| `dashboard.compare` | — | — | Sí | Sí |
-| `dashboard.monthly` | — | — | Sí | Sí |
-| `exports.products` | — | — | Sí | Sí |
-| `exports.purchases` | — | — | Sí | Sí |
-| `exports.sale-items` | — | — | Sí | Sí |
-| `exports.sales` | — | — | Sí | Sí |
-| `exports.shifts` | — | — | Sí | Sí |
-| `exports.stock` | — | — | Sí | Sí |
-| `locations.assignTerminal` | — | — | Sí | Sí |
-| `locations.inventory` | — | Sí | Sí | Sí |
-| `locations.list` | — | Sí | Sí | Sí |
-| `locations.save` | — | — | Sí | Sí |
-| `locations.summary` | — | — | Sí | Sí |
-| `lots.enable` | — | Sí | Sí | Sí |
-| `lots.reconcile` | — | Sí | Sí | Sí |
-| `lots.setBlocked` | — | Sí | Sí | Sí |
-| `lots.status` | — | Sí | Sí | Sí |
-| `notifications.list` | — | Sí | Sí | Sí |
-| `notifications.markRead` | — | Sí | Sí | Sí |
-| `pricing.confirm` | — | — | Sí | Sí |
-| `pricing.preview` | — | — | Sí | Sí |
-| `products.applyImport` | — | Sí | Sí | Sí |
-| `products.createLabel` | — | Sí | Sí | Sí |
-| `products.findByBarcode` | Sí | Sí | Sí | Sí |
-| `products.get` | Sí | Sí | Sí | Sí |
-| `products.labels` | — | Sí | Sí | Sí |
-| `products.markLabelPrinted` | — | Sí | Sí | Sí |
-| `products.previewImport` | — | Sí | Sí | Sí |
-| `products.proposeInternalBarcode` | — | Sí | Sí | Sí |
-| `products.save` | — | Sí | Sí | Sí |
-| `products.saveBrand` | — | Sí | Sí | Sí |
-| `products.saveCategory` | — | Sí | Sí | Sí |
-| `products.search` | Sí | Sí | Sí | Sí |
-| `products.setActive` | — | Sí | Sí | Sí |
-| `products.taxonomy` | — | Sí | Sí | Sí |
-| `promotions.get` | — | — | Sí | Sí |
-| `promotions.list` | — | — | Sí | Sí |
-| `promotions.save` | — | — | Sí | Sí |
-| `purchases.cancelDraft` | — | Sí | Sí | Sí |
-| `purchases.detail` | — | Sí | Sí | Sí |
-| `purchases.findByReceiptKey` | — | Sí | Sí | Sí |
-| `purchases.getDraft` | — | Sí | Sí | Sí |
-| `purchases.lastCost` | — | Sí | Sí | Sí |
-| `purchases.list` | — | Sí | Sí | Sí |
-| `purchases.previewVoid` | — | Sí | Sí | Sí |
-| `purchases.receive` | — | Sí | Sí | Sí |
-| `purchases.saveDraft` | — | Sí | Sí | Sí |
-| `purchases.void` | — | Sí | Sí | Sí |
-| `receipts.create` | Sí | Sí | Sí | Sí |
-| `receipts.list` | — | Sí | Sí | Sí |
-| `receipts.markPrinted` | Sí | Sí | Sí | Sí |
-| `sales.complete` | Sí | Sí | Sí | Sí |
-| `sales.detail` | Sí | Sí | Sí | Sí |
-| `sales.findByCheckoutKey` | Sí | Sí | Sí | Sí |
-| `sales.list` | — | Sí | Sí | Sí |
-| `sales.previewReturn` | — | Sí | Sí | Sí |
-| `sales.previewVoid` | — | Sí | Sí | Sí |
-| `sales.quote` | Sí | Sí | Sí | Sí |
-| `sales.return` | — | Sí | Sí | Sí |
-| `sales.returns` | — | Sí | Sí | Sí |
-| `sales.void` | — | Sí | Sí | Sí |
-| `settings.features.get` | Sí | Sí | Sí | Sí |
-| `settings.features.save` | — | — | Sí | Sí |
-| `settings.get` | Sí | Sí | Sí | Sí |
-| `settings.save` | — | — | Sí | Sí |
-| `shifts.details` | Sí | Sí | Sí | Sí |
-| `shifts.list` | — | Sí | Sí | Sí |
-| `stock.count` | — | Sí | Sí | Sí |
-| `stock.get` | — | Sí | Sí | Sí |
-| `stock.listLow` | — | Sí | Sí | Sí |
-| `stock.movements` | — | Sí | Sí | Sí |
-| `stock.opening` | — | Sí | Sí | Sí |
-| `stock.operation` | — | Sí | Sí | Sí |
-| `stock.record` | — | Sí | Sí | Sí |
-| `stock.search` | — | Sí | Sí | Sí |
-| `supplierAccounts.detail` | — | Sí | Sí | Sí |
-| `supplierAccounts.pay` | — | Sí | Sí | Sí |
-| `suppliers.get` | — | Sí | Sí | Sí |
-| `suppliers.save` | — | Sí | Sí | Sí |
-| `suppliers.search` | — | Sí | Sí | Sí |
-| `suppliers.setActive` | — | Sí | Sí | Sí |
-| `terminals.active` | Sí | Sí | Sí | Sí |
-| `terminals.list` | — | — | Sí | Sí |
-| `terminals.save` | — | — | Sí | Sí |
-| `transfers.cancel` | — | Sí | Sí | Sí |
-| `transfers.detail` | — | Sí | Sí | Sí |
-| `transfers.dispatch` | — | Sí | Sí | Sí |
-| `transfers.list` | — | Sí | Sí | Sí |
-| `transfers.receive` | — | Sí | Sí | Sí |
-| `users.list` | — | — | Sí | Sí |
-| `users.save` | — | — | Sí | Sí |
+| Operación | Vendedor | Supervisor | Jefe | Administrador | Contador (consulta) |
+|---|---|---|---|---|---|
+| `audit.list` | — | Sí | Sí | Sí | — |
+| `auth.changePassword` | Sí | Sí | Sí | Sí | Sí |
+| `auth.logout` | Sí | Sí | Sí | Sí | Sí |
+| `auth.status` | Sí | Sí | Sí | Sí | Sí |
+| `auth.unlockUser` | — | — | Sí | Sí | — |
+| `backup.create` | — | — | Sí | Sí | — |
+| `backup.restore` | — | — | Sí | Sí | — |
+| `businessUnits.rename` | — | — | Sí | Sí | — |
+| `businessUnits.status` | Sí | Sí | Sí | Sí | — |
+| `cash.close` | Sí | Sí | Sí | Sí | — |
+| `cash.current` | Sí | Sí | Sí | Sí | — |
+| `cash.movement` | Sí | Sí | Sí | Sí | — |
+| `cash.open` | Sí | Sí | Sí | Sí | — |
+| `checkout.cancelDraft` | Sí | Sí | Sí | Sí | — |
+| `checkout.getDraft` | Sí | Sí | Sí | Sí | — |
+| `checkout.saveDraft` | Sí | Sí | Sí | Sí | — |
+| `commercialOrders.cancel` | — | Sí | Sí | Sí | — |
+| `commercialOrders.confirm` | — | Sí | Sí | Sí | — |
+| `commercialOrders.convert` | — | Sí | Sí | Sí | — |
+| `commercialOrders.create` | — | Sí | Sí | Sí | — |
+| `commercialOrders.deliver` | — | Sí | Sí | Sí | — |
+| `commercialOrders.detail` | — | Sí | Sí | Sí | — |
+| `commercialOrders.list` | — | Sí | Sí | Sí | — |
+| `commercialOrders.locations` | — | Sí | Sí | Sí | — |
+| `commercialOrders.reduceLine` | — | Sí | Sí | Sí | — |
+| `commercialOrders.release` | — | Sí | Sí | Sí | — |
+| `commercialOrders.reserve` | — | Sí | Sí | Sí | — |
+| `commercialOrders.sources` | — | Sí | Sí | Sí | — |
+| `commercialQuotes.accept` | — | Sí | Sí | Sí | — |
+| `commercialQuotes.create` | — | Sí | Sí | Sí | — |
+| `commercialQuotes.detail` | — | Sí | Sí | Sí | — |
+| `commercialQuotes.list` | — | Sí | Sí | Sí | — |
+| `commercialQuotes.newVersion` | — | Sí | Sí | Sí | — |
+| `commercialQuotes.transition` | — | Sí | Sí | Sí | — |
+| `control.execute` | — | Sí | Sí | Sí | — |
+| `costs.get` | — | Sí | Sí | Sí | — |
+| `costs.setReference` | — | Sí | Sí | Sí | — |
+| `customerAccounts.collect` | — | Sí | Sí | Sí | — |
+| `customerAccounts.detail` | — | Sí | Sí | Sí | Sí |
+| `customerAccounts.register` | — | Sí | Sí | Sí | — |
+| `customerAdvances.apply` | — | — | Sí | Sí | — |
+| `customerAdvances.history` | — | — | Sí | Sí | — |
+| `customerAdvances.list` | — | — | Sí | Sí | — |
+| `customerAdvances.receive` | — | — | Sí | Sí | — |
+| `customerAdvances.refund` | — | — | Sí | Sí | — |
+| `customerAdvances.reverse` | — | — | Sí | Sí | — |
+| `customerAdvances.summary` | — | — | Sí | Sí | — |
+| `customers.get` | Sí | Sí | Sí | Sí | Sí |
+| `customers.save` | Sí | Sí | Sí | Sí | — |
+| `customers.search` | Sí | Sí | Sí | Sí | Sí |
+| `customers.setActive` | — | Sí | Sí | Sí | — |
+| `customers.setCredit` | — | — | Sí | Sí | — |
+| `dashboard.compare` | — | — | Sí | Sí | Sí |
+| `dashboard.monthly` | — | — | Sí | Sí | Sí |
+| `deliveryNotes.cancel` | — | Sí | Sí | Sí | — |
+| `deliveryNotes.create` | — | Sí | Sí | Sí | — |
+| `deliveryNotes.deliver` | — | Sí | Sí | Sí | — |
+| `deliveryNotes.detail` | — | Sí | Sí | Sí | — |
+| `deliveryNotes.list` | — | Sí | Sí | Sí | — |
+| `deliveryNotes.sources` | — | Sí | Sí | Sí | — |
+| `expenses.categories` | — | — | Sí | Sí | Sí |
+| `expenses.list` | — | — | Sí | Sí | Sí |
+| `expenses.pay` | — | — | Sí | Sí | — |
+| `expenses.payments` | — | — | Sí | Sí | Sí |
+| `expenses.post` | — | — | Sí | Sí | — |
+| `expenses.refundPayment` | — | — | Sí | Sí | — |
+| `expenses.reverse` | — | — | Sí | Sí | — |
+| `expenses.saveCategories` | — | — | Sí | Sí | — |
+| `exports.products` | — | — | Sí | Sí | — |
+| `exports.purchases` | — | — | Sí | Sí | Sí |
+| `exports.sale-items` | — | — | Sí | Sí | Sí |
+| `exports.sales` | — | — | Sí | Sí | Sí |
+| `exports.shifts` | — | — | Sí | Sí | — |
+| `exports.stock` | — | — | Sí | Sí | — |
+| `funds.accounts` | — | — | Sí | Sí | — |
+| `funds.charge` | — | — | Sí | Sí | — |
+| `funds.depositFromCash` | — | — | Sí | Sí | — |
+| `funds.linkPayment` | — | — | Sí | Sí | — |
+| `funds.movements` | — | — | Sí | Sí | — |
+| `funds.open` | — | — | Sí | Sí | — |
+| `funds.paymentAccounts` | — | Sí | Sí | Sí | — |
+| `funds.reconcile` | — | — | Sí | Sí | — |
+| `funds.record` | — | — | Sí | Sí | — |
+| `funds.refundCharge` | — | — | Sí | Sí | — |
+| `funds.transfer` | — | — | Sí | Sí | — |
+| `funds.unlinkedPayments` | — | — | Sí | Sí | — |
+| `funds.unreconcile` | — | — | Sí | Sí | — |
+| `installments.list` | — | — | Sí | Sí | — |
+| `installments.schedule` | — | — | Sí | Sí | — |
+| `locations.assignTerminal` | — | — | Sí | Sí | — |
+| `locations.inventory` | — | Sí | Sí | Sí | — |
+| `locations.list` | — | Sí | Sí | Sí | — |
+| `locations.save` | — | — | Sí | Sí | — |
+| `locations.summary` | — | — | Sí | Sí | — |
+| `lots.enable` | — | Sí | Sí | Sí | — |
+| `lots.reconcile` | — | Sí | Sí | Sí | — |
+| `lots.setBlocked` | — | Sí | Sí | Sí | — |
+| `lots.status` | — | Sí | Sí | Sí | — |
+| `lots.trace` | — | Sí | Sí | Sí | — |
+| `notifications.list` | — | Sí | Sí | Sí | — |
+| `notifications.markRead` | — | Sí | Sí | Sí | — |
+| `periodLocks.close` | — | — | Sí | Sí | — |
+| `periodLocks.reopen` | — | — | Sí | Sí | — |
+| `periodLocks.status` | — | — | Sí | Sí | — |
+| `preparedOrders.byNumber` | Sí | Sí | Sí | Sí | — |
+| `preparedOrders.cancel` | Sí | Sí | Sí | Sí | — |
+| `preparedOrders.create` | Sí | Sí | Sí | Sí | — |
+| `preparedOrders.list` | Sí | Sí | Sí | Sí | — |
+| `presentations.list` | — | — | Sí | Sí | — |
+| `presentations.save` | — | — | Sí | Sí | — |
+| `priceLists.assign` | — | — | Sí | Sí | — |
+| `priceLists.detail` | — | — | Sí | Sí | — |
+| `priceLists.list` | — | — | Sí | Sí | — |
+| `priceLists.save` | — | — | Sí | Sí | — |
+| `pricing.confirm` | — | — | Sí | Sí | — |
+| `pricing.preview` | — | — | Sí | Sí | — |
+| `products.applyImport` | — | Sí | Sí | Sí | — |
+| `products.createLabel` | — | Sí | Sí | Sí | — |
+| `products.findByBarcode` | Sí | Sí | Sí | Sí | — |
+| `products.get` | Sí | Sí | Sí | Sí | — |
+| `products.labels` | — | Sí | Sí | Sí | — |
+| `products.markLabelPrinted` | — | Sí | Sí | Sí | — |
+| `products.previewImport` | — | Sí | Sí | Sí | — |
+| `products.proposeInternalBarcode` | — | Sí | Sí | Sí | — |
+| `products.save` | — | Sí | Sí | Sí | — |
+| `products.saveBrand` | — | Sí | Sí | Sí | — |
+| `products.saveCategory` | — | Sí | Sí | Sí | — |
+| `products.search` | Sí | Sí | Sí | Sí | — |
+| `products.setActive` | — | Sí | Sí | Sí | — |
+| `products.taxonomy` | — | Sí | Sí | Sí | — |
+| `promotions.get` | — | — | Sí | Sí | — |
+| `promotions.list` | — | — | Sí | Sí | — |
+| `promotions.save` | — | — | Sí | Sí | — |
+| `purchases.cancelDraft` | — | Sí | Sí | Sí | — |
+| `purchases.detail` | — | Sí | Sí | Sí | Sí |
+| `purchases.findByReceiptKey` | — | Sí | Sí | Sí | — |
+| `purchases.getDraft` | — | Sí | Sí | Sí | — |
+| `purchases.lastCost` | — | Sí | Sí | Sí | — |
+| `purchases.list` | — | Sí | Sí | Sí | Sí |
+| `purchases.previewVoid` | — | Sí | Sí | Sí | — |
+| `purchases.receive` | — | Sí | Sí | Sí | — |
+| `purchases.saveDraft` | — | Sí | Sí | Sí | — |
+| `purchases.void` | — | Sí | Sí | Sí | — |
+| `receipts.create` | Sí | Sí | Sí | Sí | — |
+| `receipts.list` | — | Sí | Sí | Sí | — |
+| `receipts.markPrinted` | Sí | Sí | Sí | Sí | — |
+| `sales.complete` | Sí | Sí | Sí | Sí | — |
+| `sales.detail` | Sí | Sí | Sí | Sí | Sí |
+| `sales.findByCheckoutKey` | Sí | Sí | Sí | Sí | — |
+| `sales.list` | — | Sí | Sí | Sí | Sí |
+| `sales.previewReturn` | — | Sí | Sí | Sí | — |
+| `sales.previewVoid` | — | Sí | Sí | Sí | — |
+| `sales.quote` | Sí | Sí | Sí | Sí | — |
+| `sales.return` | — | Sí | Sí | Sí | — |
+| `sales.returns` | — | Sí | Sí | Sí | — |
+| `sales.void` | — | Sí | Sí | Sí | — |
+| `settings.features.get` | Sí | Sí | Sí | Sí | Sí |
+| `settings.features.preview` | — | — | Sí | Sí | — |
+| `settings.features.save` | — | — | Sí | Sí | — |
+| `settings.get` | Sí | Sí | Sí | Sí | — |
+| `settings.save` | — | — | Sí | Sí | — |
+| `shifts.details` | Sí | Sí | Sí | Sí | — |
+| `shifts.list` | — | Sí | Sí | Sí | — |
+| `stock.count` | — | Sí | Sí | Sí | — |
+| `stock.get` | — | Sí | Sí | Sí | — |
+| `stock.listLow` | — | Sí | Sí | Sí | — |
+| `stock.movements` | — | Sí | Sí | Sí | — |
+| `stock.opening` | — | Sí | Sí | Sí | — |
+| `stock.operation` | — | Sí | Sí | Sí | — |
+| `stock.record` | — | Sí | Sí | Sí | — |
+| `stock.search` | — | Sí | Sí | Sí | — |
+| `supplierAccounts.detail` | — | Sí | Sí | Sí | Sí |
+| `supplierAccounts.pay` | — | Sí | Sí | Sí | — |
+| `supplierAdvances.apply` | — | — | Sí | Sí | — |
+| `supplierAdvances.history` | — | — | Sí | Sí | — |
+| `supplierAdvances.list` | — | — | Sí | Sí | — |
+| `supplierAdvances.receive` | — | — | Sí | Sí | — |
+| `supplierAdvances.refund` | — | — | Sí | Sí | — |
+| `supplierAdvances.reverse` | — | — | Sí | Sí | — |
+| `supplierAdvances.summary` | — | — | Sí | Sí | — |
+| `supplierInvoices.costReview` | — | — | Sí | Sí | — |
+| `supplierInvoices.create` | — | — | Sí | Sí | — |
+| `supplierInvoices.detail` | — | — | Sí | Sí | — |
+| `supplierInvoices.inventoryGroup` | — | — | Sí | Sí | — |
+| `supplierInvoices.inventoryValuation` | — | — | Sí | Sí | — |
+| `supplierInvoices.list` | — | — | Sí | Sí | — |
+| `supplierInvoices.match` | — | — | Sí | Sí | — |
+| `supplierInvoices.pendingInventoryGroup` | — | — | Sí | Sí | — |
+| `supplierInvoices.periodAdjustment` | — | — | Sí | Sí | — |
+| `supplierInvoices.receive` | — | — | Sí | Sí | — |
+| `supplierInvoices.reverse` | — | — | Sí | Sí | — |
+| `supplierReturns.applyCreditBalance` | — | — | Sí | Sí | — |
+| `supplierReturns.cancel` | — | — | Sí | Sí | — |
+| `supplierReturns.create` | — | — | Sí | Sí | — |
+| `supplierReturns.credit` | — | — | Sí | Sí | — |
+| `supplierReturns.creditBalance` | — | — | Sí | Sí | — |
+| `supplierReturns.creditHistory` | — | — | Sí | Sí | — |
+| `supplierReturns.detail` | — | — | Sí | Sí | — |
+| `supplierReturns.list` | — | — | Sí | Sí | — |
+| `supplierReturns.locations` | — | — | Sí | Sí | — |
+| `supplierReturns.nonfinancial` | — | — | Sí | Sí | — |
+| `supplierReturns.replacement` | — | — | Sí | Sí | — |
+| `supplierReturns.returnPhysical` | — | — | Sí | Sí | — |
+| `supplierReturns.reverseCreditApplication` | — | — | Sí | Sí | — |
+| `supplierReturns.send` | — | — | Sí | Sí | — |
+| `suppliers.get` | — | Sí | Sí | Sí | Sí |
+| `suppliers.save` | — | Sí | Sí | Sí | — |
+| `suppliers.search` | — | Sí | Sí | Sí | Sí |
+| `suppliers.setActive` | — | Sí | Sí | Sí | — |
+| `terminals.active` | Sí | Sí | Sí | Sí | — |
+| `terminals.list` | — | — | Sí | Sí | — |
+| `terminals.save` | — | — | Sí | Sí | — |
+| `transfers.cancel` | — | Sí | Sí | Sí | — |
+| `transfers.closeRequest` | — | Sí | Sí | Sí | — |
+| `transfers.detail` | — | Sí | Sí | Sí | — |
+| `transfers.dispatch` | — | Sí | Sí | Sí | — |
+| `transfers.list` | — | Sí | Sí | Sí | — |
+| `transfers.receive` | — | Sí | Sí | Sí | — |
+| `transfers.request` | — | Sí | Sí | Sí | — |
+| `transfers.requests` | — | Sí | Sí | Sí | — |
+| `users.list` | — | — | Sí | Sí | — |
+| `users.save` | — | — | Sí | Sí | — |
 
-## Rutas HTTP (125)
+## Rutas HTTP (246)
 
-Fuente: [src/server/app.ts](../../src/server/app.ts). Incluye rutas literales y las dos familias registradas mediante bucles. Los archivos estáticos se sirven por separado.
+Fuente: [src/server/app.ts](../../src/server/app.ts). Incluye rutas literales y familias registradas mediante bucles. Los archivos estáticos se sirven por separado.
 
 | Método | Ruta | Operación ejecutada |
 |---|---|---|
@@ -5451,6 +6973,8 @@ Fuente: [src/server/app.ts](../../src/server/app.ts). Incluye rutas literales y 
 | POST | `/api/v1/backups/restore` | `backups.restore` |
 | POST | `/api/v1/backups/upload` | `backups.upload` |
 | GET | `/api/v1/barcodes/:barcode` | `products.findByBarcode` |
+| GET | `/api/v1/business-units` | `businessUnits.status` |
+| POST | `/api/v1/business-units/rename` | `businessUnits.rename` |
 | POST | `/api/v1/cash/close` | `cash.close` |
 | GET | `/api/v1/cash/current` | `cash.current` |
 | GET | `/api/v1/cash/detail` | `shifts.details` |
@@ -5461,9 +6985,36 @@ Fuente: [src/server/app.ts](../../src/server/app.ts). Incluye rutas literales y 
 | POST | `/api/v1/checkout/cancel` | `checkout.cancelDraft` |
 | GET | `/api/v1/checkout/draft` | `checkout.getDraft` |
 | PUT | `/api/v1/checkout/draft` | `checkout.saveDraft` |
+| GET | `/api/v1/commercial-orders` | `commercialOrders.list` |
+| POST | `/api/v1/commercial-orders` | `commercialOrders.create` |
+| GET | `/api/v1/commercial-orders/:id` | `commercialOrders.detail` |
+| POST | `/api/v1/commercial-orders/cancel` | `commercialOrders.cancel` |
+| POST | `/api/v1/commercial-orders/confirm` | `commercialOrders.confirm` |
+| POST | `/api/v1/commercial-orders/convert` | `commercialOrders.convert` |
+| POST | `/api/v1/commercial-orders/deliver` | `commercialOrders.deliver` |
+| GET | `/api/v1/commercial-orders/locations` | `commercialOrders.locations` |
+| POST | `/api/v1/commercial-orders/reduce-line` | `commercialOrders.reduceLine` |
+| POST | `/api/v1/commercial-orders/release` | `commercialOrders.release` |
+| POST | `/api/v1/commercial-orders/reserve` | `commercialOrders.reserve` |
+| POST | `/api/v1/commercial-orders/sources` | `commercialOrders.sources` |
+| GET | `/api/v1/commercial-quotes` | `commercialQuotes.list` |
+| POST | `/api/v1/commercial-quotes` | `commercialQuotes.create` |
+| GET | `/api/v1/commercial-quotes/:id` | `commercialQuotes.detail` |
+| POST | `/api/v1/commercial-quotes/accept` | `commercialQuotes.accept` |
+| POST | `/api/v1/commercial-quotes/new-version` | `commercialQuotes.newVersion` |
+| POST | `/api/v1/commercial-quotes/transition` | `commercialQuotes.transition` |
 | POST | `/api/v1/control` | `control.execute` |
 | POST | `/api/v1/control/export` | `control.export` |
+| POST | `/api/v1/control/export-preview` | `control.exportPreview` |
+| POST | `/api/v1/customer-advances/apply` | `customerAdvances.apply` |
+| POST | `/api/v1/customer-advances/history` | `customerAdvances.history` |
+| POST | `/api/v1/customer-advances/list` | `customerAdvances.list` |
+| POST | `/api/v1/customer-advances/receive` | `customerAdvances.receive` |
+| POST | `/api/v1/customer-advances/refund` | `customerAdvances.refund` |
+| POST | `/api/v1/customer-advances/reverse` | `customerAdvances.reverse` |
+| POST | `/api/v1/customer-advances/summary` | `customerAdvances.summary` |
 | POST | `/api/v1/customer-collections` | `customerAccounts.collect` |
+| POST | `/api/v1/customer-collections/list` | `customerAccounts.register` |
 | GET | `/api/v1/customers` | `customers.search` |
 | POST | `/api/v1/customers` | `customers.save` |
 | GET | `/api/v1/customers/:id` | `customers.get` |
@@ -5472,22 +7023,78 @@ Fuente: [src/server/app.ts](../../src/server/app.ts). Incluye rutas literales y 
 | POST | `/api/v1/customers/credit` | `customers.setCredit` |
 | GET | `/api/v1/dashboard/comparison` | `dashboard.compare` |
 | GET | `/api/v1/dashboard/monthly` | `dashboard.monthly` |
+| GET | `/api/v1/delivery-notes` | `deliveryNotes.list` |
+| POST | `/api/v1/delivery-notes` | `deliveryNotes.create` |
+| GET | `/api/v1/delivery-notes/:id` | `deliveryNotes.detail` |
+| POST | `/api/v1/delivery-notes/cancel` | `deliveryNotes.cancel` |
+| POST | `/api/v1/delivery-notes/deliver` | `deliveryNotes.deliver` |
+| GET | `/api/v1/delivery-notes/sources` | `deliveryNotes.sources` |
+| GET | `/api/v1/expenses` | `expenses.list` |
+| POST | `/api/v1/expenses` | `expenses.post` |
+| GET | `/api/v1/expenses/categories` | `expenses.categories` |
+| PUT | `/api/v1/expenses/categories` | `expenses.saveCategories` |
+| POST | `/api/v1/expenses/pay` | `expenses.pay` |
+| GET | `/api/v1/expenses/payments` | `expenses.payments` |
+| POST | `/api/v1/expenses/refund-payment` | `expenses.refundPayment` |
+| POST | `/api/v1/expenses/reverse` | `expenses.reverse` |
 | POST | `/api/v1/exports/excel` | `exports.excel` |
+| POST | `/api/v1/exports/preview` | `exports.preview` |
 | GET | `/api/v1/exports/products` | `exports.products` |
 | GET | `/api/v1/exports/purchases` | `exports.purchases` |
 | GET | `/api/v1/exports/sale-items` | `exports.sale-items` |
 | GET | `/api/v1/exports/sales` | `exports.sales` |
 | GET | `/api/v1/exports/shifts` | `exports.shifts` |
 | GET | `/api/v1/exports/stock` | `exports.stock` |
+| POST | `/api/v1/fiscal/configure` | `fiscal.configure` |
+| POST | `/api/v1/fiscal/draft` | `fiscal.draft` |
+| POST | `/api/v1/fiscal/issue` | `fiscal.issue` |
+| POST | `/api/v1/fiscal/lines` | `fiscal.lines` |
+| POST | `/api/v1/fiscal/pdf` | `fiscal.pdf` |
+| POST | `/api/v1/fiscal/test` | `fiscal.test` |
+| POST | `/api/v1/fiscal/view` | `fiscal.view` |
+| POST | `/api/v1/funds/accounts/list` | `funds.accounts` |
+| POST | `/api/v1/funds/charge` | `funds.charge` |
+| POST | `/api/v1/funds/deposit-from-cash` | `funds.depositFromCash` |
+| POST | `/api/v1/funds/link-payment` | `funds.linkPayment` |
+| POST | `/api/v1/funds/movements/list` | `funds.movements` |
+| POST | `/api/v1/funds/open` | `funds.open` |
+| POST | `/api/v1/funds/payment-accounts` | `funds.paymentAccounts` |
+| POST | `/api/v1/funds/reconcile` | `funds.reconcile` |
+| POST | `/api/v1/funds/record` | `funds.record` |
+| POST | `/api/v1/funds/refund-charge` | `funds.refundCharge` |
+| POST | `/api/v1/funds/transfer` | `funds.transfer` |
+| POST | `/api/v1/funds/unlinked-payments` | `funds.unlinkedPayments` |
+| POST | `/api/v1/funds/unreconcile` | `funds.unreconcile` |
 | GET | `/api/v1/health` | `internal.health` |
+| POST | `/api/v1/import/xlsx/preview` | `internal.xlsxPrepared` |
+| POST | `/api/v1/installments/list` | `installments.list` |
+| POST | `/api/v1/installments/schedule` | `installments.schedule` |
 | GET | `/api/v1/locations` | `locations.list` |
 | POST | `/api/v1/locations` | `locations.save` |
 | GET | `/api/v1/locations/inventory` | `locations.inventory` |
 | GET | `/api/v1/locations/summary` | `locations.summary` |
 | POST | `/api/v1/locations/terminal` | `locations.assignTerminal` |
 | POST | `/api/v1/lots/:id/status` | `lots.setBlocked` |
+| GET | `/api/v1/lots/:id/trace` | `lots.trace` |
 | GET | `/api/v1/notifications` | `notifications.list` |
 | POST | `/api/v1/notifications/read` | `notifications.markRead` |
+| POST | `/api/v1/openings/import/commit` | `control.execute` |
+| POST | `/api/v1/openings/import/preview` | `internal.openingCsv` |
+| POST | `/api/v1/parties/import/commit` | `control.execute` |
+| POST | `/api/v1/parties/import/preview` | `control.execute` |
+| POST | `/api/v1/period-locks/close` | `periodLocks.close` |
+| POST | `/api/v1/period-locks/reopen` | `periodLocks.reopen` |
+| POST | `/api/v1/period-locks/status` | `periodLocks.status` |
+| GET | `/api/v1/prepared-orders` | `preparedOrders.list` |
+| POST | `/api/v1/prepared-orders` | `preparedOrders.create` |
+| GET | `/api/v1/prepared-orders/by-number/:number` | `preparedOrders.byNumber` |
+| POST | `/api/v1/prepared-orders/cancel` | `preparedOrders.cancel` |
+| POST | `/api/v1/presentations/list` | `presentations.list` |
+| POST | `/api/v1/presentations/save` | `presentations.save` |
+| POST | `/api/v1/price-lists/assign` | `priceLists.assign` |
+| POST | `/api/v1/price-lists/detail` | `priceLists.detail` |
+| POST | `/api/v1/price-lists/list` | `priceLists.list` |
+| POST | `/api/v1/price-lists/save` | `priceLists.save` |
 | POST | `/api/v1/pricing/confirm` | `pricing.confirm` |
 | POST | `/api/v1/pricing/preview` | `pricing.preview` |
 | GET | `/api/v1/products` | `products.search` |
@@ -5538,6 +7145,7 @@ Fuente: [src/server/app.ts](../../src/server/app.ts). Incluye rutas literales y 
 | PUT | `/api/v1/settings` | `settings.save` |
 | GET | `/api/v1/settings/features` | `settings.features.get` |
 | PUT | `/api/v1/settings/features` | `settings.features.save` |
+| POST | `/api/v1/settings/features/preview` | `settings.features.preview` |
 | GET | `/api/v1/stock` | `stock.search` |
 | GET | `/api/v1/stock/:id` | `stock.get` |
 | GET | `/api/v1/stock/:id/movements` | `stock.movements` |
@@ -5546,7 +7154,39 @@ Fuente: [src/server/app.ts](../../src/server/app.ts). Incluye rutas literales y 
 | POST | `/api/v1/stock/movement` | `stock.record` |
 | POST | `/api/v1/stock/opening` | `stock.opening` |
 | GET | `/api/v1/stock/operations/:key` | `stock.operation` |
+| POST | `/api/v1/supplier-advances/apply` | `supplierAdvances.apply` |
+| POST | `/api/v1/supplier-advances/history` | `supplierAdvances.history` |
+| POST | `/api/v1/supplier-advances/list` | `supplierAdvances.list` |
+| POST | `/api/v1/supplier-advances/receive` | `supplierAdvances.receive` |
+| POST | `/api/v1/supplier-advances/refund` | `supplierAdvances.refund` |
+| POST | `/api/v1/supplier-advances/reverse` | `supplierAdvances.reverse` |
+| POST | `/api/v1/supplier-advances/summary` | `supplierAdvances.summary` |
+| GET | `/api/v1/supplier-invoices` | `supplierInvoices.list` |
+| POST | `/api/v1/supplier-invoices` | `supplierInvoices.create` |
+| POST | `/api/v1/supplier-invoices/cost-review` | `supplierInvoices.costReview` |
+| GET | `/api/v1/supplier-invoices/detail` | `supplierInvoices.detail` |
+| POST | `/api/v1/supplier-invoices/inventory-group` | `supplierInvoices.inventoryGroup` |
+| POST | `/api/v1/supplier-invoices/inventory-valuation` | `supplierInvoices.inventoryValuation` |
+| POST | `/api/v1/supplier-invoices/match` | `supplierInvoices.match` |
+| POST | `/api/v1/supplier-invoices/pending-inventory-group` | `supplierInvoices.pendingInventoryGroup` |
+| POST | `/api/v1/supplier-invoices/period-adjustment` | `supplierInvoices.periodAdjustment` |
+| POST | `/api/v1/supplier-invoices/receive` | `supplierInvoices.receive` |
+| POST | `/api/v1/supplier-invoices/reverse` | `supplierInvoices.reverse` |
 | POST | `/api/v1/supplier-payments` | `supplierAccounts.pay` |
+| GET | `/api/v1/supplier-returns` | `supplierReturns.list` |
+| POST | `/api/v1/supplier-returns` | `supplierReturns.create` |
+| POST | `/api/v1/supplier-returns/apply-credit-balance` | `supplierReturns.applyCreditBalance` |
+| POST | `/api/v1/supplier-returns/cancel` | `supplierReturns.cancel` |
+| POST | `/api/v1/supplier-returns/credit` | `supplierReturns.credit` |
+| POST | `/api/v1/supplier-returns/credit-balance` | `supplierReturns.creditBalance` |
+| GET | `/api/v1/supplier-returns/credit-history` | `supplierReturns.creditHistory` |
+| GET | `/api/v1/supplier-returns/detail` | `supplierReturns.detail` |
+| GET | `/api/v1/supplier-returns/locations` | `supplierReturns.locations` |
+| POST | `/api/v1/supplier-returns/nonfinancial` | `supplierReturns.nonfinancial` |
+| POST | `/api/v1/supplier-returns/replacement` | `supplierReturns.replacement` |
+| POST | `/api/v1/supplier-returns/return-physical` | `supplierReturns.returnPhysical` |
+| POST | `/api/v1/supplier-returns/reverse-credit-application` | `supplierReturns.reverseCreditApplication` |
+| POST | `/api/v1/supplier-returns/send` | `supplierReturns.send` |
 | GET | `/api/v1/suppliers` | `suppliers.search` |
 | POST | `/api/v1/suppliers` | `suppliers.save` |
 | GET | `/api/v1/suppliers/:id` | `suppliers.get` |
@@ -5560,6 +7200,9 @@ Fuente: [src/server/app.ts](../../src/server/app.ts). Incluye rutas literales y 
 | GET | `/api/v1/transfers/:id` | `transfers.detail` |
 | POST | `/api/v1/transfers/cancel` | `transfers.cancel` |
 | POST | `/api/v1/transfers/receive` | `transfers.receive` |
+| GET | `/api/v1/transfers/requests` | `transfers.requests` |
+| POST | `/api/v1/transfers/requests` | `transfers.request` |
+| POST | `/api/v1/transfers/requests/close` | `transfers.closeRequest` |
 | GET | `/api/v1/users` | `users.list` |
 | POST | `/api/v1/users` | `users.save` |
 
@@ -5575,7 +7218,7 @@ Dentro de un filtro múltiple se aplica OR; entre filtros, AND. No se admite com
 | `customers` | Clientes | `query`, `activeOnly` | `statuses` |
 | `suppliers` | Proveedores | `query`, `status` | `statuses` |
 | `promotions` | Promociones | `query`, `view` | `views` |
-| `sales` | Ventas | `fromDate`, `toDate`, `status` | `statuses` |
+| `sales` | Ventas | `fromDate`, `toDate`, `status`, `businessUnitId` | `statuses` |
 | `purchases` | Compras | `fromDate`, `toDate`, `status` | `statuses` |
 | `shifts` | Turnos | `fromDate`, `toDate`, `status`, `terminalId` | `statuses`, `terminalIds` |
 | `audit` | Actividad | `fromDate`, `toDate`, `operation` | `operations` |
@@ -5583,14 +7226,17 @@ Dentro de un filtro múltiple se aplica OR; entre filtros, AND. No se admite com
 | `transfers` | Traslados | `status` | `statuses` |
 | `dashboard` | Resumen mensual | `month` | — |
 | `payments` | Medios de pago | `month` | — |
-| `ranking` | Productos más vendidos | `month`, `rank` | — |
+| `ranking` | Productos más vendidos | `month`, `rank`, `topCount` | — |
 | `lowStock` | Reposición | `month` | — |
 | `profitability` | Margen bruto | `month` | — |
 | `locations` | Ubicaciones | `month` | — |
 | `comparison` | Comparación | `preset`, `from`, `to` | — |
 | `customerAccount` | Cuenta del cliente | `customerId` | — |
 | `supplierAccount` | Cuenta del proveedor | `supplierId` | — |
+| `supplierReturnPending` | Recuperos pendientes de proveedor | `supplierId` | — |
 | `movements` | Movimientos de stock | `productId`, `fromDate`, `toDate` | — |
+| `lotTrace` | Trazabilidad de lote | `lotId`, `fromDate`, `toDate`, `locationId` | `locationIds` |
+| `fundMovements` | Movimientos de fondos | `accountId` | — |
 | `saleDetail` | Detalle de venta | `saleId` | — |
 | `purchaseDetail` | Detalle de compra | `purchaseId` | — |
 
@@ -5601,19 +7247,31 @@ Dentro de un filtro múltiple se aplica OR; entre filtros, AND. No se admite com
 | Área | Acciones declaradas | Servicio |
 |---|---|---|
 | `workspace` | `applyView`, `deleteView`, `home`, `preference`, `savePreference`, `saveView`, `views` | [src/worker/control/workspace.ts](../../src/worker/control/workspace.ts) |
-| `replenishment` | `calendar`, `cancel`, `confirm`, `create`, `detail`, `export`, `list`, `locations`, `receive`, `reschedule`, `saveCalendar`, `saveProductRule`, `suggest`, `suppliers` | [src/worker/control/replenishment.ts](../../src/worker/control/replenishment.ts) |
+| `replenishment` | `calendar`, `cancel`, `confirm`, `create`, `detail`, `export`, `list`, `locations`, `observed`, `receive`, `reschedule`, `resolveObservation`, `saveCalendar`, `saveProductRule`, `suggest`, `suppliers` | [src/worker/control/replenishment.ts](../../src/worker/control/replenishment.ts) |
 | `commercial` | `activity`, `export`, `exportActivity`, `exportWeekly`, `options`, `prices`, `review`, `rotation`, `settings`, `weekly.ensure`, `weekly.get`, `weekly.recalculate`, `weekly.versions` | [src/worker/control/commercial.ts](../../src/worker/control/commercial.ts) |
-| `operations` | `agenda`, `agendaDate`, `agendaHistory`, `cashDifferences`, `cashReview`, `countApply`, `countGet`, `countLine`, `countSessions`, `countStart`, `expiries`, `export`, `metadata` | [src/worker/control/operations.ts](../../src/worker/control/operations.ts) |
+| `operations` | `agenda`, `agendaDate`, `agendaHistory`, `agendaSettlement`, `cashDifferences`, `cashReview`, `countApply`, `countGet`, `countLine`, `countSessions`, `countStart`, `expiries`, `export`, `metadata` | [src/worker/control/operations.ts](../../src/worker/control/operations.ts) |
 
 ## Contratos compartidos y esquemas Zod
 
 Los nombres siguientes son exportaciones del código; la definición exacta enlazada conserva campos, restricciones y tipos compuestos. Las validaciones adicionales de servicio no se reducen a estos esquemas.
+
+### src/shared/advances.ts
+
+[src/shared/advances.ts](../../src/shared/advances.ts)
+
+`AdvanceReceiveSchema`, `AdvanceApplySchema`, `AdvanceReversalSchema`, `AdvanceRefundSchema`.
 
 ### src/shared/auth.ts
 
 [src/shared/auth.ts](../../src/shared/auth.ts)
 
 `RoleSchema`, `Role`, `PasswordSchema`, `AdminPasswordSchema`, `BootstrapSchema`, `LoginSchema`, `UserSaveSchema`, `ChangePasswordSchema`, `UnlockUserSchema`, `BootstrapInput`, `LoginInput`, `UserSaveInput`, `ChangePasswordInput`, `UnlockUserInput`, `User`, `AuthStatus`, `UserSchema`.
+
+### src/shared/business-units.ts
+
+[src/shared/business-units.ts](../../src/shared/business-units.ts)
+
+`PRIMARY_UNIT_ID`, `SECONDARY_UNIT_ID`, `BusinessUnit`, `BusinessUnitStatus`, `BusinessUnitRenameSchema`, `BusinessUnitRename`.
 
 ### src/shared/catalog.ts
 
@@ -5627,6 +7285,12 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 
 `CommercialFilterSchema`, `CommercialFilter`, `PriceReviewSchema`, `CommercialSettingsSchema`, `WeekRequestSchema`, `WeekRecalculateSchema`, `CommercialItem`, `CommercialPage`, `WeeklySummary`, `ControlSheet`, `ControlExport`.
 
+### src/shared/commercial-orders.ts
+
+[src/shared/commercial-orders.ts](../../src/shared/commercial-orders.ts)
+
+`CommercialLineSchema`, `CommercialQuoteSchema`, `CommercialOrderSchema`, `CommercialListSchema`, `CommercialDocumentRevisionSchema`, `CommercialDeliverySchema`.
+
 ### src/shared/contracts.ts
 
 [src/shared/contracts.ts](../../src/shared/contracts.ts)
@@ -5637,7 +7301,7 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 
 [src/shared/control.ts](../../src/shared/control.ts)
 
-`ControlRequestSchema`, `ControlRequest`, `SavedViewModule`, `SavedViewSchema`, `SavedView`, `ControlPending`, `ControlHome`.
+`ControlRequestSchema`, `ControlRequest`, `ControlExportRequestSchema`, `SavedViewModule`, `SavedViewSchema`, `SavedView`, `ControlPending`, `ControlHome`.
 
 ### src/shared/costs.ts
 
@@ -5649,7 +7313,13 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 
 [src/shared/customers.ts](../../src/shared/customers.ts)
 
-`CustomerSaveSchema`, `CustomerSearchSchema`, `CustomerCreditSchema`, `CustomerSetActiveSchema`, `CustomerCollectionMethodSchema`, `CustomerCollectionInputSchema`, `CustomerSaveInput`, `CustomerCollectionInput`, `Customer`, `CustomerPage`, `CustomerCollection`, `CustomerAccount`.
+`CustomerSaveSchema`, `CustomerSearchSchema`, `CustomerCreditSchema`, `CustomerSetActiveSchema`, `CustomerCollectionMethodSchema`, `CustomerCollectionInputSchema`, `CustomerSaveInput`, `CustomerCollectionInput`, `Customer`, `CustomerPage`, `CustomerCollection`, `CustomerAccount`, `CollectionRow`.
+
+### src/shared/delivery-notes.ts
+
+[src/shared/delivery-notes.ts](../../src/shared/delivery-notes.ts)
+
+`DeliveryNoteKindSchema`, `DeliveryNoteKind`, `deliveryNoteFeatures`, `deliveryNoteLabels`, `DeliveryNoteCreateSchema`, `DeliveryNoteListSchema`, `DeliveryNoteSourcesSchema`, `DeliveryNoteIdSchema`, `DeliveryNoteActionSchema`, `DeliveryNoteCreate`, `DeliveryNoteAction`, `DeliveryNoteSource`, `DeliveryNoteSnapshot`, `RelatedDocument`, `DeliveryNote`, `DeliveryNotePage`.
 
 ### src/shared/errors.ts
 
@@ -5661,7 +7331,13 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 
 [src/shared/excel.ts](../../src/shared/excel.ts)
 
-`excelTitles`, `ExcelDataset`, `excelFilterKeys`, `excelMultipleKeys`, `ExcelFiltersSchema`, `ExcelFilters`, `ExcelRequestSchema`.
+`excelTitles`, `ExcelDataset`, `excelFilterKeys`, `excelMultipleKeys`, `ExcelFiltersSchema`, `ExcelFilters`, `excelTitle`, `ExcelSelectionSchema`, `ExcelPageSchema`, `ExcelPreview`, `ExcelRequestSchema`, `ExcelPreviewRequestSchema`.
+
+### src/shared/expenses.ts
+
+[src/shared/expenses.ts](../../src/shared/expenses.ts)
+
+`ExpenseCategoriesSaveSchema`, `ExpensePostSchema`, `ExpenseReverseSchema`, `ExpensePaymentRefundSchema`, `ExpenseListSchema`, `ExpensePaySchema`, `ExpensePost`, `ExpenseReverse`, `ExpensePay`, `Expense`.
 
 ### src/shared/features.ts
 
@@ -5669,29 +7345,41 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 
 `FeatureKeySchema`, `FeatureKey`, `FeatureStateSchema`, `FeatureState`, `FeatureFlagsSchema`, `FeatureFlags`, `FeatureStatusSchema`, `FeatureStatus`, `FeatureSelectionSchema`, `FeatureSelection`, `FeatureChangeInputSchema`, `FeatureChangeInput`.
 
+### src/shared/fiscal.ts
+
+[src/shared/fiscal.ts](../../src/shared/fiscal.ts)
+
+`validCuit`, `profileSchema`, `Profile`, `receiverSchema`, `Receiver`, `SourceLine`, `Source`, `Invoice`, `FiscalRow`, `FiscalView`.
+
 ### src/shared/frontend-operations.ts
 
 [src/shared/frontend-operations.ts](../../src/shared/frontend-operations.ts)
 
 `Terminal`, `RegisterShift`, `RegisterMovement`, `ShiftDetail`, `AuditEvent`, `OperationPage`.
 
+### src/shared/funds.ts
+
+[src/shared/funds.ts](../../src/shared/funds.ts)
+
+`FundLinkPaymentSchema`, `FundDepositSchema`, `FundOpenSchema`, `FundTransferSchema`, `FundManualSchema`, `FundChargeSchema`, `FundChargeRefundSchema`, `FundCursorSchema`, `FundMovementListSchema`, `FundReconcileSchema`, `FundUnreconcileSchema`, `PeriodCloseSchema`, `PeriodReopenSchema`.
+
 ### src/shared/location-reports.ts
 
 [src/shared/location-reports.ts](../../src/shared/location-reports.ts)
 
-`LocationSummaryRequestSchema`, `LocationSummaryRequest`, `LocationSummaryItem`, `LocationSummary`.
+`LocationSummaryRequestSchema`, `LocationSummaryRequest`, `LocationPerformance`, `LocationSummaryItem`, `LocationSummary`.
 
 ### src/shared/locations.ts
 
 [src/shared/locations.ts](../../src/shared/locations.ts)
 
-`LocationSaveSchema`, `LocationInventorySchema`, `LocationInventory`, `TerminalLocationSchema`, `TransferDispatchSchema`, `TransferReceiveSchema`, `TransferCancelSchema`, `TransferListSchema`, `LocationSaveInput`, `TransferDispatchInput`, `TransferReceiveInput`, `TransferCancelInput`, `Location`, `TransferItem`, `StockTransfer`.
+`LocationKindSchema`, `LocationKind`, `LocationSaveSchema`, `LocationInventorySchema`, `LocationInventory`, `TerminalLocationSchema`, `TransferDispatchSchema`, `TransferRequestSchema`, `TransferRequestCloseSchema`, `StockTransferRequest`, `TransferReceiveSchema`, `TransferCancelSchema`, `TransferListSchema`, `LocationSaveInput`, `TransferDispatchInput`, `TransferReceiveInput`, `TransferCancelInput`, `Location`, `TransferItem`, `StockTransfer`.
 
 ### src/shared/lots.ts
 
 [src/shared/lots.ts](../../src/shared/lots.ts)
 
-`LotReconcileSchema`, `LotSetBlockedSchema`, `InventoryLot`, `LotProductStatus`, `LotReconcileInput`, `LotSetBlockedInput`.
+`LotTraceInput`, `LotTraceEntry`, `LotReconcileSchema`, `LotSetBlockedSchema`, `InventoryLot`, `LotProductStatus`, `LotReconcileInput`, `LotSetBlockedInput`.
 
 ### src/shared/notifications.ts
 
@@ -5710,6 +7398,36 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 [src/shared/operations.ts](../../src/shared/operations.ts)
 
 `OperationSchemas`, `OperationName`.
+
+### src/shared/order-sources.ts
+
+[src/shared/order-sources.ts](../../src/shared/order-sources.ts)
+
+`OrderSource`, `Source`, `SetOrderSources`, `StockPlan`, `InternalNote`.
+
+### src/shared/payment-terms.ts
+
+[src/shared/payment-terms.ts](../../src/shared/payment-terms.ts)
+
+`InstallmentScheduleSchema`, `InstallmentScheduleInput`, `ObligationInstallmentsSchema`, `ObligationInstallmentsInput`, `InstallmentScheduleCommandSchema`.
+
+### src/shared/prepared-orders.ts
+
+[src/shared/prepared-orders.ts](../../src/shared/prepared-orders.ts)
+
+`PreparedOrderCreateSchema`, `PreparedOrderListSchema`, `PreparedOrderNumberSchema`, `PreparedOrderCancelSchema`, `PreparedOrder`, `PreparedOrderCreate`, `PreparedOrderList`, `PreparedOrderCancel`.
+
+### src/shared/presentations.ts
+
+[src/shared/presentations.ts](../../src/shared/presentations.ts)
+
+`PresentationSaveSchema`, `PresentationSaveInput`.
+
+### src/shared/price-lists.ts
+
+[src/shared/price-lists.ts](../../src/shared/price-lists.ts)
+
+`PriceListSaveSchema`, `PriceListItemSchema`, `PriceListPatchSchema`, `PriceListDocumentSaveSchema`.
 
 ### src/shared/pricing.ts
 
@@ -5739,7 +7457,7 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 
 [src/shared/replenishment.ts](../../src/shared/replenishment.ts)
 
-`SuggestionQuerySchema`, `OrderCreateSchema`, `OrderChangeSchema`, `OrderConfirmSchema`, `OrderCancelSchema`, `OrderRescheduleSchema`, `OrderReceiveSchema`, `OrderListSchema`, `CalendarSchema`, `ProductRuleSchema`, `ReplenishmentLine`, `ReplenishmentOrder`, `Suggestion`, `SuggestionPage`, `ReplenishmentCalendar`.
+`SuggestionQuerySchema`, `OrderCreateSchema`, `OrderChangeSchema`, `OrderConfirmSchema`, `OrderCancelSchema`, `OrderRescheduleSchema`, `OrderReceiveSchema`, `OrderResolveObservationSchema`, `OrderListSchema`, `CalendarSchema`, `ProductRuleSchema`, `ReplenishmentLine`, `ReceiptObservation`, `ReplenishmentOrder`, `Suggestion`, `SuggestionPage`, `ReplenishmentCalendar`.
 
 ### src/shared/reports.ts
 
@@ -5777,6 +7495,24 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 
 `SupplierPaymentMethodSchema`, `SupplierPaymentInputSchema`, `SupplierPaymentMethod`, `SupplierPaymentInput`, `SupplierPayable`, `SupplierPayment`, `SupplierCredit`, `SupplierAccount`.
 
+### src/shared/supplier-invoices.ts
+
+[src/shared/supplier-invoices.ts](../../src/shared/supplier-invoices.ts)
+
+`LinkedSupplierReceiptSchema`, `SupplierInvoicePeriodAdjustmentSchema`, `SupplierInvoiceInventoryGroupSchema`, `SupplierInvoiceInventoryValuationSchema`, `SupplierInvoiceCostReviewSchema`, `SupplierInvoiceCreateSchema`, `SupplierInvoiceCreate`, `SupplierInvoiceMatchSchema`, `SupplierInvoiceMatch`.
+
+### src/shared/supplier-returns.ts
+
+[src/shared/supplier-returns.ts](../../src/shared/supplier-returns.ts)
+
+`SupplierReturnDraftSchema`, `SupplierReturnCancelSchema`, `SupplierReturnSendSchema`, `SupplierReturnNonfinancialSchema`, `SupplierReturnPhysicalSchema`, `SupplierReturnCreditSchema`, `SupplierReturnReplacementSchema`, `SupplierReturnListSchema`, `SupplierReturnDetailSchema`, `SupplierReturnCreditBalanceSchema`, `SupplierReturnCreditApplySchema`, `SupplierReturnCreditReverseSchema`, `SupplierReturnCreditHistorySchema`.
+
+### src/shared/vat.ts
+
+[src/shared/vat.ts](../../src/shared/vat.ts)
+
+`rates`, `vatOptions`, `vatLabel`, `withVat`, `splitVat`, `groupedVat`.
+
 ### src/shared/web.ts
 
 [src/shared/web.ts](../../src/shared/web.ts)
@@ -5790,7 +7526,7 @@ Los nombres siguientes son exportaciones del código; la definición exacta enla
 
 # Inventario de código, dependencias, comandos y pruebas
 
-Referencia generada desde el código del repositorio. Corte documental: 9 de octubre de 2026. Esquema 29. No contiene datos del comercio.
+Referencia generada desde el código del repositorio. Corte documental: 6 de diciembre de 2026. Esquema 64. No contiene datos del comercio.
 
 ## Identificación
 
@@ -5813,14 +7549,15 @@ Paquete: `perla-negra-pos`. Producto: Perla Negra POS. Versión: 0.1.0. Node: `>
 | `format:check` | `prettier --check src tests *.ts *.json *.yaml *.yml scripts/*.{mjs,ts} .github/workflows/*.yml` |
 | `test` | `node scripts/build-api.mjs && node scripts/run-tests.mjs` |
 | `test:watch` | `node scripts/run-tests.mjs --watch` |
+| `benchmark:queries` | `node scripts/benchmark-queries.mjs` |
 | `test:e2e` | `npm run build && playwright test` |
 | `test:packaged` | `node scripts/run-packaged-tests.mjs` |
 | `check` | `npm run typecheck && npm run lint && npm test && npm run build && npm run build:web && npm run build:api` |
 | `native:check` | `node scripts/install-native.mjs` |
 | `pack:win` | `npm run build && electron-builder --win --x64 --dir` |
 | `dist:win` | `npm run build && electron-builder --win nsis --x64` |
-| `docker:up` | `docker compose up --build -d web` |
-| `docker:down` | `docker compose down` |
+| `docker:up` | `docker compose up --build -d --wait perla` |
+| `docker:down` | `docker compose stop perla` |
 | `docker:check` | `docker compose --profile tools run --rm check` |
 | `build:api` | `node scripts/build-api.mjs` |
 | `start:api` | `node dist/api/index.cjs` |
@@ -5839,10 +7576,14 @@ Paquete: `perla-negra-pos`. Producto: Perla Negra POS. Versión: 0.1.0. Node: `>
 | @fontsource/cinzel | `5.2.8` |
 | @fontsource/manrope | `5.2.8` |
 | @tanstack/react-query | `5.103.1` |
+| @xmldom/xmldom | `0.9.12` |
 | better-sqlite3 | `13.0.3` |
 | csv-parse | `7.0.2` |
 | exceljs | `4.4.0` |
-| fastify | `5.12.5` |
+| fastify | `5.12.7` |
+| node-forge | `1.4.4` |
+| pdf-lib | `1.17.1` |
+| qrcode | `1.5.4` |
 | react | `19.3.0` |
 | react-dom | `19.3.0` |
 | zod | `4.6.5` |
@@ -5857,6 +7598,8 @@ Paquete: `perla-negra-pos`. Producto: Perla Negra POS. Versión: 0.1.0. Node: `>
 | @swc/core | `1.16.2` |
 | @types/better-sqlite3 | `9.6.0` |
 | @types/node | `24.13.5` |
+| @types/node-forge | `1.3.14` |
+| @types/qrcode | `1.5.5` |
 | @types/react | `19.3.0` |
 | @types/react-dom | `19.3.0` |
 | @vitejs/plugin-react | `5.2.0` |
@@ -5880,171 +7623,310 @@ Paquete: `perla-negra-pos`. Producto: Perla Negra POS. Versión: 0.1.0. Node: `>
 |---|---|
 | exceljs | `{"uuid":"11.1.1"}` |
 
-## Archivos de implementación (214)
+## Archivos de implementación (413)
 
 Inventario de TS, TSX, CSS, SQL y HTML. Se excluyen artefactos compilados, imágenes y tipografías.
 
+- [src/domain/advances.ts](../../src/domain/advances.ts) — 29 líneas.
 - [src/domain/barcode.ts](../../src/domain/barcode.ts) — 22 líneas.
+- [src/domain/commercial-reservations.ts](../../src/domain/commercial-reservations.ts) — 13 líneas.
+- [src/domain/consultant-policy.ts](../../src/domain/consultant-policy.ts) — 30 líneas.
 - [src/domain/costs.ts](../../src/domain/costs.ts) — 74 líneas.
-- [src/domain/features.ts](../../src/domain/features.ts) — 127 líneas.
+- [src/domain/features.ts](../../src/domain/features.ts) — 250 líneas.
 - [src/domain/inventory.ts](../../src/domain/inventory.ts) — 44 líneas.
 - [src/domain/payment.ts](../../src/domain/payment.ts) — 28 líneas.
-- [src/domain/permissions.ts](../../src/domain/permissions.ts) — 144 líneas.
-- [src/domain/promotions.ts](../../src/domain/promotions.ts) — 136 líneas.
+- [src/domain/permissions.ts](../../src/domain/permissions.ts) — 254 líneas.
+- [src/domain/promotions.ts](../../src/domain/promotions.ts) — 214 líneas.
 - [src/domain/purchases.ts](../../src/domain/purchases.ts) — 21 líneas.
+- [src/domain/ranking.ts](../../src/domain/ranking.ts) — 17 líneas.
 - [src/domain/returns.ts](../../src/domain/returns.ts) — 34 líneas.
 - [src/domain/sale.ts](../../src/domain/sale.ts) — 59 líneas.
 - [src/domain/scan-queue.ts](../../src/domain/scan-queue.ts) — 32 líneas.
 - [src/domain/supplier-accounts.ts](../../src/domain/supplier-accounts.ts) — 35 líneas.
+- [src/domain/supplier-invoice-matching.ts](../../src/domain/supplier-invoice-matching.ts) — 77 líneas.
+- [src/domain/supplier-return-recovery.ts](../../src/domain/supplier-return-recovery.ts) — 17 líneas.
 - [src/domain/values.ts](../../src/domain/values.ts) — 53 líneas.
 - [src/domain/weight.ts](../../src/domain/weight.ts) — 13 líneas.
+- [src/domain/wholesale-rules.ts](../../src/domain/wholesale-rules.ts) — 135 líneas.
 - [src/main/bootstrap.ts](../../src/main/bootstrap.ts) — 78 líneas.
 - [src/main/ipc.ts](../../src/main/ipc.ts) — 71 líneas.
-- [src/main/preload.ts](../../src/main/preload.ts) — 158 líneas.
+- [src/main/preload.ts](../../src/main/preload.ts) — 173 líneas.
 - [src/main/worker-client.ts](../../src/main/worker-client.ts) — 253 líneas.
-- [src/renderer/App.tsx](../../src/renderer/App.tsx) — 789 líneas.
+- [src/renderer/App.tsx](../../src/renderer/App.tsx) — 1066 líneas.
 - [src/renderer/api.ts](../../src/renderer/api.ts) — 16 líneas.
-- [src/renderer/components/Dialog.tsx](../../src/renderer/components/Dialog.tsx) — 68 líneas.
+- [src/renderer/components/ControlExportHost.tsx](../../src/renderer/components/ControlExportHost.tsx) — 115 líneas.
+- [src/renderer/components/Dialog.tsx](../../src/renderer/components/Dialog.tsx) — 69 líneas.
 - [src/renderer/components/EntityActivity.tsx](../../src/renderer/components/EntityActivity.tsx) — 26 líneas.
-- [src/renderer/components/EntityPicker.tsx](../../src/renderer/components/EntityPicker.tsx) — 176 líneas.
-- [src/renderer/components/ExportButton.tsx](../../src/renderer/components/ExportButton.tsx) — 583 líneas.
-- [src/renderer/components/Icon.tsx](../../src/renderer/components/Icon.tsx) — 71 líneas.
+- [src/renderer/components/EntityPicker.tsx](../../src/renderer/components/EntityPicker.tsx) — 348 líneas.
+- [src/renderer/components/ExportButton.tsx](../../src/renderer/components/ExportButton.tsx) — 678 líneas.
+- [src/renderer/components/ExportRowPicker.tsx](../../src/renderer/components/ExportRowPicker.tsx) — 203 líneas.
+- [src/renderer/components/Icon.tsx](../../src/renderer/components/Icon.tsx) — 97 líneas.
+- [src/renderer/components/PageHeader.tsx](../../src/renderer/components/PageHeader.tsx) — 50 líneas.
+- [src/renderer/components/PerlaBrand.tsx](../../src/renderer/components/PerlaBrand.tsx) — 33 líneas.
+- [src/renderer/components/PerlaLoading.tsx](../../src/renderer/components/PerlaLoading.tsx) — 27 líneas.
 - [src/renderer/components/PerlaNegraLogo.tsx](../../src/renderer/components/PerlaNegraLogo.tsx) — 8 líneas.
-- [src/renderer/components/SavedViews.tsx](../../src/renderer/components/SavedViews.tsx) — 173 líneas.
+- [src/renderer/components/ReasonDialog.tsx](../../src/renderer/components/ReasonDialog.tsx) — 88 líneas.
+- [src/renderer/components/SavedViews.tsx](../../src/renderer/components/SavedViews.tsx) — 174 líneas.
+- [src/renderer/components/SidebarEntry.tsx](../../src/renderer/components/SidebarEntry.tsx) — 101 líneas.
+- [src/renderer/components/SidebarGroup.tsx](../../src/renderer/components/SidebarGroup.tsx) — 69 líneas.
+- [src/renderer/components/catalogPicker.ts](../../src/renderer/components/catalogPicker.ts) — 28 líneas.
+- [src/renderer/components/picker.css](../../src/renderer/components/picker.css) — 121 líneas.
+- [src/renderer/components/sidebar-entry.css](../../src/renderer/components/sidebar-entry.css) — 64 líneas.
 - [src/renderer/components/useRememberedState.ts](../../src/renderer/components/useRememberedState.ts) — 51 líneas.
 - [src/renderer/development-crypto.ts](../../src/renderer/development-crypto.ts) — 12 líneas.
+- [src/renderer/document-navigation.ts](../../src/renderer/document-navigation.ts) — 146 líneas.
 - [src/renderer/env.d.ts](../../src/renderer/env.d.ts) — 7 líneas.
-- [src/renderer/features/audit/AuditPage.tsx](../../src/renderer/features/audit/AuditPage.tsx) — 171 líneas.
-- [src/renderer/features/audit/operation-labels.ts](../../src/renderer/features/audit/operation-labels.ts) — 74 líneas.
+- [src/renderer/features/accounts/AdvancesPanel.tsx](../../src/renderer/features/accounts/AdvancesPanel.tsx) — 359 líneas.
+- [src/renderer/features/accounts/CollectionsPage.tsx](../../src/renderer/features/accounts/CollectionsPage.tsx) — 472 líneas.
+- [src/renderer/features/accounts/OpeningCreditsPanel.tsx](../../src/renderer/features/accounts/OpeningCreditsPanel.tsx) — 205 líneas.
+- [src/renderer/features/accounts/collections.css](../../src/renderer/features/accounts/collections.css) — 61 líneas.
+- [src/renderer/features/audit/AuditPage.tsx](../../src/renderer/features/audit/AuditPage.tsx) — 191 líneas.
+- [src/renderer/features/audit/operation-labels.ts](../../src/renderer/features/audit/operation-labels.ts) — 76 líneas.
 - [src/renderer/features/auth/ChangePassword.tsx](../../src/renderer/features/auth/ChangePassword.tsx) — 80 líneas.
-- [src/renderer/features/auth/Login.tsx](../../src/renderer/features/auth/Login.tsx) — 124 líneas.
-- [src/renderer/features/auth/UserList.tsx](../../src/renderer/features/auth/UserList.tsx) — 352 líneas.
-- [src/renderer/features/backups/BackupsPage.tsx](../../src/renderer/features/backups/BackupsPage.tsx) — 287 líneas.
-- [src/renderer/features/checkout/Checkout.tsx](../../src/renderer/features/checkout/Checkout.tsx) — 701 líneas.
+- [src/renderer/features/auth/ConsultantReadOnly.tsx](../../src/renderer/features/auth/ConsultantReadOnly.tsx) — 173 líneas.
+- [src/renderer/features/auth/Login.tsx](../../src/renderer/features/auth/Login.tsx) — 156 líneas.
+- [src/renderer/features/auth/UserList.tsx](../../src/renderer/features/auth/UserList.tsx) — 448 líneas.
+- [src/renderer/features/backups/BackupsPage.tsx](../../src/renderer/features/backups/BackupsPage.tsx) — 294 líneas.
+- [src/renderer/features/checkout/Checkout.tsx](../../src/renderer/features/checkout/Checkout.tsx) — 815 líneas.
 - [src/renderer/features/checkout/DiscountDialog.tsx](../../src/renderer/features/checkout/DiscountDialog.tsx) — 95 líneas.
-- [src/renderer/features/checkout/PaymentDialog.tsx](../../src/renderer/features/checkout/PaymentDialog.tsx) — 497 líneas.
-- [src/renderer/features/checkout/ProductSearch.tsx](../../src/renderer/features/checkout/ProductSearch.tsx) — 134 líneas.
+- [src/renderer/features/checkout/InlineQuantity.tsx](../../src/renderer/features/checkout/InlineQuantity.tsx) — 118 líneas.
+- [src/renderer/features/checkout/PaymentDialog.tsx](../../src/renderer/features/checkout/PaymentDialog.tsx) — 592 líneas.
+- [src/renderer/features/checkout/ProductSearch.tsx](../../src/renderer/features/checkout/ProductSearch.tsx) — 135 líneas.
 - [src/renderer/features/checkout/WeightDialog.tsx](../../src/renderer/features/checkout/WeightDialog.tsx) — 106 líneas.
-- [src/renderer/features/checkout/controller.ts](../../src/renderer/features/checkout/controller.ts) — 570 líneas.
+- [src/renderer/features/checkout/controller.ts](../../src/renderer/features/checkout/controller.ts) — 601 líneas.
 - [src/renderer/features/checkout/draft-writer.ts](../../src/renderer/features/checkout/draft-writer.ts) — 85 líneas.
+- [src/renderer/features/checkout/quick-checkout.css](../../src/renderer/features/checkout/quick-checkout.css) — 97 líneas.
+- [src/renderer/features/checkout/quick-payment.ts](../../src/renderer/features/checkout/quick-payment.ts) — 15 líneas.
 - [src/renderer/features/checkout/scanner-focus.ts](../../src/renderer/features/checkout/scanner-focus.ts) — 12 líneas.
-- [src/renderer/features/control/AgendaPanel.tsx](../../src/renderer/features/control/AgendaPanel.tsx) — 324 líneas.
-- [src/renderer/features/control/CommercialPanel.tsx](../../src/renderer/features/control/CommercialPanel.tsx) — 471 líneas.
-- [src/renderer/features/control/ControlHome.tsx](../../src/renderer/features/control/ControlHome.tsx) — 168 líneas.
-- [src/renderer/features/control/OperationsPanel.tsx](../../src/renderer/features/control/OperationsPanel.tsx) — 892 líneas.
-- [src/renderer/features/control/ReplenishmentPanel.tsx](../../src/renderer/features/control/ReplenishmentPanel.tsx) — 1036 líneas.
-- [src/renderer/features/control/StructuredActivityPanel.tsx](../../src/renderer/features/control/StructuredActivityPanel.tsx) — 281 líneas.
-- [src/renderer/features/control/WeeklyPanel.tsx](../../src/renderer/features/control/WeeklyPanel.tsx) — 270 líneas.
-- [src/renderer/features/control/client.ts](../../src/renderer/features/control/client.ts) — 26 líneas.
-- [src/renderer/features/customers/CustomerPage.tsx](../../src/renderer/features/customers/CustomerPage.tsx) — 458 líneas.
+- [src/renderer/features/commercial-orders/AllocateDocument.tsx](../../src/renderer/features/commercial-orders/AllocateDocument.tsx) — 119 líneas.
+- [src/renderer/features/commercial-orders/CommercialOrdersPanel.tsx](../../src/renderer/features/commercial-orders/CommercialOrdersPanel.tsx) — 1041 líneas.
+- [src/renderer/features/commercial-orders/DispatchOrder.tsx](../../src/renderer/features/commercial-orders/DispatchOrder.tsx) — 271 líneas.
+- [src/renderer/features/commercial-orders/DocumentDraft.tsx](../../src/renderer/features/commercial-orders/DocumentDraft.tsx) — 144 líneas.
+- [src/renderer/features/commercial-orders/OrderLineActions.tsx](../../src/renderer/features/commercial-orders/OrderLineActions.tsx) — 172 líneas.
+- [src/renderer/features/commercial-orders/StockOrigin.tsx](../../src/renderer/features/commercial-orders/StockOrigin.tsx) — 215 líneas.
+- [src/renderer/features/commercial-orders/commercial-editor.css](../../src/renderer/features/commercial-orders/commercial-editor.css) — 246 líneas.
+- [src/renderer/features/commercial-orders/dispatch.css](../../src/renderer/features/commercial-orders/dispatch.css) — 159 líneas.
+- [src/renderer/features/commercial-orders/document-draft.css](../../src/renderer/features/commercial-orders/document-draft.css) — 61 líneas.
+- [src/renderer/features/commercial-orders/stock-origin.css](../../src/renderer/features/commercial-orders/stock-origin.css) — 55 líneas.
+- [src/renderer/features/control/AgendaPanel.tsx](../../src/renderer/features/control/AgendaPanel.tsx) — 502 líneas.
+- [src/renderer/features/control/CommercialPanel.tsx](../../src/renderer/features/control/CommercialPanel.tsx) — 473 líneas.
+- [src/renderer/features/control/ControlHome.tsx](../../src/renderer/features/control/ControlHome.tsx) — 254 líneas.
+- [src/renderer/features/control/InstallmentsDialog.tsx](../../src/renderer/features/control/InstallmentsDialog.tsx) — 113 líneas.
+- [src/renderer/features/control/OperationsPanel.tsx](../../src/renderer/features/control/OperationsPanel.tsx) — 921 líneas.
+- [src/renderer/features/control/ReplenishmentPanel.tsx](../../src/renderer/features/control/ReplenishmentPanel.tsx) — 1298 líneas.
+- [src/renderer/features/control/StructuredActivityPanel.tsx](../../src/renderer/features/control/StructuredActivityPanel.tsx) — 283 líneas.
+- [src/renderer/features/control/WeeklyPanel.tsx](../../src/renderer/features/control/WeeklyPanel.tsx) — 276 líneas.
+- [src/renderer/features/control/client.ts](../../src/renderer/features/control/client.ts) — 38 líneas.
+- [src/renderer/features/control/home-menu.css](../../src/renderer/features/control/home-menu.css) — 229 líneas.
+- [src/renderer/features/control/home-priorities.ts](../../src/renderer/features/control/home-priorities.ts) — 11 líneas.
+- [src/renderer/features/customers/CustomerPage.tsx](../../src/renderer/features/customers/CustomerPage.tsx) — 535 líneas.
 - [src/renderer/features/dashboard/AnimatedValue.tsx](../../src/renderer/features/dashboard/AnimatedValue.tsx) — 35 líneas.
-- [src/renderer/features/dashboard/DashboardPage.tsx](../../src/renderer/features/dashboard/DashboardPage.tsx) — 509 líneas.
-- [src/renderer/features/dashboard/LocationSummary.tsx](../../src/renderer/features/dashboard/LocationSummary.tsx) — 61 líneas.
+- [src/renderer/features/dashboard/DailySalesChart.tsx](../../src/renderer/features/dashboard/DailySalesChart.tsx) — 300 líneas.
+- [src/renderer/features/dashboard/DashboardPage.tsx](../../src/renderer/features/dashboard/DashboardPage.tsx) — 466 líneas.
+- [src/renderer/features/dashboard/LocationSummary.tsx](../../src/renderer/features/dashboard/LocationSummary.tsx) — 188 líneas.
 - [src/renderer/features/dashboard/LowStock.tsx](../../src/renderer/features/dashboard/LowStock.tsx) — 79 líneas.
-- [src/renderer/features/dashboard/MonthlyReportPrint.tsx](../../src/renderer/features/dashboard/MonthlyReportPrint.tsx) — 228 líneas.
-- [src/renderer/features/dashboard/PaymentBreakdown.tsx](../../src/renderer/features/dashboard/PaymentBreakdown.tsx) — 44 líneas.
-- [src/renderer/features/dashboard/PeriodComparison.tsx](../../src/renderer/features/dashboard/PeriodComparison.tsx) — 150 líneas.
-- [src/renderer/features/dashboard/TopProducts.tsx](../../src/renderer/features/dashboard/TopProducts.tsx) — 51 líneas.
-- [src/renderer/features/help/HelpPage.tsx](../../src/renderer/features/help/HelpPage.tsx) — 352 líneas.
-- [src/renderer/features/help/search.ts](../../src/renderer/features/help/search.ts) — 13 líneas.
-- [src/renderer/features/history/ReturnDialog.tsx](../../src/renderer/features/history/ReturnDialog.tsx) — 208 líneas.
-- [src/renderer/features/history/SaleDetail.tsx](../../src/renderer/features/history/SaleDetail.tsx) — 383 líneas.
-- [src/renderer/features/history/SalesList.tsx](../../src/renderer/features/history/SalesList.tsx) — 184 líneas.
-- [src/renderer/features/locations/LocationsPage.tsx](../../src/renderer/features/locations/LocationsPage.tsx) — 838 líneas.
+- [src/renderer/features/dashboard/Management.tsx](../../src/renderer/features/dashboard/Management.tsx) — 179 líneas.
+- [src/renderer/features/dashboard/MonthlyReportPrint.tsx](../../src/renderer/features/dashboard/MonthlyReportPrint.tsx) — 242 líneas.
+- [src/renderer/features/dashboard/PaymentBreakdown.tsx](../../src/renderer/features/dashboard/PaymentBreakdown.tsx) — 73 líneas.
+- [src/renderer/features/dashboard/PeriodComparison.tsx](../../src/renderer/features/dashboard/PeriodComparison.tsx) — 178 líneas.
+- [src/renderer/features/dashboard/ProductShareChart.tsx](../../src/renderer/features/dashboard/ProductShareChart.tsx) — 100 líneas.
+- [src/renderer/features/dashboard/RankingLimitSelect.tsx](../../src/renderer/features/dashboard/RankingLimitSelect.tsx) — 28 líneas.
+- [src/renderer/features/dashboard/TopCategories.tsx](../../src/renderer/features/dashboard/TopCategories.tsx) — 100 líneas.
+- [src/renderer/features/dashboard/TopProducts.tsx](../../src/renderer/features/dashboard/TopProducts.tsx) — 131 líneas.
+- [src/renderer/features/dashboard/chart-data.ts](../../src/renderer/features/dashboard/chart-data.ts) — 68 líneas.
+- [src/renderer/features/delivery-notes/DeliveryNotesPage.tsx](../../src/renderer/features/delivery-notes/DeliveryNotesPage.tsx) — 923 líneas.
+- [src/renderer/features/delivery-notes/delivery-notes.css](../../src/renderer/features/delivery-notes/delivery-notes.css) — 410 líneas.
+- [src/renderer/features/documents/DocumentHeader.tsx](../../src/renderer/features/documents/DocumentHeader.tsx) — 27 líneas.
+- [src/renderer/features/documents/DocumentLines.tsx](../../src/renderer/features/documents/DocumentLines.tsx) — 105 líneas.
+- [src/renderer/features/documents/QuickFilters.tsx](../../src/renderer/features/documents/QuickFilters.tsx) — 21 líneas.
+- [src/renderer/features/documents/document-lines.css](../../src/renderer/features/documents/document-lines.css) — 247 líneas.
+- [src/renderer/features/documents/document-register.css](../../src/renderer/features/documents/document-register.css) — 223 líneas.
+- [src/renderer/features/documents/quick-filters.css](../../src/renderer/features/documents/quick-filters.css) — 33 líneas.
+- [src/renderer/features/expenses/ExpenseRegister.tsx](../../src/renderer/features/expenses/ExpenseRegister.tsx) — 32 líneas.
+- [src/renderer/features/expenses/ExpensesPanel.tsx](../../src/renderer/features/expenses/ExpensesPanel.tsx) — 694 líneas.
+- [src/renderer/features/fiscal/FiscalPanel.tsx](../../src/renderer/features/fiscal/FiscalPanel.tsx) — 824 líneas.
+- [src/renderer/features/fiscal/fiscal.css](../../src/renderer/features/fiscal/fiscal.css) — 57 líneas.
+- [src/renderer/features/fiscal/vat-summary.css](../../src/renderer/features/fiscal/vat-summary.css) — 17 líneas.
+- [src/renderer/features/funds/FundsHistory.tsx](../../src/renderer/features/funds/FundsHistory.tsx) — 145 líneas.
+- [src/renderer/features/funds/FundsPanel.tsx](../../src/renderer/features/funds/FundsPanel.tsx) — 474 líneas.
+- [src/renderer/features/funds/FundsWorkspace.tsx](../../src/renderer/features/funds/FundsWorkspace.tsx) — 39 líneas.
+- [src/renderer/features/funds/PaymentAccountSelector.tsx](../../src/renderer/features/funds/PaymentAccountSelector.tsx) — 77 líneas.
+- [src/renderer/features/funds/PeriodLockPanel.tsx](../../src/renderer/features/funds/PeriodLockPanel.tsx) — 88 líneas.
+- [src/renderer/features/help/HelpPage.tsx](../../src/renderer/features/help/HelpPage.tsx) — 83 líneas.
+- [src/renderer/features/help/help.css](../../src/renderer/features/help/help.css) — 19 líneas.
+- [src/renderer/features/help/search.ts](../../src/renderer/features/help/search.ts) — 24 líneas.
+- [src/renderer/features/help/topics.ts](../../src/renderer/features/help/topics.ts) — 673 líneas.
+- [src/renderer/features/history/ReturnDialog.tsx](../../src/renderer/features/history/ReturnDialog.tsx) — 217 líneas.
+- [src/renderer/features/history/SaleDetail.tsx](../../src/renderer/features/history/SaleDetail.tsx) — 390 líneas.
+- [src/renderer/features/history/SalesList.tsx](../../src/renderer/features/history/SalesList.tsx) — 243 líneas.
+- [src/renderer/features/locations/LocationsPage.tsx](../../src/renderer/features/locations/LocationsPage.tsx) — 1170 líneas.
 - [src/renderer/features/locations/transfer-validation.ts](../../src/renderer/features/locations/transfer-validation.ts) — 5 líneas.
-- [src/renderer/features/notifications/NotificationBell.tsx](../../src/renderer/features/notifications/NotificationBell.tsx) — 147 líneas.
+- [src/renderer/features/notifications/NotificationBell.tsx](../../src/renderer/features/notifications/NotificationBell.tsx) — 148 líneas.
+- [src/renderer/features/order-workflow.css](../../src/renderer/features/order-workflow.css) — 191 líneas.
+- [src/renderer/features/prepared-orders/PreparedOrderCash.tsx](../../src/renderer/features/prepared-orders/PreparedOrderCash.tsx) — 251 líneas.
+- [src/renderer/features/prepared-orders/PreparedOrdersPage.tsx](../../src/renderer/features/prepared-orders/PreparedOrdersPage.tsx) — 453 líneas.
+- [src/renderer/features/prepared-orders/order-estimate.ts](../../src/renderer/features/prepared-orders/order-estimate.ts) — 22 líneas.
 - [src/renderer/features/products/ImportPreview.tsx](../../src/renderer/features/products/ImportPreview.tsx) — 180 líneas.
+- [src/renderer/features/products/PresentationsManager.tsx](../../src/renderer/features/products/PresentationsManager.tsx) — 35 líneas.
 - [src/renderer/features/products/PriceBulkDialog.tsx](../../src/renderer/features/products/PriceBulkDialog.tsx) — 80 líneas.
-- [src/renderer/features/products/ProductForm.tsx](../../src/renderer/features/products/ProductForm.tsx) — 308 líneas.
-- [src/renderer/features/products/ProductList.tsx](../../src/renderer/features/products/ProductList.tsx) — 608 líneas.
-- [src/renderer/features/products/TaxonomyManager.tsx](../../src/renderer/features/products/TaxonomyManager.tsx) — 218 líneas.
-- [src/renderer/features/promotions/PromotionForm.tsx](../../src/renderer/features/promotions/PromotionForm.tsx) — 500 líneas.
-- [src/renderer/features/promotions/PromotionPage.tsx](../../src/renderer/features/promotions/PromotionPage.tsx) — 223 líneas.
-- [src/renderer/features/purchases/PurchaseDetail.tsx](../../src/renderer/features/purchases/PurchaseDetail.tsx) — 160 líneas.
-- [src/renderer/features/purchases/PurchaseDraft.tsx](../../src/renderer/features/purchases/PurchaseDraft.tsx) — 609 líneas.
-- [src/renderer/features/purchases/PurchaseHistory.tsx](../../src/renderer/features/purchases/PurchaseHistory.tsx) — 109 líneas.
-- [src/renderer/features/purchases/PurchaseWorkspace.tsx](../../src/renderer/features/purchases/PurchaseWorkspace.tsx) — 64 líneas.
-- [src/renderer/features/purchases/SupplierAccountDialog.tsx](../../src/renderer/features/purchases/SupplierAccountDialog.tsx) — 405 líneas.
+- [src/renderer/features/products/PriceListsManager.tsx](../../src/renderer/features/products/PriceListsManager.tsx) — 486 líneas.
+- [src/renderer/features/products/ProductForm.tsx](../../src/renderer/features/products/ProductForm.tsx) — 387 líneas.
+- [src/renderer/features/products/ProductList.tsx](../../src/renderer/features/products/ProductList.tsx) — 653 líneas.
+- [src/renderer/features/products/ProductVat.tsx](../../src/renderer/features/products/ProductVat.tsx) — 88 líneas.
+- [src/renderer/features/products/TaxonomyManager.tsx](../../src/renderer/features/products/TaxonomyManager.tsx) — 219 líneas.
+- [src/renderer/features/products/price-list-editor.ts](../../src/renderer/features/products/price-list-editor.ts) — 35 líneas.
+- [src/renderer/features/products/product-selection.ts](../../src/renderer/features/products/product-selection.ts) — 22 líneas.
+- [src/renderer/features/products/product-vat.css](../../src/renderer/features/products/product-vat.css) — 44 líneas.
+- [src/renderer/features/promotions/PromotionForm.tsx](../../src/renderer/features/promotions/PromotionForm.tsx) — 565 líneas.
+- [src/renderer/features/promotions/PromotionPage.tsx](../../src/renderer/features/promotions/PromotionPage.tsx) — 239 líneas.
+- [src/renderer/features/purchases/PurchaseDetail.tsx](../../src/renderer/features/purchases/PurchaseDetail.tsx) — 183 líneas.
+- [src/renderer/features/purchases/PurchaseDraft.tsx](../../src/renderer/features/purchases/PurchaseDraft.tsx) — 693 líneas.
+- [src/renderer/features/purchases/PurchaseHistory.tsx](../../src/renderer/features/purchases/PurchaseHistory.tsx) — 108 líneas.
+- [src/renderer/features/purchases/PurchaseWorkspace.tsx](../../src/renderer/features/purchases/PurchaseWorkspace.tsx) — 146 líneas.
+- [src/renderer/features/purchases/SupplierAccountDialog.tsx](../../src/renderer/features/purchases/SupplierAccountDialog.tsx) — 511 líneas.
 - [src/renderer/features/purchases/SupplierForm.tsx](../../src/renderer/features/purchases/SupplierForm.tsx) — 99 líneas.
-- [src/renderer/features/purchases/SupplierList.tsx](../../src/renderer/features/purchases/SupplierList.tsx) — 142 líneas.
-- [src/renderer/features/purchases/controller.ts](../../src/renderer/features/purchases/controller.ts) — 52 líneas.
+- [src/renderer/features/purchases/SupplierInvoicesPanel.tsx](../../src/renderer/features/purchases/SupplierInvoicesPanel.tsx) — 675 líneas.
+- [src/renderer/features/purchases/SupplierList.tsx](../../src/renderer/features/purchases/SupplierList.tsx) — 151 líneas.
+- [src/renderer/features/purchases/SupplierQuotations.tsx](../../src/renderer/features/purchases/SupplierQuotations.tsx) — 305 líneas.
+- [src/renderer/features/purchases/SupplierReturnCreditsPanel.tsx](../../src/renderer/features/purchases/SupplierReturnCreditsPanel.tsx) — 202 líneas.
+- [src/renderer/features/purchases/SupplierReturnsPanel.tsx](../../src/renderer/features/purchases/SupplierReturnsPanel.tsx) — 527 líneas.
+- [src/renderer/features/purchases/controller.ts](../../src/renderer/features/purchases/controller.ts) — 53 líneas.
 - [src/renderer/features/purchases/draft-writer.ts](../../src/renderer/features/purchases/draft-writer.ts) — 87 líneas.
 - [src/renderer/features/purchases/pending.ts](../../src/renderer/features/purchases/pending.ts) — 39 líneas.
-- [src/renderer/features/receipts/ReceiptPrint.tsx](../../src/renderer/features/receipts/ReceiptPrint.tsx) — 100 líneas.
-- [src/renderer/features/receipts/ReceiptQueue.tsx](../../src/renderer/features/receipts/ReceiptQueue.tsx) — 59 líneas.
-- [src/renderer/features/register/RegisterGate.tsx](../../src/renderer/features/register/RegisterGate.tsx) — 444 líneas.
-- [src/renderer/features/register/ShiftHistory.tsx](../../src/renderer/features/register/ShiftHistory.tsx) — 329 líneas.
-- [src/renderer/features/settings/FeaturesPanel.tsx](../../src/renderer/features/settings/FeaturesPanel.tsx) — 243 líneas.
-- [src/renderer/features/settings/SettingsPage.tsx](../../src/renderer/features/settings/SettingsPage.tsx) — 525 líneas.
-- [src/renderer/features/stock/LotManager.tsx](../../src/renderer/features/stock/LotManager.tsx) — 187 líneas.
+- [src/renderer/features/purchases/supplier-return-selection.ts](../../src/renderer/features/purchases/supplier-return-selection.ts) — 22 líneas.
+- [src/renderer/features/receipts/ReceiptPrint.tsx](../../src/renderer/features/receipts/ReceiptPrint.tsx) — 111 líneas.
+- [src/renderer/features/receipts/ReceiptQueue.tsx](../../src/renderer/features/receipts/ReceiptQueue.tsx) — 70 líneas.
+- [src/renderer/features/register/RegisterGate.tsx](../../src/renderer/features/register/RegisterGate.tsx) — 445 líneas.
+- [src/renderer/features/register/ShiftHistory.tsx](../../src/renderer/features/register/ShiftHistory.tsx) — 327 líneas.
+- [src/renderer/features/settings/BusinessUnitsPanel.tsx](../../src/renderer/features/settings/BusinessUnitsPanel.tsx) — 103 líneas.
+- [src/renderer/features/settings/FeaturesPanel.tsx](../../src/renderer/features/settings/FeaturesPanel.tsx) — 568 líneas.
+- [src/renderer/features/settings/OpeningImport.tsx](../../src/renderer/features/settings/OpeningImport.tsx) — 259 líneas.
+- [src/renderer/features/settings/PartyImport.tsx](../../src/renderer/features/settings/PartyImport.tsx) — 228 líneas.
+- [src/renderer/features/settings/ScannerTest.tsx](../../src/renderer/features/settings/ScannerTest.tsx) — 120 líneas.
+- [src/renderer/features/settings/SettingsPage.tsx](../../src/renderer/features/settings/SettingsPage.tsx) — 586 líneas.
+- [src/renderer/features/settings/business-units.css](../../src/renderer/features/settings/business-units.css) — 50 líneas.
+- [src/renderer/features/settings/feature-draft.ts](../../src/renderer/features/settings/feature-draft.ts) — 52 líneas.
+- [src/renderer/features/settings/feature-groups.ts](../../src/renderer/features/settings/feature-groups.ts) — 44 líneas.
+- [src/renderer/features/settings/feature-locations.ts](../../src/renderer/features/settings/feature-locations.ts) — 65 líneas.
+- [src/renderer/features/stock/LotLabel.tsx](../../src/renderer/features/stock/LotLabel.tsx) — 33 líneas.
+- [src/renderer/features/stock/LotManager.tsx](../../src/renderer/features/stock/LotManager.tsx) — 201 líneas.
+- [src/renderer/features/stock/LotTracePanel.tsx](../../src/renderer/features/stock/LotTracePanel.tsx) — 143 líneas.
 - [src/renderer/features/stock/MovementForm.tsx](../../src/renderer/features/stock/MovementForm.tsx) — 225 líneas.
-- [src/renderer/features/stock/MovementHistory.tsx](../../src/renderer/features/stock/MovementHistory.tsx) — 144 líneas.
+- [src/renderer/features/stock/MovementHistory.tsx](../../src/renderer/features/stock/MovementHistory.tsx) — 145 líneas.
 - [src/renderer/features/stock/PendingMovement.tsx](../../src/renderer/features/stock/PendingMovement.tsx) — 97 líneas.
-- [src/renderer/features/stock/StockList.tsx](../../src/renderer/features/stock/StockList.tsx) — 371 líneas.
+- [src/renderer/features/stock/StockList.tsx](../../src/renderer/features/stock/StockList.tsx) — 379 líneas.
+- [src/renderer/features/stock/lot-links.ts](../../src/renderer/features/stock/lot-links.ts) — 19 líneas.
 - [src/renderer/features/stock/pending.ts](../../src/renderer/features/stock/pending.ts) — 49 líneas.
-- [src/renderer/index.html](../../src/renderer/index.html) — 18 líneas.
-- [src/renderer/main.tsx](../../src/renderer/main.tsx) — 25 líneas.
-- [src/renderer/navigation.ts](../../src/renderer/navigation.ts) — 94 líneas.
-- [src/renderer/styles/operational.css](../../src/renderer/styles/operational.css) — 1634 líneas.
-- [src/renderer/styles/perla.css](../../src/renderer/styles/perla.css) — 3608 líneas.
-- [src/renderer/styles/pulse.css](../../src/renderer/styles/pulse.css) — 1360 líneas.
-- [src/renderer/styles/tokens.css](../../src/renderer/styles/tokens.css) — 3084 líneas.
+- [src/renderer/index.html](../../src/renderer/index.html) — 40 líneas.
+- [src/renderer/main.tsx](../../src/renderer/main.tsx) — 33 líneas.
+- [src/renderer/navigation-policy.ts](../../src/renderer/navigation-policy.ts) — 23 líneas.
+- [src/renderer/navigation.ts](../../src/renderer/navigation.ts) — 127 líneas.
+- [src/renderer/styles/admin.css](../../src/renderer/styles/admin.css) — 92 líneas.
+- [src/renderer/styles/commerce.css](../../src/renderer/styles/commerce.css) — 258 líneas.
+- [src/renderer/styles/controls.css](../../src/renderer/styles/controls.css) — 356 líneas.
+- [src/renderer/styles/home.css](../../src/renderer/styles/home.css) — 442 líneas.
+- [src/renderer/styles/loading.css](../../src/renderer/styles/loading.css) — 142 líneas.
+- [src/renderer/styles/merchandise.css](../../src/renderer/styles/merchandise.css) — 315 líneas.
+- [src/renderer/styles/operational.css](../../src/renderer/styles/operational.css) — 1663 líneas.
+- [src/renderer/styles/perla.css](../../src/renderer/styles/perla.css) — 3973 líneas.
+- [src/renderer/styles/pulse.css](../../src/renderer/styles/pulse.css) — 1348 líneas.
+- [src/renderer/styles/results.css](../../src/renderer/styles/results.css) — 867 líneas.
+- [src/renderer/styles/tokens.css](../../src/renderer/styles/tokens.css) — 3099 líneas.
+- [src/renderer/styles/typography.css](../../src/renderer/styles/typography.css) — 62 líneas.
 - [src/renderer/validation-config.ts](../../src/renderer/validation-config.ts) — 5 líneas.
-- [src/renderer/web-client.ts](../../src/renderer/web-client.ts) — 318 líneas.
-- [src/server/app.ts](../../src/server/app.ts) — 413 líneas.
-- [src/server/backups/service.ts](../../src/server/backups/service.ts) — 535 líneas.
-- [src/server/cli.ts](../../src/server/cli.ts) — 180 líneas.
-- [src/server/config.ts](../../src/server/config.ts) — 84 líneas.
-- [src/server/control-export.ts](../../src/server/control-export.ts) — 41 líneas.
-- [src/server/excel.ts](../../src/server/excel.ts) — 1009 líneas.
+- [src/renderer/web-client.ts](../../src/renderer/web-client.ts) — 368 líneas.
+- [src/server/app.ts](../../src/server/app.ts) — 909 líneas.
+- [src/server/backups/service.ts](../../src/server/backups/service.ts) — 722 líneas.
+- [src/server/cli.ts](../../src/server/cli.ts) — 195 líneas.
+- [src/server/config.ts](../../src/server/config.ts) — 98 líneas.
+- [src/server/control-export.ts](../../src/server/control-export.ts) — 68 líneas.
+- [src/server/excel-brand.ts](../../src/server/excel-brand.ts) — 110 líneas.
+- [src/server/excel-stream-writer.ts](../../src/server/excel-stream-writer.ts) — 74 líneas.
+- [src/server/excel.ts](../../src/server/excel.ts) — 1408 líneas.
+- [src/server/export-selection.ts](../../src/server/export-selection.ts) — 116 líneas.
+- [src/server/fiscal/arca.ts](../../src/server/fiscal/arca.ts) — 287 líneas.
+- [src/server/fiscal/pdf.ts](../../src/server/fiscal/pdf.ts) — 165 líneas.
+- [src/server/fiscal/service.ts](../../src/server/fiscal/service.ts) — 281 líneas.
 - [src/server/frontend.ts](../../src/server/frontend.ts) — 34 líneas.
-- [src/server/index.ts](../../src/server/index.ts) — 43 líneas.
+- [src/server/index.ts](../../src/server/index.ts) — 44 líneas.
 - [src/server/lease.ts](../../src/server/lease.ts) — 25 líneas.
-- [src/server/rpc.ts](../../src/server/rpc.ts) — 101 líneas.
-- [src/server/runtime.ts](../../src/server/runtime.ts) — 596 líneas.
-- [src/server/worker.ts](../../src/server/worker.ts) — 37 líneas.
-- [src/shared/auth.ts](../../src/shared/auth.ts) — 85 líneas.
-- [src/shared/catalog.ts](../../src/shared/catalog.ts) — 176 líneas.
-- [src/shared/commercial-control.ts](../../src/shared/commercial-control.ts) — 99 líneas.
-- [src/shared/contracts.ts](../../src/shared/contracts.ts) — 332 líneas.
-- [src/shared/control.ts](../../src/shared/control.ts) — 73 líneas.
+- [src/server/opening-preview-worker.ts](../../src/server/opening-preview-worker.ts) — 10 líneas.
+- [src/server/opening-preview.ts](../../src/server/opening-preview.ts) — 40 líneas.
+- [src/server/product-export-snapshot.ts](../../src/server/product-export-snapshot.ts) — 52 líneas.
+- [src/server/product-export-worker.ts](../../src/server/product-export-worker.ts) — 132 líneas.
+- [src/server/product-export.ts](../../src/server/product-export.ts) — 105 líneas.
+- [src/server/rpc.ts](../../src/server/rpc.ts) — 107 líneas.
+- [src/server/runtime.ts](../../src/server/runtime.ts) — 692 líneas.
+- [src/server/sales-export-snapshot.ts](../../src/server/sales-export-snapshot.ts) — 68 líneas.
+- [src/server/worker.ts](../../src/server/worker.ts) — 76 líneas.
+- [src/server/xlsx-import.ts](../../src/server/xlsx-import.ts) — 33 líneas.
+- [src/shared/advances.ts](../../src/shared/advances.ts) — 49 líneas.
+- [src/shared/auth.ts](../../src/shared/auth.ts) — 91 líneas.
+- [src/shared/business-units.ts](../../src/shared/business-units.ts) — 22 líneas.
+- [src/shared/catalog.ts](../../src/shared/catalog.ts) — 184 líneas.
+- [src/shared/commercial-control.ts](../../src/shared/commercial-control.ts) — 100 líneas.
+- [src/shared/commercial-orders.ts](../../src/shared/commercial-orders.ts) — 50 líneas.
+- [src/shared/contracts.ts](../../src/shared/contracts.ts) — 350 líneas.
+- [src/shared/control.ts](../../src/shared/control.ts) — 98 líneas.
 - [src/shared/costs.ts](../../src/shared/costs.ts) — 22 líneas.
-- [src/shared/customers.ts](../../src/shared/customers.ts) — 131 líneas.
+- [src/shared/customers.ts](../../src/shared/customers.ts) — 141 líneas.
+- [src/shared/delivery-notes.ts](../../src/shared/delivery-notes.ts) — 107 líneas.
 - [src/shared/errors.ts](../../src/shared/errors.ts) — 66 líneas.
-- [src/shared/excel.ts](../../src/shared/excel.ts) — 157 líneas.
-- [src/shared/features.ts](../../src/shared/features.ts) — 70 líneas.
+- [src/shared/excel.ts](../../src/shared/excel.ts) — 218 líneas.
+- [src/shared/expenses.ts](../../src/shared/expenses.ts) — 95 líneas.
+- [src/shared/features.ts](../../src/shared/features.ts) — 148 líneas.
+- [src/shared/fiscal.ts](../../src/shared/fiscal.ts) — 85 líneas.
 - [src/shared/frontend-operations.ts](../../src/shared/frontend-operations.ts) — 45 líneas.
-- [src/shared/location-reports.ts](../../src/shared/location-reports.ts) — 35 líneas.
-- [src/shared/locations.ts](../../src/shared/locations.ts) — 131 líneas.
-- [src/shared/lots.ts](../../src/shared/lots.ts) — 47 líneas.
+- [src/shared/funds.ts](../../src/shared/funds.ts) — 76 líneas.
+- [src/shared/location-reports.ts](../../src/shared/location-reports.ts) — 48 líneas.
+- [src/shared/locations.ts](../../src/shared/locations.ts) — 163 líneas.
+- [src/shared/lots.ts](../../src/shared/lots.ts) — 68 líneas.
 - [src/shared/notifications.ts](../../src/shared/notifications.ts) — 26 líneas.
-- [src/shared/operational-control.ts](../../src/shared/operational-control.ts) — 84 líneas.
-- [src/shared/operations.ts](../../src/shared/operations.ts) — 80 líneas.
+- [src/shared/operational-control.ts](../../src/shared/operational-control.ts) — 90 líneas.
+- [src/shared/operations.ts](../../src/shared/operations.ts) — 81 líneas.
+- [src/shared/order-sources.ts](../../src/shared/order-sources.ts) — 35 líneas.
+- [src/shared/payment-terms.ts](../../src/shared/payment-terms.ts) — 25 líneas.
+- [src/shared/prepared-orders.ts](../../src/shared/prepared-orders.ts) — 57 líneas.
+- [src/shared/presentations.ts](../../src/shared/presentations.ts) — 25 líneas.
+- [src/shared/price-lists.ts](../../src/shared/price-lists.ts) — 75 líneas.
 - [src/shared/pricing.ts](../../src/shared/pricing.ts) — 29 líneas.
-- [src/shared/promotions.ts](../../src/shared/promotions.ts) — 27 líneas.
-- [src/shared/purchases.ts](../../src/shared/purchases.ts) — 204 líneas.
+- [src/shared/promotions.ts](../../src/shared/promotions.ts) — 107 líneas.
+- [src/shared/purchases.ts](../../src/shared/purchases.ts) — 251 líneas.
 - [src/shared/receipts.ts](../../src/shared/receipts.ts) — 32 líneas.
-- [src/shared/replenishment.ts](../../src/shared/replenishment.ts) — 157 líneas.
-- [src/shared/reports.ts](../../src/shared/reports.ts) — 87 líneas.
-- [src/shared/requests.ts](../../src/shared/requests.ts) — 205 líneas.
-- [src/shared/returns.ts](../../src/shared/returns.ts) — 68 líneas.
-- [src/shared/sales.ts](../../src/shared/sales.ts) — 117 líneas.
+- [src/shared/replenishment.ts](../../src/shared/replenishment.ts) — 190 líneas.
+- [src/shared/reports.ts](../../src/shared/reports.ts) — 104 líneas.
+- [src/shared/requests.ts](../../src/shared/requests.ts) — 478 líneas.
+- [src/shared/returns.ts](../../src/shared/returns.ts) — 73 líneas.
+- [src/shared/sales.ts](../../src/shared/sales.ts) — 129 líneas.
 - [src/shared/stock.ts](../../src/shared/stock.ts) — 96 líneas.
-- [src/shared/supplier-accounts.ts](../../src/shared/supplier-accounts.ts) — 85 líneas.
+- [src/shared/supplier-accounts.ts](../../src/shared/supplier-accounts.ts) — 117 líneas.
+- [src/shared/supplier-invoices.ts](../../src/shared/supplier-invoices.ts) — 105 líneas.
+- [src/shared/supplier-returns.ts](../../src/shared/supplier-returns.ts) — 97 líneas.
+- [src/shared/vat.ts](../../src/shared/vat.ts) — 27 líneas.
 - [src/shared/web.ts](../../src/shared/web.ts) — 27 líneas.
-- [src/worker/application.ts](../../src/worker/application.ts) — 592 líneas.
-- [src/worker/auth/audit.ts](../../src/worker/auth/audit.ts) — 20 líneas.
+- [src/worker/accounts/advances.ts](../../src/worker/accounts/advances.ts) — 431 líneas.
+- [src/worker/accounts/installments.ts](../../src/worker/accounts/installments.ts) — 486 líneas.
+- [src/worker/accounts/period-locks.ts](../../src/worker/accounts/period-locks.ts) — 99 líneas.
+- [src/worker/application.ts](../../src/worker/application.ts) — 1408 líneas.
+- [src/worker/auth/audit.ts](../../src/worker/auth/audit.ts) — 15 líneas.
 - [src/worker/auth/password.ts](../../src/worker/auth/password.ts) — 21 líneas.
-- [src/worker/auth/service.ts](../../src/worker/auth/service.ts) — 339 líneas.
-- [src/worker/control/commercial.ts](../../src/worker/control/commercial.ts) — 781 líneas.
-- [src/worker/control/operations.ts](../../src/worker/control/operations.ts) — 779 líneas.
-- [src/worker/control/replenishment.ts](../../src/worker/control/replenishment.ts) — 732 líneas.
-- [src/worker/control/service.ts](../../src/worker/control/service.ts) — 24 líneas.
-- [src/worker/control/workspace.ts](../../src/worker/control/workspace.ts) — 295 líneas.
-- [src/worker/costs/service.ts](../../src/worker/costs/service.ts) — 285 líneas.
-- [src/worker/customers/service.ts](../../src/worker/customers/service.ts) — 454 líneas.
+- [src/worker/auth/service.ts](../../src/worker/auth/service.ts) — 376 líneas.
+- [src/worker/business-units/service.ts](../../src/worker/business-units/service.ts) — 77 líneas.
+- [src/worker/commercial-orders/delivery.ts](../../src/worker/commercial-orders/delivery.ts) — 243 líneas.
+- [src/worker/commercial-orders/queries.ts](../../src/worker/commercial-orders/queries.ts) — 133 líneas.
+- [src/worker/commercial-orders/reservations.ts](../../src/worker/commercial-orders/reservations.ts) — 257 líneas.
+- [src/worker/commercial-orders/service.ts](../../src/worker/commercial-orders/service.ts) — 517 líneas.
+- [src/worker/commercial-orders/sources.ts](../../src/worker/commercial-orders/sources.ts) — 144 líneas.
+- [src/worker/commercial-orders/trace.ts](../../src/worker/commercial-orders/trace.ts) — 9 líneas.
+- [src/worker/control/commercial.ts](../../src/worker/control/commercial.ts) — 826 líneas.
+- [src/worker/control/operations.ts](../../src/worker/control/operations.ts) — 965 líneas.
+- [src/worker/control/replenishment.ts](../../src/worker/control/replenishment.ts) — 935 líneas.
+- [src/worker/control/service.ts](../../src/worker/control/service.ts) — 281 líneas.
+- [src/worker/control/workspace.ts](../../src/worker/control/workspace.ts) — 339 líneas.
+- [src/worker/costs/service.ts](../../src/worker/costs/service.ts) — 332 líneas.
+- [src/worker/customers/service.ts](../../src/worker/customers/service.ts) — 708 líneas.
 - [src/worker/db/connection.ts](../../src/worker/db/connection.ts) — 58 líneas.
-- [src/worker/db/migrations.ts](../../src/worker/db/migrations.ts) — 128 líneas.
+- [src/worker/db/migrations.ts](../../src/worker/db/migrations.ts) — 233 líneas.
 - [src/worker/db/migrations/002_products.sql](../../src/worker/db/migrations/002_products.sql) — 42 líneas.
 - [src/worker/db/migrations/003_inventory.sql](../../src/worker/db/migrations/003_inventory.sql) — 25 líneas.
 - [src/worker/db/migrations/004_sales.sql](../../src/worker/db/migrations/004_sales.sql) — 47 líneas.
@@ -6073,33 +7955,93 @@ Inventario de TS, TSX, CSS, SQL y HTML. Se excluyen artefactos compilados, imág
 - [src/worker/db/migrations/027_control_counts.sql](../../src/worker/db/migrations/027_control_counts.sql) — 25 líneas.
 - [src/worker/db/migrations/028_control_agenda.sql](../../src/worker/db/migrations/028_control_agenda.sql) — 13 líneas.
 - [src/worker/db/migrations/029_control_weekly.sql](../../src/worker/db/migrations/029_control_weekly.sql) — 16 líneas.
+- [src/worker/db/migrations/030_query_indexes.sql](../../src/worker/db/migrations/030_query_indexes.sql) — 9 líneas.
+- [src/worker/db/migrations/031_schema_cleanup.sql](../../src/worker/db/migrations/031_schema_cleanup.sql) — 20 líneas.
+- [src/worker/db/migrations/032_entity_attributes.sql](../../src/worker/db/migrations/032_entity_attributes.sql) — 143 líneas.
+- [src/worker/db/migrations/033_sales_documents.sql](../../src/worker/db/migrations/033_sales_documents.sql) — 307 líneas.
+- [src/worker/db/migrations/034_parties_accounts.sql](../../src/worker/db/migrations/034_parties_accounts.sql) — 260 líneas.
+- [src/worker/db/migrations/035_shared_records.sql](../../src/worker/db/migrations/035_shared_records.sql) — 190 líneas.
+- [src/worker/db/migrations/036_delivery_notes.sql](../../src/worker/db/migrations/036_delivery_notes.sql) — 70 líneas.
+- [src/worker/db/migrations/037_prepared_orders.sql](../../src/worker/db/migrations/037_prepared_orders.sql) — 46 líneas.
+- [src/worker/db/migrations/038_business_units.sql](../../src/worker/db/migrations/038_business_units.sql) — 25 líneas.
+- [src/worker/db/migrations/039_expenses.sql](../../src/worker/db/migrations/039_expenses.sql) — 23 líneas.
+- [src/worker/db/migrations/040_feature_modes.sql](../../src/worker/db/migrations/040_feature_modes.sql) — 3 líneas.
+- [src/worker/db/migrations/041_expense_payments.sql](../../src/worker/db/migrations/041_expense_payments.sql) — 52 líneas.
+- [src/worker/db/migrations/042_lot_trace.sql](../../src/worker/db/migrations/042_lot_trace.sql) — 5 líneas.
+- [src/worker/db/migrations/043_expense_refunds.sql](../../src/worker/db/migrations/043_expense_refunds.sql) — 9 líneas.
+- [src/worker/db/migrations/044_expense_due_dates.sql](../../src/worker/db/migrations/044_expense_due_dates.sql) — 4 líneas.
+- [src/worker/db/migrations/045_supplier_invoices.sql](../../src/worker/db/migrations/045_supplier_invoices.sql) — 176 líneas.
+- [src/worker/db/migrations/047_opening_balances.sql](../../src/worker/db/migrations/047_opening_balances.sql) — 95 líneas.
+- [src/worker/db/migrations/048_consultant_role.sql](../../src/worker/db/migrations/048_consultant_role.sql) — 23 líneas.
+- [src/worker/db/migrations/049_commercial_documents_draft.sql](../../src/worker/db/migrations/049_commercial_documents_draft.sql) — 29 líneas.
+- [src/worker/db/migrations/050_advances_draft.sql](../../src/worker/db/migrations/050_advances_draft.sql) — 80 líneas.
+- [src/worker/db/migrations/051_supplier_returns_draft.sql](../../src/worker/db/migrations/051_supplier_returns_draft.sql) — 84 líneas.
+- [src/worker/db/migrations/052_wholesale_draft.sql](../../src/worker/db/migrations/052_wholesale_draft.sql) — 134 líneas.
+- [src/worker/db/migrations/053_funds_draft.sql](../../src/worker/db/migrations/053_funds_draft.sql) — 28 líneas.
+- [src/worker/db/migrations/054_commercial_plans_draft.sql](../../src/worker/db/migrations/054_commercial_plans_draft.sql) — 10 líneas.
+- [src/worker/db/migrations/055_branch_supply.sql](../../src/worker/db/migrations/055_branch_supply.sql) — 61 líneas.
+- [src/worker/db/migrations/056_purchase_observations.sql](../../src/worker/db/migrations/056_purchase_observations.sql) — 22 líneas.
+- [src/worker/db/migrations/059_fiscal.sql](../../src/worker/db/migrations/059_fiscal.sql) — 10 líneas.
+- [src/worker/db/migrations/060_commercial_chain.sql](../../src/worker/db/migrations/060_commercial_chain.sql) — 33 líneas.
+- [src/worker/db/migrations/061_collection_numbers.sql](../../src/worker/db/migrations/061_collection_numbers.sql) — 12 líneas.
+- [src/worker/db/migrations/062_order_sources.sql](../../src/worker/db/migrations/062_order_sources.sql) — 24 líneas.
+- [src/worker/db/migrations/063_product_vat.sql](../../src/worker/db/migrations/063_product_vat.sql) — 11 líneas.
+- [src/worker/db/migrations/064_document_lists.sql](../../src/worker/db/migrations/064_document_lists.sql) — 6 líneas.
+- [src/worker/delivery-notes/service.ts](../../src/worker/delivery-notes/service.ts) — 467 líneas.
 - [src/worker/drafts.ts](../../src/worker/drafts.ts) — 62 líneas.
-- [src/worker/features/service.ts](../../src/worker/features/service.ts) — 195 líneas.
+- [src/worker/expenses/service.ts](../../src/worker/expenses/service.ts) — 466 líneas.
+- [src/worker/features/service.ts](../../src/worker/features/service.ts) — 1167 líneas.
+- [src/worker/funds/link-account-payment.ts](../../src/worker/funds/link-account-payment.ts) — 36 líneas.
+- [src/worker/funds/link-sale-payment.ts](../../src/worker/funds/link-sale-payment.ts) — 102 líneas.
+- [src/worker/funds/service.ts](../../src/worker/funds/service.ts) — 742 líneas.
+- [src/worker/imports/fair-scheduler.ts](../../src/worker/imports/fair-scheduler.ts) — 30 líneas.
+- [src/worker/imports/opening-accounts.ts](../../src/worker/imports/opening-accounts.ts) — 457 líneas.
+- [src/worker/imports/opening-adaptive-chunks.ts](../../src/worker/imports/opening-adaptive-chunks.ts) — 14 líneas.
+- [src/worker/imports/opening-chunk-size.ts](../../src/worker/imports/opening-chunk-size.ts) — 7 líneas.
+- [src/worker/imports/opening-previews.ts](../../src/worker/imports/opening-previews.ts) — 102 líneas.
+- [src/worker/imports/openings.ts](../../src/worker/imports/openings.ts) — 157 líneas.
+- [src/worker/imports/parties-import.ts](../../src/worker/imports/parties-import.ts) — 128 líneas.
+- [src/worker/imports/parties-preview.ts](../../src/worker/imports/parties-preview.ts) — 66 líneas.
+- [src/worker/imports/parties-previews.ts](../../src/worker/imports/parties-previews.ts) — 67 líneas.
+- [src/worker/imports/preview.ts](../../src/worker/imports/preview.ts) — 110 líneas.
+- [src/worker/imports/session-fair-scheduler.ts](../../src/worker/imports/session-fair-scheduler.ts) — 58 líneas.
 - [src/worker/index.ts](../../src/worker/index.ts) — 60 líneas.
-- [src/worker/locations/service.ts](../../src/worker/locations/service.ts) — 758 líneas.
-- [src/worker/lots/service.ts](../../src/worker/lots/service.ts) — 480 líneas.
+- [src/worker/locations/service.ts](../../src/worker/locations/service.ts) — 855 líneas.
+- [src/worker/lots/service.ts](../../src/worker/lots/service.ts) — 706 líneas.
+- [src/worker/lots/trace.ts](../../src/worker/lots/trace.ts) — 68 líneas.
 - [src/worker/notifications/service.ts](../../src/worker/notifications/service.ts) — 149 líneas.
-- [src/worker/operations/cash.ts](../../src/worker/operations/cash.ts) — 346 líneas.
+- [src/worker/operations/cash.ts](../../src/worker/operations/cash.ts) — 393 líneas.
 - [src/worker/operations/export.ts](../../src/worker/operations/export.ts) — 59 líneas.
-- [src/worker/operations/service.ts](../../src/worker/operations/service.ts) — 231 líneas.
+- [src/worker/operations/service.ts](../../src/worker/operations/service.ts) — 236 líneas.
+- [src/worker/plans/service.ts](../../src/worker/plans/service.ts) — 131 líneas.
+- [src/worker/prepared-orders/service.ts](../../src/worker/prepared-orders/service.ts) — 292 líneas.
+- [src/worker/pricing/price-lists.ts](../../src/worker/pricing/price-lists.ts) — 276 líneas.
 - [src/worker/pricing/service.ts](../../src/worker/pricing/service.ts) — 81 líneas.
 - [src/worker/products/import.ts](../../src/worker/products/import.ts) — 339 líneas.
-- [src/worker/products/repository.ts](../../src/worker/products/repository.ts) — 586 líneas.
-- [src/worker/promotions/service.ts](../../src/worker/promotions/service.ts) — 62 líneas.
+- [src/worker/products/presentation-snapshot.ts](../../src/worker/products/presentation-snapshot.ts) — 60 líneas.
+- [src/worker/products/presentations.ts](../../src/worker/products/presentations.ts) — 111 líneas.
+- [src/worker/products/repository.ts](../../src/worker/products/repository.ts) — 590 líneas.
+- [src/worker/promotions/service.ts](../../src/worker/promotions/service.ts) — 237 líneas.
 - [src/worker/purchases/hash.ts](../../src/worker/purchases/hash.ts) — 17 líneas.
-- [src/worker/purchases/repository.ts](../../src/worker/purchases/repository.ts) — 172 líneas.
-- [src/worker/purchases/service.ts](../../src/worker/purchases/service.ts) — 613 líneas.
+- [src/worker/purchases/repository.ts](../../src/worker/purchases/repository.ts) — 181 líneas.
+- [src/worker/purchases/service.ts](../../src/worker/purchases/service.ts) — 720 líneas.
 - [src/worker/receipts/service.ts](../../src/worker/receipts/service.ts) — 110 líneas.
 - [src/worker/reports/month.ts](../../src/worker/reports/month.ts) — 25 líneas.
 - [src/worker/reports/period.ts](../../src/worker/reports/period.ts) — 45 líneas.
-- [src/worker/reports/queries.ts](../../src/worker/reports/queries.ts) — 243 líneas.
-- [src/worker/returns/service.ts](../../src/worker/returns/service.ts) — 314 líneas.
-- [src/worker/sales/service.ts](../../src/worker/sales/service.ts) — 533 líneas.
-- [src/worker/stock/repository.ts](../../src/worker/stock/repository.ts) — 104 líneas.
-- [src/worker/stock/service.ts](../../src/worker/stock/service.ts) — 394 líneas.
-- [src/worker/supplier-accounts/service.ts](../../src/worker/supplier-accounts/service.ts) — 312 líneas.
+- [src/worker/reports/queries.ts](../../src/worker/reports/queries.ts) — 382 líneas.
+- [src/worker/returns/service.ts](../../src/worker/returns/service.ts) — 369 líneas.
+- [src/worker/sales/service.ts](../../src/worker/sales/service.ts) — 928 líneas.
+- [src/worker/stock/repository.ts](../../src/worker/stock/repository.ts) — 138 líneas.
+- [src/worker/stock/service.ts](../../src/worker/stock/service.ts) — 400 líneas.
+- [src/worker/supplier-accounts/service-v45-draft.ts](../../src/worker/supplier-accounts/service-v45-draft.ts) — 462 líneas.
+- [src/worker/supplier-accounts/service.ts](../../src/worker/supplier-accounts/service.ts) — 318 líneas.
+- [src/worker/supplier-invoices/linked-receipt.ts](../../src/worker/supplier-invoices/linked-receipt.ts) — 75 líneas.
+- [src/worker/supplier-invoices/matching.ts](../../src/worker/supplier-invoices/matching.ts) — 76 líneas.
+- [src/worker/supplier-invoices/pending-adjustments.ts](../../src/worker/supplier-invoices/pending-adjustments.ts) — 28 líneas.
+- [src/worker/supplier-invoices/service.ts](../../src/worker/supplier-invoices/service.ts) — 1091 líneas.
+- [src/worker/supplier-returns/service.ts](../../src/worker/supplier-returns/service.ts) — 1258 líneas.
 
-## Archivos de pruebas (93)
+## Archivos de pruebas (231)
 
 Los títulos son declaraciones estáticas encontradas en el código. No representan un conteo de casos ejecutados: existen parametrizaciones, bucles y selecciones por proyecto. Este inventario no certifica aprobación de pruebas en la fecha de documentación.
 
@@ -6147,6 +8089,29 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 - jefe crea perfiles, vendedor sólo ve Caja y supervisor gestiona sin dashboard
 
+### tests/integration/advances-draft.test.ts
+
+[tests/integration/advances-draft.test.ts](../../tests/integration/advances-draft.test.ts)
+
+- anticipo y reintegro por transferencia afectan fondos una sola vez
+- el cierre bloquea anticipos y reintegros retroactivos sin romper reintentos
+- paginación de reintegros no pierde registros con fechas iguales
+- las operaciones de anticipos respetan la dirección y el módulo desactivado
+- recibe un anticipo sin crear venta; reintentos no duplican y no cruza terceros
+- efectivo requiere caja abierta y reintento registra un único movimiento
+- aplica y revierte sin mover caja ni duplicar saldo
+- anticipo a proveedor no se cruza con cliente y protege factura aplicada
+- dos conexiones no pueden aplicar el mismo saldo simultáneamente
+- la API de anticipos desactivada rechaza el acceso directo
+- lista anticipos por dirección con cursor estable aun con fechas iguales
+- impide apagar señas con dinero pendiente y muestra el motivo en vista previa
+
+### tests/integration/advances-http-draft.test.ts
+
+[tests/integration/advances-http-draft.test.ts](../../tests/integration/advances-http-draft.test.ts)
+
+- HTTP protege anticipos y separa clientes de proveedores
+
 ### tests/integration/auth-roles.test.ts
 
 [tests/integration/auth-roles.test.ts](../../tests/integration/auth-roles.test.ts)
@@ -6165,6 +8130,28 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 [tests/integration/business-features.test.ts](../../tests/integration/business-features.test.ts)
 
+- la vista previa informa pendientes al finalizar el cierre de facturas
+- una función de anticipos ya activa no impide cambiar otras funciones
+- reservas y entregas no pueden utilizarse ni activarse por separado sin sus dependencias
+- reservas y entregas se autorizan independientemente en el servidor
+- activa todos los bloques registrados desde configuración
+- no habilita presupuestos ni pedidos sin el esquema comercial registrado
+- API de presupuesto no se puede usar mientras la función está apagada
+- vista previa rechaza una selección contradictoria de modo y activación
+- guardar rechaza modo contradictorio de devoluciones sin modificar configuración
+- la vista previa detecta dependencias al pedir activar anticipos mediante modo
+- la vista previa conserva el cierre de anticipos al repetir enabled false
+- la vista previa conserva el cierre de devoluciones al repetir enabled false
+- la vista previa conserva el cierre de reposición al repetir enabled false
+- no se puede apagar Lotes mientras un producto tiene control habilitado
+- la vista previa advierte dependencias de una función en cierre
+- reposicion en cierre bloquea nuevas sugerencias y permite consultar pendientes
+- vista previa informa dependencias sin modificar la configuración
+- guardar una función sin fila persistida crea su configuración
+- editar unidad conserva el costo ante conflicto y respeta cierre
+- devoluciones a proveedor no se pueden activar sin migración registrada
+- la importación ampliada permanece apagada sin migración registrada
+- no permite apagar importación con saldos de apertura pendientes
 - el jefe cambia tablero y comprobantes juntos con la revisión vigente
 - el tablero apagado rechaza el acceso directo y Caja puede seguir cerrando ventas
 - un cambio con revisión vencida no altera ninguna función
@@ -6172,6 +8159,15 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - Compras apagado bloquea nuevas recepciones y conserva el histórico para el jefe
 - Cuenta de proveedores requiere Compras y no oculta saldos pendientes
 - Ubicaciones requiere Stock y no se apaga con mercadería en tránsito
+
+### tests/integration/business-units.test.ts
+
+[tests/integration/business-units.test.ts](../../tests/integration/business-units.test.ts)
+
+- apagado usa principal; activado atribuye por usuario y comparte stock sin ocultar ventas
+- orden de Y cobrada por X conserva unidad y devolución hereda origen
+- solo responsables asignan unidades y cambiar asignación invalida sesiones
+- migra una base v37 con ventas existentes y conserva importes e integridad
 
 ### tests/integration/catalog-identification.test.ts
 
@@ -6194,12 +8190,87 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - conserva el último borrador y evita sobrescribir una revisión más nueva
 - filtra los productos por kilo antes de paginar y ata el cursor al filtro
 
+### tests/integration/category-sales.test.ts
+
+[tests/integration/category-sales.test.ts](../../tests/integration/category-sales.test.ts)
+
+- concilia categorías históricas, sin clasificación y devoluciones sin depender de costos
+
 ### tests/integration/checkout-hot-path.test.ts
 
 [tests/integration/checkout-hot-path.test.ts](../../tests/integration/checkout-hot-path.test.ts)
 
 - mantiene rápido el camino crítico de caja con búsqueda de código y confirmación local
 - mantiene Caja independiente cuando Compras se activa o se pausa
+
+### tests/integration/commercial-delivery-benchmark.test.ts
+
+[tests/integration/commercial-delivery-benchmark.test.ts](../../tests/integration/commercial-delivery-benchmark.test.ts)
+
+- entrega de 50 líneas: medición aislada y reconciliación
+
+### tests/integration/commercial-http-draft.test.ts
+
+[tests/integration/commercial-http-draft.test.ts](../../tests/integration/commercial-http-draft.test.ts)
+
+- entregas concurrentes con stock finito y consultas simultáneas no sobrevenden
+- presupuestos HTTP exige sesión y función habilitada, y permite listar en esquema temporal
+
+### tests/integration/commercial-normal-lifecycle.test.ts
+
+[tests/integration/commercial-normal-lifecycle.test.ts](../../tests/integration/commercial-normal-lifecycle.test.ts)
+
+Ver casos y parametrizaciones en el archivo enlazado.
+
+### tests/integration/commercial-orders-draft.test.ts
+
+[tests/integration/commercial-orders-draft.test.ts](../../tests/integration/commercial-orders-draft.test.ts)
+
+- un usuario inactivo no puede crear documentos comerciales
+- reducir un pedido confirmado exige liberar reservas y audita el motivo
+- no apaga pedidos cuando hay pedidos abiertos o reservas pendientes
+- el remito rechaza la aplicación de señas y conserva el anticipo
+- despacho comercial exige banderas y habilita creación y conversión con esquema de prueba
+- la entrega no puede aplicar una seña cuando la función está apagada
+- listado comercial pagina documentos sin repetir ni perder registros
+- entrega parcial consume el lote reservado aun cuando otro vence antes
+- entrega parcial a cuenta respeta límite del cliente y crea deuda una vez
+- presupuesto aceptado se convierte una sola vez y conserva precios históricos
+- pedido directo conserva líneas y no genera venta ni stock al confirmarse
+- entrega parcial usa precio acordado y crea venta y remito atómicamente
+- presupuesto vencido no se acepta y no crea pedido
+- un presupuesto aceptado que venció no se convierte en un pedido nuevo
+- rechaza reintentos con carga distinta y no guarda líneas parciales
+- presupuesto enviado puede rechazarse y no convertirse
+- adjudica por renglón y reparte la ORC sin duplicar saldos al reintentar o cancelar
+
+### tests/integration/commercial-plans.test.ts
+
+[tests/integration/commercial-plans.test.ts](../../tests/integration/commercial-plans.test.ts)
+
+- instalaciones existentes conservan acceso y un descenso no apaga funciones
+- el plan valida la activación y rechaza operaciones aunque se modifique el flag directamente
+- un administrador inactivo no puede revisar ni cambiar funciones
+- un vendedor no puede activar ni revisar cambios de agregados
+
+### tests/integration/commercial-reservations-draft.test.ts
+
+[tests/integration/commercial-reservations-draft.test.ts](../../tests/integration/commercial-reservations-draft.test.ts)
+
+- dos pedidos no pueden reservar más que el stock disponible
+
+### tests/integration/consultant-http-draft.test.ts
+
+[tests/integration/consultant-http-draft.test.ts](../../tests/integration/consultant-http-draft.test.ts)
+
+- contador puede consultar y no modificar por HTTP; revocación invalida sesión
+
+### tests/integration/consultant-migration-draft.test.ts
+
+[tests/integration/consultant-migration-draft.test.ts](../../tests/integration/consultant-migration-draft.test.ts)
+
+- borrador de rol de consulta conserva usuarios y referencias sin elevar privilegios
+- perfil consulta sólo accede a lectura y revocarlo invalida la sesión
 
 ### tests/integration/control-api.test.ts
 
@@ -6212,6 +8283,7 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 [tests/integration/control-commercial.test.ts](../../tests/integration/control-commercial.test.ts)
 
 - control comercial
+- el resumen de Inicio conserva prioridades y permisos de la revisión completa
 - prioriza 50 unidades antiguas y descuenta una devolución total del último movimiento
 - filtra producto exacto en consulta y exportación
 - invalida revisión cuando precio cambió y volvió al valor anterior
@@ -6229,6 +8301,7 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 [tests/integration/control-operations.test.ts](../../tests/integration/control-operations.test.ts)
 
+- conteo guiado respeta cierre de período sin impedir reintentos confirmados
 - recupera borrador, distingue vacío de cero, rechaza stock cambiado y aplica una sola vez
 - vendedor no accede a conteos, caja ni agenda
 - fecha nullable no inventa vencimiento; cobro se imputa a obligación elegida y detecta saldo cambiado
@@ -6240,19 +8313,23 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 [tests/integration/control-replenishment.test.ts](../../tests/integration/control-replenishment.test.ts)
 
 - reposición y pedidos
+- lista y exporta pedidos paginados con el mismo detalle y orden de líneas
+- recepción de reposición registra deuda una sola vez después de migrar facturas
+- cierre impide pedidos nuevos, permite cancelar pendientes y no apaga hasta resolverlos
 - recibe stock y lotes en el destino y revierte todo cuando falta el lote obligatorio
 - pagina y exporta los mismos filtros con 4000 artículos
-- incluye días abiertos sin ventas y devoluciones, sin mezclar gramos con unidades
 - excluye lotes bloqueados/vencidos y revalida ventas concurrentes al confirmar
 - reconfirma la fecha de pedidos retrasados sin duplicar el compromiso
 - redondea por unidad de compra y conserva aislada la existencia del depósito
 - descuenta solo confirmado dentro del horizonte y recibe parcialmente una sola compra/deuda
 - rechaza permisos, datos extra, revisiones viejas y conserva compromisos con módulo oculto
+- la recepción separa faltante, mercadería aceptada y lote observado hasta resolverlo
 
 ### tests/integration/control-workspace.test.ts
 
 [tests/integration/control-workspace.test.ts](../../tests/integration/control-workspace.test.ts)
 
+- Inicio no consulta órdenes para caja cuando el agregado está desactivado
 - vistas privadas validan filtros, revisión y dueño; supervisor no recibe datos financieros
 
 ### tests/integration/costs.test.ts
@@ -6260,6 +8337,7 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 [tests/integration/costs.test.ts](../../tests/integration/costs.test.ts)
 
 - costos vigentes
+- costo manual respeta cierre administrativo y conserva estado al fallar
 - guarda una referencia manual con historial y revisión optimista
 - actualiza el promedio y puede restaurar el costo anterior
 - una compra actualiza el promedio y cada venta congela su costo
@@ -6269,6 +8347,9 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 [tests/integration/customer-accounts.test.ts](../../tests/integration/customer-accounts.test.ts)
 
 - clientes y cuenta corriente
+- con fondos activo el cobro por transferencia se registra atómicamente en la cuenta elegida
+- cobrar una venta con cuotas distribuye el pago FIFO sin duplicar deuda
+- búsqueda permite recorrer nombres repetidos sin perder clientes
 - caja permite al vendedor crear un cliente, pero no editarlo ni habilitar crédito
 - vende a cuenta, controla el límite y aplica cobros parciales sin duplicar ventas
 - el cobro en efectivo entra una sola vez a la caja
@@ -6284,11 +8365,178 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - aplica una migración una sola vez y conserva datos al reabrir
 - revierte una transacción completa ante un error
 
+### tests/integration/delivery-notes.test.ts
+
+[tests/integration/delivery-notes.test.ts](../../tests/integration/delivery-notes.test.ts)
+
+- remitos modulares
+- instala el esquema actual con remitos apagados, sin alterar el catálogo
+- rechaza emitir apagado aun para el jefe, y habilita cada tipo de forma independiente
+- valida dependencias en el servidor y rechaza revisiones de configuración vencidas
+- conserva instantáneas y exige consultar el remito ya emitido en vez de duplicarlo
+- permite desactivar con remitos emitidos y al jefe concluirlos; supervisor y vendedor no evaden el switch
+- reemplaza un documento anulado conservando el historial y el vínculo al anterior
+- controla revisión, estado terminal y claves de confirmación
+- refleja la anulación posterior del origen y conserva el documento emitido
+- sigue la recepción del traslado desde su origen sin permitir una segunda recepción desde remitos
+- filtra y pagina sin aceptar filtros SQL, y retira orígenes ya documentados
+- incluye remitos y estado en backups verificados
+- API HTTP exige sesión y CSRF, valida filtros y aplica el switch aunque se invoque directamente
+
+### tests/integration/draft-chain-http.test.ts
+
+[tests/integration/draft-chain-http.test.ts](../../tests/integration/draft-chain-http.test.ts)
+
+- HTTP real protege funciones, roles y cierre con migraciones encadenadas
+
+### tests/integration/draft-migration-chain.test.ts
+
+[tests/integration/draft-migration-chain.test.ts](../../tests/integration/draft-migration-chain.test.ts)
+
+- contención entre conexiones revierte cierre y fondos sin escrituras parciales
+- compra, devolución y entrega reservada comparten stock con todos los módulos
+- las migraciones propuestas se aplican juntas sin violar integridad
+- factura, cuotas, anticipo y cierre concilian con todas las migraciones borrador
+
 ### tests/integration/excel-exports.test.ts
 
 [tests/integration/excel-exports.test.ts](../../tests/integration/excel-exports.test.ts)
 
+- Excel de resultados incluye gastos y resultado estimado cuando hay gastos
 - Excel incluye todas las páginas filtradas, importes numéricos y códigos como texto
+
+### tests/integration/excel-stream-writer.test.ts
+
+[tests/integration/excel-stream-writer.test.ts](../../tests/integration/excel-stream-writer.test.ts)
+
+- escribe filas incrementalmente con tipos numéricos y códigos de texto
+- si falla la lectura de filas no conserva un archivo parcial
+- no sobrescribe ni elimina un archivo existente
+
+### tests/integration/expenses.test.ts
+
+[tests/integration/expenses.test.ts](../../tests/integration/expenses.test.ts)
+
+- reintegro de pago histórico se registra en período abierto y conserva el gasto reconocido
+- categorías configurables conservan nombre histórico y revisión
+- no se permite registrar un gasto nuevo con una categoría archivada
+- no se permiten categorías con nombres equivalentes que anulen el archivo
+- las categorías existentes se archivan en lugar de eliminar su clave estable
+- el reintegro real revierte un pago sin borrar su historia ni duplicar efectos
+- gasto pendiente figura en agenda y disminuye tras pago parcial
+- registrar y pagar gasto es atómico e idempotente
+- reconoce gastos una vez y revierte sin borrar historia
+- permite pagos sin contraparte asignados a un gasto, preservando integridad
+- paga parcialmente sin duplicar pagos y conserva el gasto en el período
+- la migración de pagos conserva cobros y pagos anteriores con sus referencias
+- la operación requiere habilitación y registra un pago parcial por el canal autorizado
+- el jefe puede consultar y corregir gastos históricos con el módulo apagado sin crear gastos nuevos
+- pago en efectivo requiere caja abierta y registra un único movimiento
+- historial de pagos pagina sin omitir pagos con igual fecha de creación
+
+### tests/integration/fiscal-connector.test.ts
+
+[tests/integration/fiscal-connector.test.ts](../../tests/integration/fiscal-connector.test.ts)
+
+- informa el certificado faltante, firma el ticket y reutiliza la sesión WSAA
+
+### tests/integration/fiscal.test.ts
+
+[tests/integration/fiscal.test.ts](../../tests/integration/fiscal.test.ts)
+
+- recupera un CAE después de perder la respuesta y vincula la nota de crédito sin duplicar emisión
+
+### tests/integration/fund-payment-link-draft.test.ts
+
+[tests/integration/fund-payment-link-draft.test.ts](../../tests/integration/fund-payment-link-draft.test.ts)
+
+- vincular cobro ordinario a cuenta es idempotente y no duplica el saldo
+- el listado de pagos sin vincular pagina por fecha e identificador sin perder empates
+
+### tests/integration/funds-draft.test.ts
+
+[tests/integration/funds-draft.test.ts](../../tests/integration/funds-draft.test.ts)
+
+- la consulta reutilizada del cierre observa cambios durante la transacción
+- el registro físico central rechaza fechas cerradas antes de modificar saldos
+- cuentas históricas de fondos apagados sólo se consultan por roles autorizados
+- venta no efectiva se registra una vez en fondos
+- anular pago mixto revierte ambas cuentas o ninguna ante saldo insuficiente
+- cierre bloquea movimientos retroactivos pero conserva reintentos y saldos
+- un cierre permanece vigente al desactivar la función y conserva el saldo de fondos
+- cargo bancario registra un gasto y movimiento de fondos, con reintentos atómicos
+- traspaso de caja a fondos es atómico, enlazado y no duplica efectivo
+- depósito por dispatcher exige terminal confiable e impide enviar caja arbitraria
+- cierre de caja respeta el período y conserva reintentos confirmados
+- operaciones de fondos y cierres exigen función activa y permiso
+- cargo bancario por dispatcher exige fondos y gastos y no duplica al reintentar
+- cierre impide movimientos de caja nuevos pero permite reintentos confirmados
+- traspasos son atómicos, idempotentes y no crean ventas ni gastos
+- movimientos manuales son idempotentes y no permiten saldo negativo ni fechas cerradas
+- la consulta de cuentas pagina sin perder nombres iguales
+- cierre impide recibir o anular compras en período cerrado sin romper reintentos
+- cierre impide registrar, pagar o revertir gastos de un período cerrado
+- cierre impide registrar movimientos físicos incluso si el módulo de períodos no está activo
+- cierre impide crear y anular ventas cerradas pero permite recuperar reintentos
+- cierre bloquea cobros y pagos retroactivos antes de afectar cuentas
+- cierre exige revisión y reapertura auditada, sin depender de la función activada
+- sólo el dueño activo puede reabrir y fallos de permiso no cambian el cierre
+
+### tests/integration/funds-excel-draft.test.ts
+
+[tests/integration/funds-excel-draft.test.ts](../../tests/integration/funds-excel-draft.test.ts)
+
+- exportar movimientos de fondos respeta permisos y conserva todas las páginas
+
+### tests/integration/installments-agenda-benchmark.test.ts
+
+[tests/integration/installments-agenda-benchmark.test.ts](../../tests/integration/installments-agenda-benchmark.test.ts)
+
+- agenda con cuotas conserva totales y mide consulta sobre 15.000 cuotas
+
+### tests/integration/installments-draft.test.ts
+
+[tests/integration/installments-draft.test.ts](../../tests/integration/installments-draft.test.ts)
+
+- programar cuotas conserva suma exacta y rechaza un cronograma duplicado
+
+### tests/integration/installments-http-draft.test.ts
+
+[tests/integration/installments-http-draft.test.ts](../../tests/integration/installments-http-draft.test.ts)
+
+- HTTP protege programación de cuotas, respeta idempotencia y agenda desglosada
+
+### tests/integration/installments-payments-draft.test.ts
+
+[tests/integration/installments-payments-draft.test.ts](../../tests/integration/installments-payments-draft.test.ts)
+
+- reintegro de pago de gasto restaura cuotas sin duplicar caja
+- pago de factura imputa cuotas sin duplicar saldo ni reintentos
+
+### tests/integration/local-multiuser.test.ts
+
+[tests/integration/local-multiuser.test.ts](../../tests/integration/local-multiuser.test.ts)
+
+- 01 Sesiones distintas en ambos servidores
+- 02 CSRF de otra sesión
+- 03 Cantidad negativa sin escrituras
+- 04 COT conserva presentación, precio y condiciones
+- 05 Adjudicación parcial COT a ORC y PED
+- 06 ORC repetida del mismo cliente
+- 07 Reserva sin salida física
+- 08 Dos REM parciales completan un PED
+- 09 REM genera deuda sin cobrar
+- 10 Rechazo de pago en despacho y reversión íntegra
+- 11 Cobranza parcial y cancelación del saldo
+- 12 Exceso de entrega sin descontar stock
+- 13 Ocho altas simultáneas sin pérdidas
+- 14 Misma revisión de PED en ocho sesiones
+- 15 Últimas tres unidades disputadas por ocho pedidos
+- 16 Reenvíos simultáneos del mismo REM
+- 17 Ocho cobros distintos sobre la misma deuda
+- 18 Mismo cobro reenviado a ambos servidores
+- 19 Lecturas y escrituras entrelazadas · 160 solicitudes
+- 20 Integridad final, claves externas y conciliación por local
 
 ### tests/integration/location-consolidation.test.ts
 
@@ -6315,18 +8563,23 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 [tests/integration/locations-transfers.test.ts](../../tests/integration/locations-transfers.test.ts)
 
 - ubicaciones y traslados
+- un cierre impide despachar, recibir o cancelar, pero conserva reintentos previos
 - consulta existencias por origen sin mezclar depósitos y busca por nombre o código
 - conserva saldos y terminales al actualizar una base anterior
 - migra el stock existente a una ubicación principal
 - despacha y recibe con diferencia sin duplicar stock al reintentar
 - cancelar un traslado repone el origen una sola vez
 - los lotes conservan su identidad y registran la diferencia durante el traslado
+- cuatro kioscos y dos depósitos conservan el saldo y los permisos de un pedido parcial
 
 ### tests/integration/lots.test.ts
 
 [tests/integration/lots.test.ts](../../tests/integration/lots.test.ts)
 
 - lotes FEFO
+- impide reconciliar lotes en un período cerrado y conserva reintentos
+- consulta una página de trazabilidad entre mil movimientos sintéticos sin escanear otros lotes
+- recibe y revierte una línea distribuida en dos lotes sin duplicar stock
 - repone el lote original al anular una venta completa
 - revierte una recepción por lote sólo si no tuvo movimientos posteriores
 - conecta venta y devolución con el lote histórico sin cambiar Caja cuando no aplica
@@ -6356,7 +8609,24 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 [tests/integration/monthly-reconciliation.test.ts](../../tests/integration/monthly-reconciliation.test.ts)
 
+- ranking conserva el último nombre histórico con caracteres especiales y ventas del mismo día
 - concilia descuentos, aplicado sin vuelto, KG separado y anulaciones del mes original
+- ubica devoluciones entre meses en el período del movimiento y conserva costos históricos
+- conserva actividad de pago y cobertura cuando venta y devolución se compensan a cero
+- incluye ventas a cuenta en vendido y excluye sus cobros posteriores del pago de ventas
+
+### tests/integration/normal-funds-advances.test.ts
+
+[tests/integration/normal-funds-advances.test.ts](../../tests/integration/normal-funds-advances.test.ts)
+
+- activación normal: anticipos y fondos concilian reintentos y respetan cierre
+- activación normal: devolución descuenta stock una vez y bloquea apagado con recupero
+
+### tests/integration/normal-module-activation.test.ts
+
+[tests/integration/normal-module-activation.test.ts](../../tests/integration/normal-module-activation.test.ts)
+
+- instalación normal activa bloques y permite operaciones por Application sin configurar SQL
 
 ### tests/integration/notifications-comparisons.test.ts
 
@@ -6365,6 +8635,129 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - los avisos respetan función, rol y vuelven a pendientes si cambia la condición
 - el comparativo usa períodos iguales y centavos netos
 
+### tests/integration/onboarding-openings.test.ts
+
+[tests/integration/onboarding-openings.test.ts](../../tests/integration/onboarding-openings.test.ts)
+
+- la vista preparada externamente conserva propiedad y no comparte referencias
+- la publicación de una vista aislada vuelve a comprobar usuario y función
+- aperturas grandes avanzan por lotes y se reanudan sin duplicar
+- micro-lotes adaptativos reanudan con progreso exacto y no duplican al reintentar
+- la preparación conserva una copia inmutable de los datos confirmados
+- un fallo posterior conserva los lotes confirmados y permite reanudar sin duplicar
+- cobrar apertura transfiere a fondos una sola vez
+- el cierre impide importar aperturas retroactivas sin impedir reintentos confirmados
+- vista de importación desde control conserva sesión y confirma una sola vez
+- cuenta proveedor incluye apertura y aplica pago parcial sin compra ficticia
+- rechaza dos identificadores externos vinculados al mismo tercero y dirección
+- continuación compacta exige configuración previamente confirmada y mismo usuario
+- exige un vínculo explícito incluso si el identificador coincide con una propiedad heredada
+- cuenta de cliente incluye apertura y cobra parcialmente sin crear venta
+- crédito inicial de cliente cancela venta y su reversión repone la deuda sin cobrar
+- aplica crédito de proveedor a factura y permite revertir sin crear movimiento de dinero
+- apertura repetida no duplica saldo ni crea ventas y falla atómicamente con tercero inválido
+- vista previa pertenece a su usuario y exige su token y filas validadas
+- el mismo archivo no puede aplicarse de nuevo con otra asignación de columnas
+- un nuevo mapeo no se acepta aunque produzca los mismos valores
+- la validación masiva no consulta individualmente al mismo tercero por cada fila
+- los saldos de apertura distinguen deuda y crédito de cliente y proveedor
+- aplica un cobro parcial a una apertura una sola vez y rechaza el exceso
+- pago de apertura en efectivo sin caja abierta revierte la transacción completa
+- permite pactar vencimiento con revisión y conserva auditoría
+- las aperturas y sus imputaciones son compatibles con el esquema de facturas propuesto
+- la agenda preparada muestra y actualiza apertura sin confundirla con una venta
+- un cobro de apertura en efectivo mueve caja sólo una vez
+- aplica saldo a favor de apertura a deuda inicial sin crear un pago ni duplicar aplicación
+- no compensa crédito de proveedor con deuda de cliente ni cruza terceros
+
+### tests/integration/onboarding-parties-http.test.ts
+
+[tests/integration/onboarding-parties-http.test.ts](../../tests/integration/onboarding-parties-http.test.ts)
+
+- importación de terceros exige sesión y módulo y no duplica ante reintentos
+
+### tests/integration/onboarding-parties.test.ts
+
+[tests/integration/onboarding-parties.test.ts](../../tests/integration/onboarding-parties.test.ts)
+
+- importa tercero con dos roles una vez y rechaza reintento modificado
+- una vinculación inválida revierte el lote completo
+- no vincula dos identificadores distintos al mismo tercero sin conciliación explícita
+- confirmación usa vista previa propia y rechaza errores antes de escribir
+- control requiere módulo activo y dueño para importar terceros
+
+### tests/integration/opening-account-export.test.ts
+
+[tests/integration/opening-account-export.test.ts](../../tests/integration/opening-account-export.test.ts)
+
+- Excel de proveedor distingue saldo a favor por devoluciones
+- Excel de cuenta muestra anticipos y reintegros sin duplicar cobros
+- Excel conserva reintegros reales del anticipo
+
+### tests/integration/opening-adaptive-benchmark.test.ts
+
+[tests/integration/opening-adaptive-benchmark.test.ts](../../tests/integration/opening-adaptive-benchmark.test.ts)
+
+Ver casos y parametrizaciones en el archivo enlazado.
+
+### tests/integration/pending-migration-upgrade.test.ts
+
+[tests/integration/pending-migration-upgrade.test.ts](../../tests/integration/pending-migration-upgrade.test.ts)
+
+- actualización de las migraciones pendientes
+- aplica la cadena a una base existente, verifica integridad y admite repetirla
+
+### tests/integration/prepared-orders.test.ts
+
+[tests/integration/prepared-orders.test.ts](../../tests/integration/prepared-orders.test.ts)
+
+- órdenes se habilita con remitos internos apagados y preparar no cobra ni mueve stock
+- caja confirma venta, pago y orden en la misma transacción y el reintento no cobra dos veces
+- revierte también venta, pago y stock si falla la actualización final de la orden
+- apagar preparación conserva la consulta y el cobro de las órdenes pendientes
+- rechaza cambios de contenido, cobrar sin vínculo y venta a cuenta
+- un error de pago o falta de stock conserva la orden pendiente sin escrituras parciales
+- cancelar no cobra y una orden cancelada nunca se puede pagar
+- no cambia silenciosamente el precio de una orden ya preparada
+- preparar es idempotente, los documentos son inmutables y no se reutiliza una orden cobrada
+- cobrar una orden conserva el borrador de caja y rechaza un depósito distinto
+
+### tests/integration/presentation-snapshot-draft.test.ts
+
+[tests/integration/presentation-snapshot-draft.test.ts](../../tests/integration/presentation-snapshot-draft.test.ts)
+
+- instantánea histórica de venta conserva factor tras editar presentación
+
+### tests/integration/presentations-draft.test.ts
+
+[tests/integration/presentations-draft.test.ts](../../tests/integration/presentations-draft.test.ts)
+
+- presentación mantiene revisión y no permite colisiones de códigos
+
+### tests/integration/price-list-scale-draft.test.ts
+
+[tests/integration/price-list-scale-draft.test.ts](../../tests/integration/price-list-scale-draft.test.ts)
+
+- una lista de 10.000 artículos se pagina y modifica sin alterar páginas ajenas
+
+### tests/integration/price-list-write-draft.test.ts
+
+[tests/integration/price-list-write-draft.test.ts](../../tests/integration/price-list-write-draft.test.ts)
+
+- operaciones de listas exigen módulo activo y conservan revisión
+- editar una página conserva los artículos que no se cargaron y rechaza revisión vencida
+- lista de precios se guarda con revisión y auditoría sin perder historial ante conflicto
+- cotización y venta resuelven el precio vigente de la lista del cliente
+- lista predeterminada del cliente se controla por revisión y se desactiva por vigencia
+- promoción sólo acumula cuando la lista del cliente lo permite
+- un responsable inactivo no puede consultar ni modificar listas
+
+### tests/integration/price-lists-draft.test.ts
+
+[tests/integration/price-lists-draft.test.ts](../../tests/integration/price-lists-draft.test.ts)
+
+- precios se consultan por lote y respetan vigencia de lista
+
 ### tests/integration/pricing.test.ts
 
 [tests/integration/pricing.test.ts](../../tests/integration/pricing.test.ts)
@@ -6372,6 +8765,35 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - actualización masiva de precios
 - previsualiza, confirma todo el lote y reintenta sin duplicar
 - rechaza el lote completo si un producto cambió después del preview
+
+### tests/integration/product-export-snapshot.test.ts
+
+[tests/integration/product-export-snapshot.test.ts](../../tests/integration/product-export-snapshot.test.ts)
+
+- selección fija conserva datos y libera snapshot antes de generar el libro
+- selección máxima captura 5.000 productos y mantiene el orden
+
+### tests/integration/product-stream-export.test.ts
+
+[tests/integration/product-stream-export.test.ts](../../tests/integration/product-stream-export.test.ts)
+
+- exportación aislada mantiene selección, códigos y autorización por sesión
+- cancelar una exportación detiene el worker sin esperar el timeout
+- restauración no comienza mientras una exportación lee la base
+- snapshot lector retiene WAL hasta terminar, luego permite checkpoint
+- buscar productos para Caja sigue disponible durante una exportación de 1.000 seleccionados
+
+### tests/integration/product-vat-migration.test.ts
+
+[tests/integration/product-vat-migration.test.ts](../../tests/integration/product-vat-migration.test.ts)
+
+- actualizar desde 62 conserva el precio, distingue IVA pendiente y respeta ediciones anteriores
+
+### tests/integration/production-chain-account-backup.test.ts
+
+[tests/integration/production-chain-account-backup.test.ts](../../tests/integration/production-chain-account-backup.test.ts)
+
+- respaldo de cadena registrada conserva cuenta y permite seguir pagando tras restaurar
 
 ### tests/integration/promotions-performance.test.ts
 
@@ -6384,6 +8806,12 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 [tests/integration/promotions.test.ts](../../tests/integration/promotions.test.ts)
 
 - aplica y congela una promoción activa al confirmar la venta
+
+### tests/integration/purchase-presentation-draft.test.ts
+
+[tests/integration/purchase-presentation-draft.test.ts](../../tests/integration/purchase-presentation-draft.test.ts)
+
+- recepción de cajas registra unidades, costo exacto e instantánea y rechaza función apagada
 
 ### tests/integration/purchases-api.test.ts
 
@@ -6409,12 +8837,32 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - lista snapshots y anula una recepción segura una sola vez
 - bloquea la anulación automática si hubo una salida posterior
 
+### tests/integration/query-indexes.test.ts
+
+[tests/integration/query-indexes.test.ts](../../tests/integration/query-indexes.test.ts)
+
+- índices de consultas
+- actualiza v29 a v30 sin cambiar artículos, usuarios, historial ni revisiones comerciales
+- resuelve historial y fechas mediante índices sin recorrer las tablas completas
+
+### tests/integration/ranking-export.test.ts
+
+[tests/integration/ranking-export.test.ts](../../tests/integration/ranking-export.test.ts)
+
+- exporta y previsualiza exactamente el Top elegido de productos o categorías
+
 ### tests/integration/receipts.test.ts
 
 [tests/integration/receipts.test.ts](../../tests/integration/receipts.test.ts)
 
 - comprobantes no fiscales
 - crea una emisión pendiente con una instantánea inmutable de la venta
+
+### tests/integration/reports-payment-export.test.ts
+
+[tests/integration/reports-payment-export.test.ts](../../tests/integration/reports-payment-export.test.ts)
+
+- Excel calcula participación sobre pagos y deja porcentajes vacíos con reembolsos negativos
 
 ### tests/integration/returns.test.ts
 
@@ -6424,6 +8872,12 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - conserva los centavos al devolver por partes una venta con descuento
 - prorratea, repone stock y conserva idempotencia sin exceder lo vendido
 - revierte la operación completa si falla después de tocar stock
+
+### tests/integration/rpc-session-fairness.test.ts
+
+[tests/integration/rpc-session-fairness.test.ts](../../tests/integration/rpc-session-fairness.test.ts)
+
+- una sesión no ocupa toda la cola y otras sesiones conservan acceso
 
 ### tests/integration/sale-atomicity.test.ts
 
@@ -6435,6 +8889,17 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - anula por movimientos originales aunque cambie tracking y sólo repone una vez
 - revalida precio, borrador y stock; advierte conteo posterior antes de anular
 
+### tests/integration/sale-presentation-draft.test.ts
+
+[tests/integration/sale-presentation-draft.test.ts](../../tests/integration/sale-presentation-draft.test.ts)
+
+- combo con paquetes exige habilitación expresa y mantiene cantidades base
+- precio por cantidad usa umbral y precio explícitos por paquete
+- 3x2 de presentaciones requiere elección expresa y cuenta paquetes separados
+- venta por presentación captura cantidad, precio y factor sin permitir función apagada
+- una promoción porcentual aplica al precio de presentación y conserva unidades base
+- una presentación por peso sin precio propio redondea cada paquete de forma exacta
+
 ### tests/integration/sales-edge-cases.test.ts
 
 [tests/integration/sales-edge-cases.test.ts](../../tests/integration/sales-edge-cases.test.ts)
@@ -6445,6 +8910,49 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - suma porciones del mismo producto y exige motivo para stock negativo
 - anulación fallida revierte reposición y estado; motivo distinto con misma key se rechaza
 - pagina el histórico sin repetir y vincula cursor con filtros
+
+### tests/integration/sales-export-snapshot.test.ts
+
+[tests/integration/sales-export-snapshot.test.ts](../../tests/integration/sales-export-snapshot.test.ts)
+
+- el snapshot de ventas respeta fecha, estado y orden, sin incluir devoluciones
+
+### tests/integration/schema-cleanup.test.ts
+
+[tests/integration/schema-cleanup.test.ts](../../tests/integration/schema-cleanup.test.ts)
+
+- migra v30 con respaldo y conserva preferencias, usuarios, sesiones y perfiles históricos
+- un conflicto al archivar revierte toda la limpieza sin perder las tablas originales
+
+### tests/integration/schema-simplification.test.ts
+
+[tests/integration/schema-simplification.test.ts](../../tests/integration/schema-simplification.test.ts)
+
+- simplificación desde v31 poblada
+- conserva todas las columnas legacy de atributos, deudas, devoluciones, pagos e IDs
+- alcanza el contrato final de 60 tablas (requiere la migración 35)
+- no deja FK a vistas, tablas retiradas o nombres temporales y mantiene tablas STRICT
+- atomicidad, colisiones y reintentos
+- detecta una FK pendiente antes de commit, revierte v32 y restaura FK ON tras fallar
+- rechaza reconstrucción dentro de una transacción ajena sin desactivar FK
+- reglas que las tablas consolidadas deben seguir protegiendo
+- conserva exclusión de destinos y FK compuesta de tipo de línea
+- otra sesión no reescribe el actor de un evento histórico de devolución
+- v35: ámbitos, historia y referencias de precios
+- conserva IDs coincidentes entre tipos de auditoría, borradores y resultados
+- preserva auditorías inmutables y FK reales de vencimientos
+- revierte el lote completo si un vencimiento legacy apunta a un documento inexistente
+- borrar un preview conserva todas las aplicaciones y sus artículos
+- referencias históricas después de consolidar
+- una venta nueva tampoco puede insertar deuda de un proveedor
+- una compra nueva tampoco puede insertar deuda de un cliente
+- vistas y acceso por índices
+
+### tests/integration/simulation-activation.local.test.ts
+
+[tests/integration/simulation-activation.local.test.ts](../../tests/integration/simulation-activation.local.test.ts)
+
+Ver casos y parametrizaciones en el archivo enlazado.
 
 ### tests/integration/stock-ledger.test.ts
 
@@ -6458,23 +8966,111 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - pagina movimientos con igual timestamp y filtra por fecha comercial argentina
 - muestra reposición de 2.000 productos y mantiene desconocidos por separado
 
+### tests/integration/supplier-account-upgrade-http.test.ts
+
+[tests/integration/supplier-account-upgrade-http.test.ts](../../tests/integration/supplier-account-upgrade-http.test.ts)
+
+- cuenta de proveedor conserva respuesta HTTP y admite pago luego de migrar factura
+
 ### tests/integration/supplier-accounts.test.ts
 
 [tests/integration/supplier-accounts.test.ts](../../tests/integration/supplier-accounts.test.ts)
 
 - cuenta de proveedores
+- pago por transferencia con fondos activo se vincula atómicamente y rechaza saldo insuficiente
 - crea deuda y aplica pagos parciales FIFO de forma idempotente
 - vincula efectivo una sola vez y una anulación pagada deja crédito
+
+### tests/integration/supplier-invoice-create.test.ts
+
+[tests/integration/supplier-invoice-create.test.ts](../../tests/integration/supplier-invoice-create.test.ts)
+
+- operaciones de facturas rechazan usuarios sin permisos incluso al llamar el servicio directamente
+- anular factura sin pagos cancela sus cuotas sin borrar historia
+- el cierre impide facturas retroactivas y anular documentos cerrados, sin impedir reintentos
+- factura sin recepción crea deuda propia sin stock y se puede reintentar
+- la API de facturas requiere activación explícita y esquema compatible
+- el despacho de cuentas reconoce una factura sin recepción luego de migrar
+- la factura guarda líneas económicas y rechaza totales incoherentes sin dejar deuda
+
+### tests/integration/supplier-invoice-http-draft.test.ts
+
+[tests/integration/supplier-invoice-http-draft.test.ts](../../tests/integration/supplier-invoice-http-draft.test.ts)
+
+- facturas exige sesión, función habilitada y admite alta idempotente por HTTP
+
+### tests/integration/supplier-invoice-linked-http.test.ts
+
+[tests/integration/supplier-invoice-linked-http.test.ts](../../tests/integration/supplier-invoice-linked-http.test.ts)
+
+- HTTP concilia una recepción en cierre de forma atómica e idempotente
+
+### tests/integration/supplier-invoice-matching.test.ts
+
+[tests/integration/supplier-invoice-matching.test.ts](../../tests/integration/supplier-invoice-matching.test.ts)
+
+- valora atómicamente dos diferencias pendientes del mismo producto
+- conciliaciones parciales se validan atómicamente sin afectar stock
+- factura previa a recepción se concilia después sin duplicar deuda ni stock
+
+### tests/integration/supplier-invoice-migration-draft.test.ts
+
+[tests/integration/supplier-invoice-migration-draft.test.ts](../../tests/integration/supplier-invoice-migration-draft.test.ts)
+
+- respaldo anterior a facturas restaura deuda y pagos en otra base
+- migración de facturas interrumpida revierte esquema y vuelve a aplicarse sin pérdida
+- borrador de migración preserva importe y saldo de compra parcialmente pagada
+- migración borrador conserva aplicaciones y reintegros de gastos
+
+### tests/integration/supplier-invoice-receipt-linked.test.ts
+
+[tests/integration/supplier-invoice-receipt-linked.test.ts](../../tests/integration/supplier-invoice-receipt-linked.test.ts)
+
+- recepción vinculada confirma stock y conciliación juntos y permite reintento idéntico
+
+### tests/integration/supplier-invoice-restore-v45.test.ts
+
+[tests/integration/supplier-invoice-restore-v45.test.ts](../../tests/integration/supplier-invoice-restore-v45.test.ts)
+
+- respaldo cifrado y restore validan esquema 45 y sus importes en entorno aislado
+
+### tests/integration/supplier-return-restore-draft.test.ts
+
+[tests/integration/supplier-return-restore-draft.test.ts](../../tests/integration/supplier-return-restore-draft.test.ts)
+
+- migración 51 y respaldo cifrado conservan devolución y sus referencias
+
+### tests/integration/supplier-returns-disable.test.ts
+
+[tests/integration/supplier-returns-disable.test.ts](../../tests/integration/supplier-returns-disable.test.ts)
+
+- no oculta recuperos de proveedor pendientes al desactivar
+
+### tests/integration/supplier-returns-draft.test.ts
+
+[tests/integration/supplier-returns-draft.test.ts](../../tests/integration/supplier-returns-draft.test.ts)
+
+- borrador de devolución valida origen y reintentos sin modificar stock
+- operaciones de devolución exigen función y rol aun con esquema disponible
+- un lote bloqueado recibido puede devolverse sin perder trazabilidad
+
+### tests/integration/supplier-returns-http-concurrency.test.ts
+
+[tests/integration/supplier-returns-http-concurrency.test.ts](../../tests/integration/supplier-returns-http-concurrency.test.ts)
+
+- envíos HTTP simultáneos no devuelven dos veces la misma mercadería
 
 ### tests/integration/web-api.test.ts
 
 [tests/integration/web-api.test.ts](../../tests/integration/web-api.test.ts)
 
 - producción entrega cookie __Host privada y segura, CSP estricta y protección de framing
+- HTTP conserva la CSP sin forzar HTTPS para los recursos locales
 - filtros web de clientes, traslados y resumen por ubicación admiten parámetros válidos y rechazan extras
 - cookies privadas, CSRF/origin y deny-default; bootstrap y rutas internas no públicos
 - roles web: vendedor solo caja; supervisor gestiona stock; jefe crea usuarios
-- seguridad producción, no origen wildcard, límites por cuenta e inyección de proxy no confiado
+- distintas cuentas comparten red y un proxy no confiado no controla la IP
+- limita intentos de una misma cuenta y conserva cabeceras de seguridad
 - administrador del sistema conserva acceso a copias y administración web
 - solo jefe o administrador cambia funciones y el estado se expone a usuarios autenticados
 
@@ -6482,7 +9078,8 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 [tests/integration/web-backup.test.ts](../../tests/integration/web-backup.test.ts)
 
-- backup acepta esquema con fin de línea de Windows para recuperarlo en Linux
+- lists and verifies backups from an earlier supported schema
+- rechecks cached backup listings when ciphertext is changed
 - rejects authenticated checksum mismatches and bounded decompression bombs
 - exports authenticated ciphertext and restores a verified online snapshot, revoking sessions
 - rejects a backup encrypted with another key and a missing or future application schema
@@ -6491,7 +9088,10 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - blocks all nonempty carts and rolls back a failed reopen
 - recovers an interrupted atomic swap to the prior database
 - cleans abandoned plaintext recovery files before opening the database
-- creates one daily backup per day and retains fourteen daily copies
+- schedules once per local Saturday across calls, concurrent checks, restarts and weeks
+- uses the configured timezone and does not catch up on weekdays
+- does not create, enumerate or delete backups when automatic backups are disabled
+- retains two weekly copies by default and prunes only this scheduler copies with configurable retention
 - recovers corrupt and missing databases offline and preserves the corrupt original
 - rolls back an interrupted offline recovery without validating the corrupt original
 
@@ -6499,6 +9099,7 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 [tests/integration/web-cli.test.ts](../../tests/integration/web-cli.test.ts)
 
+- CLI privada consulta y asigna un plan con revisión y conserva restricciones
 - CLI privada rechaza alta incompleta sin crear una cuenta con el nombre de una opción
 - CLI privada crea un único administrador con contraseña reforzada
 - la recuperación privada del jefe elimina sus intentos bloqueados
@@ -6540,12 +9141,41 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - movement exact retry survives close, changed payload and reused cross-operation key reject
 - audit keyset pagination has no duplicates and cursor cannot change filters
 
+### tests/integration/web-resilience.test.ts
+
+[tests/integration/web-resilience.test.ts](../../tests/integration/web-resilience.test.ts)
+
+- un fallo inesperado devuelve 500 sin filtrar detalles internos
+- JSON inválido y tipo de contenido no admitido conservan errores de cliente
+- un worker que termina sin anunciar disponibilidad rechaza el arranque
+
+### tests/integration/wholesale-schema-draft.test.ts
+
+[tests/integration/wholesale-schema-draft.test.ts](../../tests/integration/wholesale-schema-draft.test.ts)
+
+- borrador de presentaciones protege códigos y pertenencia de productos
+
 ### tests/integration/worker-client.test.ts
 
 [tests/integration/worker-client.test.ts](../../tests/integration/worker-client.test.ts)
 
 - token permanece en main y un error de contraseña no destruye la sesión
 - agrupa reconexiones concurrentes en un único worker y rechaza operaciones durante el cambio
+
+### tests/unit/admin-presentation.test.ts
+
+[tests/unit/admin-presentation.test.ts](../../tests/unit/admin-presentation.test.ts)
+
+- Inicio muestra únicamente los accesos autorizados del menú, sin métricas
+
+### tests/unit/advances.test.ts
+
+[tests/unit/advances.test.ts](../../tests/unit/advances.test.ts)
+
+- anticipos
+- calcula saldo y aplica parcialmente sin exceder deuda
+- rechaza saldo negativo, montos no enteros o aplicaciones excesivas
+- anticipo efectivo requiere caja y los comandos no aceptan campos ajenos
 
 ### tests/unit/barcode.test.ts
 
@@ -6559,6 +9189,8 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 [tests/unit/checkout-controller.test.ts](../../tests/unit/checkout-controller.test.ts)
 
+- recotiza al seleccionar y quitar el cliente
+- deshace una eliminación sin duplicar y descarta deshacer al cambiar el carrito
 - rechaza cambio de unidad al actualizar un carrito por peso
 - consulta un cobro sin acuse antes de habilitar otra venta
 - bloquea captura y consultas superpuestas al recuperar un cobro pendiente
@@ -6572,6 +9204,30 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - does not capture scanner focus or shortcuts while any dialog is open
 - preserves form edits and permits scanner input and non-editing surfaces
 
+### tests/unit/commerce-presentation.test.ts
+
+[tests/unit/commerce-presentation.test.ts](../../tests/unit/commerce-presentation.test.ts)
+
+- explica que el saldo positivo de un proveedor está por pagar
+- identifica la deuda del cliente como un importe por cobrar
+- ofrece un único control del tipo de compromiso y conserva los totales completos del filtro
+- muestra conteos una sola vez y expresa alcance y vigencia de la promoción
+- abre el histórico con el día de Resultados y explica el alcance de devoluciones
+- muestra el crédito del proveedor sin compensarlo contra el saldo por pagar
+
+### tests/unit/commercial-reservations.test.ts
+
+[tests/unit/commercial-reservations.test.ts](../../tests/unit/commercial-reservations.test.ts)
+
+- disponible excluye cantidades ya reservadas
+- faltantes existentes no crean disponibilidad negativa
+
+### tests/unit/consultant-policy.test.ts
+
+[tests/unit/consultant-policy.test.ts](../../tests/unit/consultant-policy.test.ts)
+
+- consulta del contador usa lista cerrada y excluye mutaciones y respaldos
+
 ### tests/unit/costs.test.ts
 
 [tests/unit/costs.test.ts](../../tests/unit/costs.test.ts)
@@ -6583,12 +9239,32 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - rounds line costs in cents without floating point
 - reports coverage against net sales in basis points
 
+### tests/unit/dashboard-chart-data.test.ts
+
+[tests/unit/dashboard-chart-data.test.ts](../../tests/unit/dashboard-chart-data.test.ts)
+
+- visualización de resultados sin alterar sus cifras
+- limita categorías a 10 por importe y no oculta negativos fuera del top
+- conserva los días reales del mes anterior cuando el elegido es más corto
+- incluye cero, negativos y máximos positivos en una escala legible
+- muestra cada producto si hay menos de 25, sin agrupar Otros
+- limita la dona a los 25 mayores sin alterar el período ni los datos originales
+- omite valores cero y desempata de forma estable
+- rechaza una dona que ocultaría devoluciones negativas
+- mantiene cantidades independientes de los importes
+
 ### tests/unit/dashboard-comparison-export.test.ts
 
 [tests/unit/dashboard-comparison-export.test.ts](../../tests/unit/dashboard-comparison-export.test.ts)
 
 - explora y exporta las fechas del mes histórico elegido, sin resolver el mes actual
 - exporta las fechas ya resueltas y el mismo resultado de un preset, sin volver a resolverlo al descargar
+
+### tests/unit/document-areas.test.ts
+
+[tests/unit/document-areas.test.ts](../../tests/unit/document-areas.test.ts)
+
+- separa documentos comerciales y tesorería en el menú y conserva la facturación de proveedores
 
 ### tests/unit/draft-writer.test.ts
 
@@ -6598,10 +9274,37 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - no descarta contenido si falla guardado y resultado no existe
 - permite guardar después de un flush sin cambios
 
+### tests/unit/export-selection-performance.test.ts
+
+[tests/unit/export-selection-performance.test.ts](../../tests/unit/export-selection-performance.test.ts)
+
+- conserva selección de filas duplicadas y rechaza claves obsoletas
+- exportar todo no calcula claves de selección, pero conserva el límite
+
+### tests/unit/feature-draft.test.ts
+
+[tests/unit/feature-draft.test.ts](../../tests/unit/feature-draft.test.ts)
+
+- activar entregas parciales prepara dependencias sin modificar estado original
+- anticipos preparan las cuentas correspondientes sin activar la dirección opuesta
+- devoluciones preparan compras y cuenta proveedor
+
+### tests/unit/feature-groups.test.ts
+
+[tests/unit/feature-groups.test.ts](../../tests/unit/feature-groups.test.ts)
+
+- todas las funciones aparecen una sola vez en agregados
+
 ### tests/unit/features.test.ts
 
 [tests/unit/features.test.ts](../../tests/unit/features.test.ts)
 
+- una selección parcial no incorpora valores predeterminados para otras funciones
+- tesorería y cierres son capacidades independientes y se mantienen apagadas por defecto
+- mayorista se divide en tres funciones optativas y se preserva en cambios parciales
+- las funciones futuras sin configuración se mantienen apagadas
+- las operaciones comerciales requieren su función habilitada
+- reservas y entregas parciales son funciones independientes y apagadas por defecto
 - solo las funciones opcionales entregadas son visibles y las operaciones protegidas se asignan
 
 ### tests/unit/help-search.test.ts
@@ -6612,6 +9315,36 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - encuentra el lector por scanner, escáner o pistola
 - encuentra cuenta corriente por fiar o fiado
 - combina términos sin depender de su orden y conserva búsquedas distintas
+- normaliza órdenes, remitos, depósitos y copias, sin confundir OC con stock
+
+### tests/unit/help-topics.test.ts
+
+[tests/unit/help-topics.test.ts](../../tests/unit/help-topics.test.ts)
+
+- ayuda operativa actualizada
+- mantiene identificadores únicos y contenido para cada tema
+- el vendedor encuentra preparación y cobro sin recibir instrucciones de administración
+- supervisor y jefe ven instrucciones acordes a sus permisos
+- encuentra remitos internos y explica su desactivación independiente
+- busca respaldos semanales con vocabulario habitual y no los expone al vendedor
+- conserva la búsqueda puntual de caja y no muestra artículos vacíos
+- distingue documentos internos de factura fiscal sin prometer ARCA
+
+### tests/unit/home-priorities.test.ts
+
+[tests/unit/home-priorities.test.ts](../../tests/unit/home-priorities.test.ts)
+
+- separa prioridades observadas de mantenimiento sin alarmar por contadores grandes
+
+### tests/unit/import-fair-scheduler.test.ts
+
+[tests/unit/import-fair-scheduler.test.ts](../../tests/unit/import-fair-scheduler.test.ts)
+
+- micro-lotes se habilitan sólo explícitamente y permanecen acotados
+- intercala ventas y fragmentos manteniendo el orden de cada cola
+- una cola vacía no bloquea a la otra y se rechaza una cuota inválida
+- prioriza caja sin adelantar peticiones de la misma sesión ni barreras
+- toda operación no reconocida, respaldo y restauración es barrera
 
 ### tests/unit/ipc-validation.test.ts
 
@@ -6622,11 +9355,36 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - permite sólo la ventana principal de la app, nunca iframes ni otros orígenes
 - no muestra fallos SQLite como éxitos ni filtra rutas internas
 
+### tests/unit/merchandise-presentation.test.ts
+
+[tests/unit/merchandise-presentation.test.ts](../../tests/unit/merchandise-presentation.test.ts)
+
+- distingue sin control y sin conteo de una existencia cero
+- permite avanzar cuando hay más sugerencias que las 25 filas de la página
+
+### tests/unit/merchandise-selection.test.ts
+
+[tests/unit/merchandise-selection.test.ts](../../tests/unit/merchandise-selection.test.ts)
+
+- catalog selection across searches and pages
+- keeps A when selecting B and removes only the current page
+- refreshes selected revisions after a mutation without losing other pages
+- keeps the existing selection when a page would exceed the export limit
+
 ### tests/unit/month-boundaries.test.ts
 
 [tests/unit/month-boundaries.test.ts](../../tests/unit/month-boundaries.test.ts)
 
 - compara mes abierto con mismos días locales y trunca febrero
+
+### tests/unit/navigation-policy.test.ts
+
+[tests/unit/navigation-policy.test.ts](../../tests/unit/navigation-policy.test.ts)
+
+- solo muestra destinos autorizados y retira grupos sin áreas visibles
+- plan y agregados requiere el mismo acceso a configuración
+- agrupa reposición en Stock y remitos en Ventas sin perder destinos autorizados
+- los documentos comerciales tienen accesos propios solo con agregado y permiso
 
 ### tests/unit/navigation.test.ts
 
@@ -6635,6 +9393,49 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - administración conserva actividad cuando es su única área autorizada
 - resultados requiere autorización propia y vendedor conserva caja
 - cada destino histórico mantiene un acceso en los contenedores
+- separa preparación, remitos y administración sin duplicar subcategorías
+- las funciones apagadas no dejan contenedores vacíos
+
+### tests/unit/onboarding-parties-preview.test.ts
+
+[tests/unit/onboarding-parties-preview.test.ts](../../tests/unit/onboarding-parties-preview.test.ts)
+
+- vista previa de clientes y proveedores
+- conserva cliente y proveedor del mismo tercero sin crear duplicados por nombre
+- detecta filas duplicadas, nombres contradictorios y roles desconocidos
+- rechaza encabezados repetidos o mapeo ambiguo
+
+### tests/unit/onboarding-preview.test.ts
+
+[tests/unit/onboarding-preview.test.ts](../../tests/unit/onboarding-preview.test.ts)
+
+- vista previa de apertura
+- rechaza asignar una columna a más de un campo
+- avisa en la vista previa si un identificador supera el límite de confirmación
+- valida filas sin convertir silenciosamente decimales ni confundir saldos
+- acepta separador punto y coma
+- acepta importes argentinos con coma decimal sin perder centavos
+- permite saldos de cliente y proveedor para el mismo tercero sin compensarlos
+- incluye los créditos iniciales separados en los totales de la vista previa
+- avisa cuando el mismo identificador aparece con nombres distintos
+- marca identificadores repetidos por fila y produce hash estable ligado al mapping
+- rechaza archivos mayores de 20 MiB antes de parsear
+- rechaza caracteres UTF-8 inválidos
+- rechaza un archivo sin filas de datos
+- rechaza encabezados duplicados o faltantes y más de 25.000 filas
+
+### tests/unit/opening-adaptive-chunks.test.ts
+
+[tests/unit/opening-adaptive-chunks.test.ts](../../tests/unit/opening-adaptive-chunks.test.ts)
+
+- adapta de forma acotada el tamaño al tiempo real, sin avanzar ante un fallo
+
+### tests/unit/order-estimate.test.ts
+
+[tests/unit/order-estimate.test.ts](../../tests/unit/order-estimate.test.ts)
+
+- estima unidades y kilos con el redondeo de las ventas
+- no muestra un total engañoso con cantidades inválidas
 
 ### tests/unit/payment-discount.test.ts
 
@@ -6651,6 +9452,18 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - matriz explícita y operaciones desconocidas denegadas incluso para administrador
 - roles acumulativos: el jefe incluye toda la caja y toda la supervision
 
+### tests/unit/price-list-contract.test.ts
+
+[tests/unit/price-list-contract.test.ts](../../tests/unit/price-list-contract.test.ts)
+
+- contrato de listas valida renglones duplicados y conservación de presentación
+
+### tests/unit/price-list-editor.test.ts
+
+[tests/unit/price-list-editor.test.ts](../../tests/unit/price-list-editor.test.ts)
+
+- agrega precios en centavos y evita duplicar el mismo artículo
+
 ### tests/unit/product-validation.test.ts
 
 [tests/unit/product-validation.test.ts](../../tests/unit/product-validation.test.ts)
@@ -6658,6 +9471,13 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - valores del catálogo
 - conserva ceros de barcode y exige revisión al editar
 - normaliza tildes y convierte mínimos en kilos a gramos enteros
+
+### tests/unit/product-vat.test.ts
+
+[tests/unit/product-vat.test.ts](../../tests/unit/product-vat.test.ts)
+
+- redondeo por alícuota y conservación del total
+- pendiente y cero gravado son distintos; se rechazan códigos desconocidos
 
 ### tests/unit/promotions.test.ts
 
@@ -6700,6 +9520,20 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - calcula costos exactos por unidad y kilogramo sin floats persistidos
 - el hash canónico no depende del orden de propiedades
 
+### tests/unit/quick-payment.test.ts
+
+[tests/unit/quick-payment.test.ts](../../tests/unit/quick-payment.test.ts)
+
+- ofrece efectivo exacto e importes redondos sin duplicados
+- no sugiere importes inválidos ni supera el límite monetario
+
+### tests/unit/ranking-options.test.ts
+
+[tests/unit/ranking-options.test.ts](../../tests/unit/ranking-options.test.ts)
+
+- aplica los cinco límites sin mutar los datos y conserva los totales del período
+- rechaza límites no previstos y filtros de Top en módulos ajenos
+
 ### tests/unit/report-periods.test.ts
 
 [tests/unit/report-periods.test.ts](../../tests/unit/report-periods.test.ts)
@@ -6716,12 +9550,24 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - funciona igual con gramos y costos históricos
 - rechaza cero, excesos y enteros inseguros
 
+### tests/unit/sales-export-preview.test.ts
+
+[tests/unit/sales-export-preview.test.ts](../../tests/unit/sales-export-preview.test.ts)
+
+- vista previa de ventas conserva claves y filtros y comprueba permisos una sola vez
+
 ### tests/unit/scan-queue.test.ts
 
 [tests/unit/scan-queue.test.ts](../../tests/unit/scan-queue.test.ts)
 
 - cola preserva orden, repetidos son legítimos y un error no pierde lo que sigue
 - cancelar descarta cola y lookup en curso sin agregar después de salir
+
+### tests/unit/session-round-robin.test.ts
+
+[tests/unit/session-round-robin.test.ts](../../tests/unit/session-round-robin.test.ts)
+
+- distribuye turnos entre sesiones sin alterar orden interno ni saltar barreras
 
 ### tests/unit/stock-pending.test.ts
 
@@ -6745,6 +9591,37 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - aplica primero a la deuda más antigua y permite un pago parcial
 - rechaza importe cero y pagos mayores al saldo
 
+### tests/unit/supplier-invoice-contract.test.ts
+
+[tests/unit/supplier-invoice-contract.test.ts](../../tests/unit/supplier-invoice-contract.test.ts)
+
+- el contrato de conciliación exige operación, líneas y cantidades válidas
+
+### tests/unit/supplier-invoice-matching.test.ts
+
+[tests/unit/supplier-invoice-matching.test.ts](../../tests/unit/supplier-invoice-matching.test.ts)
+
+- conciliación de factura y recepción
+- admite imputación parcial y devuelve saldos de ambos documentos
+- rechaza cantidades inválidas y superiores al saldo de cualquiera
+- no concilia productos o proveedores distintos
+- rechaza estados incoherentes aun si el importe de la nueva aplicación es pequeño
+- normaliza número externo sin perder ceros significativos
+- acumula imputaciones de un lote antes de validarlas para evitar sobreconciliación
+
+### tests/unit/supplier-return-recovery.test.ts
+
+[tests/unit/supplier-return-recovery.test.ts](../../tests/unit/supplier-return-recovery.test.ts)
+
+- el recupero parcial conserva pendiente y rechaza resolver más de lo enviado
+
+### tests/unit/supplier-return-selection.test.ts
+
+[tests/unit/supplier-return-selection.test.ts](../../tests/unit/supplier-return-selection.test.ts)
+
+- valida cantidades contra la recepción y conserva gramos para productos por peso
+- sólo ofrece una reposición del mismo producto y exige cantidad válida
+
 ### tests/unit/transfer-ui-validation.test.ts
 
 [tests/unit/transfer-ui-validation.test.ts](../../tests/unit/transfer-ui-validation.test.ts)
@@ -6757,6 +9634,11 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 [tests/unit/web-client.test.ts](../../tests/unit/web-client.test.ts)
 
+- descarga productos seleccionados incrementalmente si el navegador permite guardar archivos
+- escribe incrementalmente también otros informes si el navegador lo permite
+- cancelar guardar no inicia una exportación
+- no abre el archivo elegido si la exportación es rechazada por el servidor
+- cancela la escritura si se interrumpe la transferencia
 - keeps CSRF in memory and sends cookies without retrying writes
 - un 401 ilegible invalida la sesión antes de informar el error de respuesta
 - subida y descarga fallidas muestran el mismo error útil sin interpretar HTML como datos
@@ -6766,6 +9648,8 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 [tests/unit/web-config.test.ts](../../tests/unit/web-config.test.ts)
 
+- defaults to enabled Saturday backups in Buenos Aires retaining two scheduler copies
+- supports disabling automatic backups and configuring retention and timezone
 - producción exige HTTPS y clave externa; ignora configuración insegura
 
 ### tests/unit/weight-calculation.test.ts
@@ -6774,12 +9658,78 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 - gramos y kilos explícitos coinciden, sin subgramos ni límites silenciosos
 
+### tests/unit/wholesale-rules.test.ts
+
+[tests/unit/wholesale-rules.test.ts](../../tests/unit/wholesale-rules.test.ts)
+
+- reglas de venta mayorista
+- una venta conserva factor y precio por presentación aunque se modifique el catálogo
+- convierte presentaciones a unidades base sin permitir desbordes
+- prioriza lista vigente y limita la acumulación de promoción
+- distribuye cuotas exactamente y rechaza cuotas de cero
+- aplica pago por vencimiento y luego deja sin fecha al final
+
+### tests/unit/xlsx-import.test.ts
+
+[tests/unit/xlsx-import.test.ts](../../tests/unit/xlsx-import.test.ts)
+
+- convierte XLSX en proceso aislado conservando identificadores de texto
+- rechaza identificadores numéricos que podrían perder ceros
+- rechaza fórmulas aunque tengan resultado cacheado
+- rechaza contenido que supere el límite descomprimido
+- la vista previa identifica el XLSX original, no el CSV convertido
+
+### tests/web-e2e/addon-dependencies.spec.ts
+
+[tests/web-e2e/addon-dependencies.spec.ts](../../tests/web-e2e/addon-dependencies.spec.ts)
+
+- activar entregas prepara dependencias y requiere revisión antes de guardar
+
 ### tests/web-e2e/backup-recovery.spec.ts
 
 [tests/web-e2e/backup-recovery.spec.ts](../../tests/web-e2e/backup-recovery.spec.ts)
 
 - una consulta fallida no se presenta como ausencia de copias y permite reintentar
 - copia descargada: restaura venta, stock y cierre y revoca todas las sesiones
+
+### tests/web-e2e/business-units.spec.ts
+
+[tests/web-e2e/business-units.spec.ts](../../tests/web-e2e/business-units.spec.ts)
+
+- BiEmpresa opcional: configurar, asignar usuario, cobrar identificado y conservar historial al pausar
+
+### tests/web-e2e/checkout-disabled-orders.spec.ts
+
+[tests/web-e2e/checkout-disabled-orders.spec.ts](../../tests/web-e2e/checkout-disabled-orders.spec.ts)
+
+- Caja no consulta órdenes preparadas cuando el agregado está desactivado
+
+### tests/web-e2e/commercial-navigation.spec.ts
+
+[tests/web-e2e/commercial-navigation.spec.ts](../../tests/web-e2e/commercial-navigation.spec.ts)
+
+- Ventas distingue historial, presupuestos y pedidos en recorridos reales
+- una cotización de proveedor conserva el precio al abrir y confirmar el pedido
+
+### tests/web-e2e/commercial-orders.spec.ts
+
+[tests/web-e2e/commercial-orders.spec.ts](../../tests/web-e2e/commercial-orders.spec.ts)
+
+- conserva borradores separados al alternar presupuesto y pedido
+- registra y reintegra parcialmente una seña desde la cuenta
+- muestra el historial de reintegros de una seña
+- la entrega registra saldo aun cuando existe una seña
+- crear y aceptar un presupuesto y convertirlo en pedido
+- el remito deja saldo y solo el recibo de efectivo mueve la caja
+- reserva y entrega de pedido conservan el lote elegido
+- ORC reparte su saldo entre pedidos y conserva la referencia
+- un solo remito para varios artículos desde la cabecera del pedido
+
+### tests/web-e2e/consultant-access.spec.ts
+
+[tests/web-e2e/consultant-access.spec.ts](../../tests/web-e2e/consultant-access.spec.ts)
+
+- contador abre resultados sin navegación o acciones de modificación
 
 ### tests/web-e2e/control-tools.spec.ts
 
@@ -6799,20 +9749,105 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 [tests/web-e2e/dashboard-navigation.spec.ts](../../tests/web-e2e/dashboard-navigation.spec.ts)
 
 - el dashboard conserva el mes elegido y permite consultar días con teclado y celular
+- Resultados limita la dona a 25, compara meses y conserva negativos fuera del resumen
+
+### tests/web-e2e/delivery-notes.spec.ts
+
+[tests/web-e2e/delivery-notes.spec.ts](../../tests/web-e2e/delivery-notes.spec.ts)
+
+- activa remitos, emite desde una venta, imprime y conserva historial al desactivar
 
 ### tests/web-e2e/excel-export.spec.ts
 
 [tests/web-e2e/excel-export.spec.ts](../../tests/web-e2e/excel-export.spec.ts)
 
+- Excel de Perla exporta filas elegidas entre páginas y conserva números y códigos
 - Excel: filtros actuales, descarga real y diálogo usable en celular
+
+### tests/web-e2e/expenses.spec.ts
+
+[tests/web-e2e/expenses.spec.ts](../../tests/web-e2e/expenses.spec.ts)
+
+- gasto y pago parcial se muestran en Resultados
+
+### tests/web-e2e/fiscal.spec.ts
+
+[tests/web-e2e/fiscal.spec.ts](../../tests/web-e2e/fiscal.spec.ts)
+
+- prepara una factura y descarga su PDF sin credenciales de ARCA
 
 ### tests/web-e2e/frontend-interactions.spec.ts
 
 [tests/web-e2e/frontend-interactions.spec.ts](../../tests/web-e2e/frontend-interactions.spec.ts)
 
+- Alta de productos: escanear no guarda y permite cargar varios sin perder clasificación
 - Excel conserva el alcance al abrir y cerrar el ajuste de filtros
 - Caja selecciona con teclado, conserva búsqueda en error y devuelve foco
 - El alta de categoría y marca conserva el producto y los filtros al volver
+
+### tests/web-e2e/funds.spec.ts
+
+[tests/web-e2e/funds.spec.ts](../../tests/web-e2e/funds.spec.ts)
+
+- reintegra devolución no efectiva desde la cuenta elegida
+- vincula un cobro registrado sin duplicar el saldo
+- deposita efectivo desde la caja de la sesión sin duplicarlo
+- administra fondos y concilia movimientos, y cierra y reabre un período
+- consulta fondos y reabre un período después de desactivar las funciones
+- Fondos se abre desde Gestión y conserva la consulta histórica al desactivarlo
+
+### tests/web-e2e/help.spec.ts
+
+[tests/web-e2e/help.spec.ts](../../tests/web-e2e/help.spec.ts)
+
+- ayuda del jefe: remitos, órdenes, backups y búsqueda sin resultados en móvil
+- vendedor: guía de órdenes accesible con función apagada y administración oculta
+
+### tests/web-e2e/home-menu.spec.ts
+
+[tests/web-e2e/home-menu.spec.ts](../../tests/web-e2e/home-menu.spec.ts)
+
+- Inicio es un menú autorizado, buscable y adaptable
+
+### tests/web-e2e/home-summary.spec.ts
+
+[tests/web-e2e/home-summary.spec.ts](../../tests/web-e2e/home-summary.spec.ts)
+
+- Inicio: resumen útil, pendientes bajo demanda y accesos correctos en escritorio y móvil
+
+### tests/web-e2e/http-benchmark.spec.ts
+
+[tests/web-e2e/http-benchmark.spec.ts](../../tests/web-e2e/http-benchmark.spec.ts)
+
+- línea de referencia HTTP en una instalación aislada
+
+### tests/web-e2e/installments-draft.spec.ts
+
+[tests/web-e2e/installments-draft.spec.ts](../../tests/web-e2e/installments-draft.spec.ts)
+
+- gestiona lista y asignación al cliente conservando presentación
+- programar cuotas actualiza la agenda sin duplicar el total
+- responsable administra presentaciones sin perder el código ni la revisión
+
+### tests/web-e2e/lazy-results.spec.ts
+
+[tests/web-e2e/lazy-results.spec.ts](../../tests/web-e2e/lazy-results.spec.ts)
+
+- Resultados carga su código al abrirse, no durante el ingreso
+
+### tests/web-e2e/loading-brand.spec.ts
+
+[tests/web-e2e/loading-brand.spec.ts](../../tests/web-e2e/loading-brand.spec.ts)
+
+- marca visible antes de JavaScript y durante la conexión a ${width}px
+- carga de Inicio y catálogo; conserva los datos durante una actualización
+- una conexión fallida muestra reintento en lugar de una carga perpetua
+
+### tests/web-e2e/login-layout.spec.ts
+
+[tests/web-e2e/login-layout.spec.ts](../../tests/web-e2e/login-layout.spec.ts)
+
+- contraseña editable y botón Mostrar proporcionado a ${width}px
 
 ### tests/web-e2e/modules.spec.ts
 
@@ -6821,11 +9856,61 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - web real: módulos, terminal, venta escaneada y consulta
 - web: permisos de vendedor y supervisor
 
+### tests/web-e2e/multi-lot-trace.spec.ts
+
+[tests/web-e2e/multi-lot-trace.spec.ts](../../tests/web-e2e/multi-lot-trace.spec.ts)
+
+- recepción multilot y trazabilidad por lote
+
 ### tests/web-e2e/notifications.spec.ts
 
 [tests/web-e2e/notifications.spec.ts](../../tests/web-e2e/notifications.spec.ts)
 
 - web real: avisa stock bajo y compara períodos en celular
+
+### tests/web-e2e/opening-import.spec.ts
+
+[tests/web-e2e/opening-import.spec.ts](../../tests/web-e2e/opening-import.spec.ts)
+
+- perfil B: cadencia independiente de caja durante importación completa
+- perfil B: venta durante importación por lotes
+- importa más de 500 saldos por HTTP y recupera el resultado sin duplicar
+- aplica y revierte un saldo inicial del proveedor
+- aplica y revierte un saldo inicial a favor desde la cuenta del cliente
+- importa un XLSX conservando el identificador textual
+- importa saldos XLSX y conserva el identificador textual
+- importa un tercero de forma explícita y el reintento no lo duplica
+- importa una apertura vinculada y conserva la idempotencia
+
+### tests/web-e2e/party-import.spec.ts
+
+[tests/web-e2e/party-import.spec.ts](../../tests/web-e2e/party-import.spec.ts)
+
+- importa un tercero con dos roles y un reintento no duplica
+
+### tests/web-e2e/plan-navigation.spec.ts
+
+[tests/web-e2e/plan-navigation.spec.ts](../../tests/web-e2e/plan-navigation.spec.ts)
+
+- el circuito de recepción y la caja se ubican según el plan
+
+### tests/web-e2e/prepared-orders.spec.ts
+
+[tests/web-e2e/prepared-orders.spec.ts](../../tests/web-e2e/prepared-orders.spec.ts)
+
+- especialista prepara sin caja y cajero cobra con remitos internos desactivados; recupera respuesta perdida sin duplicar
+
+### tests/web-e2e/price-list-pages.spec.ts
+
+[tests/web-e2e/price-list-pages.spec.ts](../../tests/web-e2e/price-list-pages.spec.ts)
+
+- conserva bajas seleccionadas en distintas páginas al editar una lista
+
+### tests/web-e2e/promotion-packages.spec.ts
+
+[tests/web-e2e/promotion-packages.spec.ts](../../tests/web-e2e/promotion-packages.spec.ts)
+
+- promoción permite definir precio de paquete independiente y volver a editarlo
 
 ### tests/web-e2e/promotions.spec.ts
 
@@ -6838,6 +9923,7 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 [tests/web-e2e/purchases.spec.ts](../../tests/web-e2e/purchases.spec.ts)
 
 - web real: recibe una compra y conserva su detalle histórico
+- ubicaciones carga traslados solo al abrir su pestaña
 
 ### tests/web-e2e/qa-edge-circuits.spec.ts
 
@@ -6848,6 +9934,24 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 - revocación de usuario con sesión abierta: bloquea nuevas operaciones desde su sesión
 - stock insuficiente: rechazo conserva carrito y saldo; corregir cantidad permite cobrar
 - producto desactivado durante carrito: retirar y reescanear no reutiliza datos activos antiguos
+
+### tests/web-e2e/real-addon-activation.spec.ts
+
+[tests/web-e2e/real-addon-activation.spec.ts](../../tests/web-e2e/real-addon-activation.spec.ts)
+
+- activa los bloques reales desde Plan y agregados y conserva configuración al volver
+
+### tests/web-e2e/real-plans-flow.spec.ts
+
+[tests/web-e2e/real-plans-flow.spec.ts](../../tests/web-e2e/real-plans-flow.spec.ts)
+
+- plan real respeta derechos, permite activar y conserva configuración al recargar
+
+### tests/web-e2e/sales-export-benchmark.spec.ts
+
+[tests/web-e2e/sales-export-benchmark.spec.ts](../../tests/web-e2e/sales-export-benchmark.spec.ts)
+
+- mide Caja durante exportación de ventas con historial grande
 
 ### tests/web-e2e/scanner-circuit.spec.ts
 
@@ -6861,11 +9965,73 @@ Los títulos son declaraciones estáticas encontradas en el código. No represen
 
 - web adversarial: XSS, CSRF, permisos, importes manipulados e idempotencia
 
+### tests/web-e2e/settings-query-efficiency.spec.ts
+
+[tests/web-e2e/settings-query-efficiency.spec.ts](../../tests/web-e2e/settings-query-efficiency.spec.ts)
+
+- Configuración consulta terminales y ubicaciones solo al abrir Terminales
+
+### tests/web-e2e/sidebar-groups.spec.ts
+
+[tests/web-e2e/sidebar-groups.spec.ts](../../tests/web-e2e/sidebar-groups.spec.ts)
+
+- finalizar cierre de facturas muestra pendientes antes de confirmar
+- finalizar cierre de facturas requiere confirmación y conserva revisión
+- el plan ${label} informa el acceso a presupuestos
+- el cierre de devoluciones advierte que descarta otros cambios
+- Plan y agregados tiene acceso propio y explica las funciones fuera del plan
+- plan y navegación se pueden usar al rotar una tablet
+- al vencer la sesión oculta inmediatamente los datos mientras consulta el estado
+- cambiar de dueño a vendedor no conserva el espacio ni la navegación anterior
+- sidebar reorganizado: Inicio directo, categorías cerradas, subopciones y teclado
+- Stock agrupa reposición y pedidos sin mezclarlos con la recepción de compras
+- módulos opcionales y vendedor sin enlaces de administración; caja no depende de Stock
+- subcategorías en móvil: expandir no navega y elegir una tarea cierra el menú
+
 ### tests/web-e2e/store-day.spec.ts
 
 [tests/web-e2e/store-day.spec.ts](../../tests/web-e2e/store-day.spec.ts)
 
 - jornada real: dos cajeros, promoción, peso, cobro incierto, devolución y cierres
+
+### tests/web-e2e/stream-download.spec.ts
+
+[tests/web-e2e/stream-download.spec.ts](../../tests/web-e2e/stream-download.spec.ts)
+
+- exporta selección a un archivo escribiendo bloques sin blob
+
+### tests/web-e2e/supplier-invoices-draft.spec.ts
+
+[tests/web-e2e/supplier-invoices-draft.spec.ts](../../tests/web-e2e/supplier-invoices-draft.spec.ts)
+
+- registrar factura muestra saldo y fecha sin duplicarla
+
+### tests/web-e2e/supplier-returns-draft.spec.ts
+
+[tests/web-e2e/supplier-returns-draft.spec.ts](../../tests/web-e2e/supplier-returns-draft.spec.ts)
+
+- recibe mercadería y registra una devolución con saldo a favor
+- devuelve un lote bloqueado conservando la cantidad trazada
+
+### tests/web-e2e/tablet-accounts.spec.ts
+
+[tests/web-e2e/tablet-accounts.spec.ts](../../tests/web-e2e/tablet-accounts.spec.ts)
+
+- cobro y pago parcial de cuentas en tablet
+
+### tests/web-e2e/tablet-business-circuits.spec.ts
+
+[tests/web-e2e/tablet-business-circuits.spec.ts](../../tests/web-e2e/tablet-business-circuits.spec.ts)
+
+- se recibe una compra desde una tablet y se conserva al girar
+- se registra un pago parcial desde una tablet
+- se despacha un traslado desde una tablet
+
+### tests/web-e2e/tablet-checkout.spec.ts
+
+[tests/web-e2e/tablet-checkout.spec.ts](../../tests/web-e2e/tablet-checkout.spec.ts)
+
+- Caja funciona al tocar en tablet y conserva la venta al girar
 
 ## Especificaciones y planes de desarrollo
 
@@ -6906,3 +10072,4 @@ Los estados de tareas son marcas documentales, no evidencia de ejecución actual
 | 031-collections-payment-agenda | [specs/031-collections-payment-agenda/plan.md](../../specs/031-collections-payment-agenda/plan.md), [specs/031-collections-payment-agenda/spec.md](../../specs/031-collections-payment-agenda/spec.md), [specs/031-collections-payment-agenda/tasks.md](../../specs/031-collections-payment-agenda/tasks.md) | 6 / 6 |
 | 032-weekly-summary-audit | [specs/032-weekly-summary-audit/plan.md](../../specs/032-weekly-summary-audit/plan.md), [specs/032-weekly-summary-audit/spec.md](../../specs/032-weekly-summary-audit/spec.md), [specs/032-weekly-summary-audit/tasks.md](../../specs/032-weekly-summary-audit/tasks.md) | 4 / 6 |
 | 033-frontend-consistency | [specs/033-frontend-consistency/plan.md](../../specs/033-frontend-consistency/plan.md), [specs/033-frontend-consistency/spec.md](../../specs/033-frontend-consistency/spec.md), [specs/033-frontend-consistency/tasks.md](../../specs/033-frontend-consistency/tasks.md) | 15 / 20 |
+| 034-modular-commerce | [specs/034-modular-commerce/data-model.md](../../specs/034-modular-commerce/data-model.md), [specs/034-modular-commerce/plan.md](../../specs/034-modular-commerce/plan.md), [specs/034-modular-commerce/quickstart.md](../../specs/034-modular-commerce/quickstart.md), [specs/034-modular-commerce/research.md](../../specs/034-modular-commerce/research.md), [specs/034-modular-commerce/spec.md](../../specs/034-modular-commerce/spec.md) | — |

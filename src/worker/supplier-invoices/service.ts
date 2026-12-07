@@ -725,12 +725,14 @@ export class SupplierInvoiceService {
   }
 
   list(raw: {
+    status?: 'OPEN'|'PAID'|'REVERSED'|undefined;
     supplierId?: string | undefined;
     cursor?: number | undefined;
     limit?: number | undefined;
   }) {
     const input = z
       .object({
+        status:z.enum(['OPEN','PAID','REVERSED']).optional(),
         supplierId: z.string().min(1).optional(),
         cursor: z.number().int().positive().optional(),
         limit: z.number().int().min(1).max(100).default(50),
@@ -738,6 +740,9 @@ export class SupplierInvoiceService {
       .parse(raw);
     const where: string[] = [];
     const args: (string | number)[] = [];
+    if(input.status==='REVERSED') where.push("status='REVERSED'");
+    if(input.status==='PAID') where.push("status='POSTED' AND balance_cents=0");
+    if(input.status==='OPEN') where.push("status='POSTED' AND balance_cents>0");
     if (input.supplierId) {
       where.push('supplier_id=?');
       args.push(input.supplierId);

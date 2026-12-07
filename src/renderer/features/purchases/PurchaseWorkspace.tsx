@@ -10,6 +10,7 @@ import { SupplierReturnsPanel } from './SupplierReturnsPanel';
 export function PurchaseWorkspace({
   initialView = 'receive',
   embedded = false,
+  directFromHistory = false,
   historyOnly = false,
   lotsEnabled = false,
   accountsEnabled = false,
@@ -19,7 +20,8 @@ export function PurchaseWorkspace({
   onOpenSupplierOrders,
 }: {
   embedded?: boolean;
-  initialView?: 'receive' | 'history' | 'suppliers';
+  initialView?: 'receive' | 'history' | 'suppliers' | 'invoices';
+  directFromHistory?: boolean;
   historyOnly?: boolean;
   lotsEnabled?: boolean;
   accountsEnabled?: boolean;
@@ -85,6 +87,7 @@ export function PurchaseWorkspace({
           </div>
         )}
       </PageHeading>
+      {embedded && directFromHistory && !historyOnly && ['receive','history'].includes(view) && <div className="header-actions"><button type="button" className="button secondary" onClick={()=>setView(view==='history'?'receive':'history')}>{view==='history'?'Registrar compra sin pedido':'Volver al historial'}</button></div>}
       {embedded &&
         !historyOnly &&
         (invoicingEnabled || supplierReturnsEnabled || onOpenSupplierOrders) && (
@@ -93,7 +96,7 @@ export function PurchaseWorkspace({
               <button
                 type="button"
                 className="button secondary"
-                onClick={() => setView(initialView)}
+                onClick={() => setView(initialView === 'invoices' ? 'receive' : initialView)}
               >
                 Volver a compras
               </button>

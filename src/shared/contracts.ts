@@ -230,13 +230,15 @@ export interface BochaApi {
   };
   deliveryNotes: {
     list(input: {
+      search?: string;
       kind?: import('./delivery-notes').DeliveryNoteKind;
-      status?: 'ISSUED' | 'DELIVERED' | 'CANCELLED';
+      status?: 'ISSUED' | 'DELIVERED' | 'CANCELLED' | 'TO_CONFIRM' | 'TO_INVOICE' | 'INVOICED' | 'INTERNAL';
       limit?: number;
       offset?: number;
     }): Promise<Result<import('./delivery-notes').DeliveryNotePage>>;
     sources(input: {
       kind: import('./delivery-notes').DeliveryNoteKind;
+      offset?: number;
       number?: number;
     }): Promise<Result<import('./delivery-notes').DeliveryNoteSource[]>>;
     detail(noteId: string): Promise<Result<import('./delivery-notes').DeliveryNote>>;
@@ -286,6 +288,7 @@ export interface BochaApi {
     }): Promise<Result<Customer>>;
   };
   customerAccounts: {
+    register(input:{filter?:string;view:"pending"|"receipts";query:string;offset:number}):Promise<Result<import("./customers").CollectionRow[]>>;
     detail(customerId: string): Promise<Result<CustomerAccount>>;
     collect(input: CustomerCollectionInput): Promise<Result<CustomerCollection>>;
   };
@@ -303,8 +306,13 @@ export interface BochaApi {
   };
   transfers: {
     requests(): Promise<Result<import('./locations').StockTransferRequest[]>>;
-    request(input: Omit<TransferDispatchInput, 'requestId'>): Promise<Result<import('./locations').StockTransferRequest>>;
-    closeRequest(input: { requestId: string; reason: string }): Promise<Result<import('./locations').StockTransferRequest>>;
+    request(
+      input: Omit<TransferDispatchInput, 'requestId'>,
+    ): Promise<Result<import('./locations').StockTransferRequest>>;
+    closeRequest(input: {
+      requestId: string;
+      reason: string;
+    }): Promise<Result<import('./locations').StockTransferRequest>>;
     list(input: {
       status?: 'ALL' | 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
       limit?: number;

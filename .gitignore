@@ -41,3 +41,6 @@ backups/
 /output/pdf/Perla-gestion-comercial.pdf
 /output/pdf/Perla-para-tu-comercio.pdf
 /output/pdf/Perla-presentacion-planes.pdf
+
+# Copias locales de materiales ya organizados en el proyecto
+/resources/archivo-local/

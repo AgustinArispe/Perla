@@ -1,3 +1,4 @@
+import { QuickFilters } from '../documents/QuickFilters';
 import { PageHeading } from '../../components/PageHeader';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { SavedViews } from '../../components/SavedViews';
@@ -125,20 +126,14 @@ export function SalesList({
             }}
           />
         </label>
-        <label className="field">
-          Estado
-          <select
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as typeof status);
-              reset();
-            }}
-          >
-            <option value="ALL">Todas</option>
-            <option value="COMPLETED">Completadas</option>
-            <option value="VOIDED">Anuladas</option>
-          </select>
-        </label>
+        <QuickFilters
+          value={status}
+          options={{ ALL: 'Todas', COMPLETED: 'Completadas', VOIDED: 'Anuladas' }}
+          onChange={(v) => {
+            setStatus(v as typeof status);
+            reset();
+          }}
+        />
         <SavedViews
           module="sales"
           filters={{

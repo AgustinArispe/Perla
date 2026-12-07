@@ -323,7 +323,7 @@ export function SaleDetailView({
               </div>
             )}
             {showVoid && sale.status === 'COMPLETED' && (
-              <div className="void-form">
+              <div className="void-form reason-body">
                 <h3>{pending ? 'Anulación pendiente de confirmar' : 'Anular esta venta'}</h3>
                 {preview?.countedAfterSale.length ? (
                   <div className="alert error">
@@ -366,7 +366,7 @@ export function SaleDetailView({
                     </button>
                   )}
                   <button
-                    className="button primary"
+                    className="button danger"
                     disabled={
                       busy ||
                       Boolean(initial.error) ||

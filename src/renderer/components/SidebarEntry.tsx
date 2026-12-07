@@ -11,6 +11,7 @@ export function SidebarEntry({
 }: {
   entry: {
     title: string;
+    code?: string;
     icon: ComponentProps<typeof Icon>['name'];
     areas: readonly (readonly [string, string])[];
   };
@@ -40,7 +41,7 @@ export function SidebarEntry({
           }}
         >
           <span className="nav-icon" aria-hidden="true">
-            <Icon name={entry.icon} />
+            {entry.code || <Icon name={entry.icon} />}
           </span>
           <span className="nav-label">{entry.title}</span>
         </button>

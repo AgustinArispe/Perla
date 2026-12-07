@@ -24,7 +24,33 @@ import tag from '../assets/coolicons/tag.svg';
 import upload from '../assets/coolicons/upload.svg';
 import users from '../assets/coolicons/users.svg';
 
+import storefront from '../assets/coolicons/storefront.svg';
+import warehouse from '../assets/coolicons/warehouse.svg';
+import basket from '../assets/coolicons/basket.svg';
+import briefcase from '../assets/coolicons/briefcase.svg';
+import shield from '../assets/coolicons/shield.svg';
+import clipboard from '../assets/coolicons/clipboard.svg';
+import truck from '../assets/coolicons/truck.svg';
+import wallet from '../assets/coolicons/wallet.svg';
+import payments from '../assets/coolicons/payments.svg';
+import location from '../assets/coolicons/location.svg';
+import contact from '../assets/coolicons/contact.svg';
+import modules from '../assets/coolicons/modules.svg';
+
 const icons = {
+  storefront,
+  warehouse,
+  basket,
+  briefcase,
+  shield,
+  clipboard,
+  truck,
+  wallet,
+  payments,
+  location,
+  contact,
+  modules,
+
   download,
   activity,
   bell,

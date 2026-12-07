@@ -1,0 +1,60 @@
+.collections,
+.rec-body {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.rec-body {
+  border: 0;
+  margin: 0;
+}
+.collections header,
+.collection-tools,
+.collections footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.collection-tools > div {
+  display: flex;
+  gap: 6px;
+}
+.collection-table {
+  min-width: 0;
+  overflow: auto;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.collection-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.collection-table th,
+.collection-table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.collection-table th {
+  background: #193945;
+  color: white;
+}
+.collection-table input {
+  width: 120px;
+}
+.collection-table p {
+  padding: 12px;
+}
+.rec-body label {
+  display: grid;
+  gap: 6px;
+}
+.rec-body ~ .dialog-footer {
+  flex-wrap: wrap;
+}
+.rec-body ~ .dialog-footer strong {
+  margin-right: auto;
+}

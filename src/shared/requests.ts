@@ -1,3 +1,4 @@
+import {SetOrderSources} from './order-sources';
 import { z } from 'zod';
 import { PresentationSaveSchema } from './presentations';
 import { PriceListDocumentSaveSchema, PriceListPatchSchema } from './price-lists';
@@ -203,7 +204,8 @@ export const RequestSchemas = {
   'commercialQuotes.transition': CommercialDocumentRevisionSchema.extend({
     target: z.enum(['SENT', 'REJECTED', 'CANCELLED']),
   }),
-  'commercialOrders.confirm': CommercialDocumentRevisionSchema,
+  'commercialOrders.sources': SetOrderSources,
+  'commercialOrders.confirm': CommercialDocumentRevisionSchema.extend({sources:SetOrderSources.shape.sources.optional()}),
   'commercialOrders.reduceLine': CommercialDocumentRevisionSchema.extend({
     lineId: z.uuid(),
     quantityBase: z.number().int().positive().max(1_000_000_000),
@@ -212,7 +214,7 @@ export const RequestSchemas = {
   'commercialOrders.cancel': CommercialDocumentRevisionSchema.extend({
     reason: z.string().trim().min(3).max(240),
   }),
-  'commercialOrders.convert': z.strictObject({ id: z.uuid(), operationKey: z.uuid() }),
+  'commercialOrders.convert': z.strictObject({ allocation:z.object({revision:z.number().int().positive(),items:z.array(z.object({lineId:z.uuid(),quantity:z.number().int().positive().max(1000000000)})).min(1).max(100)}).optional(), id: z.uuid(), operationKey: z.uuid(), customerReference: z.string().trim().min(1).max(100).optional() }),
   'commercialOrders.reserve': z.strictObject({
     lineId: z.uuid(),
     locationId: z.uuid(),
@@ -271,6 +273,7 @@ export const RequestSchemas = {
   'supplierReturns.returnPhysical': SupplierReturnPhysicalSchema,
   'supplierInvoices.create': SupplierInvoiceCreateSchema,
   'supplierInvoices.list': z.strictObject({
+    status:z.enum(['OPEN','PAID','REVERSED']).optional(),
     supplierId: z.uuid().optional(),
     cursor: z.coerce.number().int().positive().optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -410,6 +413,7 @@ export const RequestSchemas = {
   'customers.save': CustomerSaveSchema,
   'customers.setCredit': CustomerCreditSchema,
   'customers.setActive': CustomerSetActiveSchema,
+  'customerAccounts.register': z.strictObject({filter:z.enum(['OVERDUE','DUE','PARTIAL','TRANSFER','CASH','DEBIT','CREDIT','OTHER']).optional(),view:z.enum(['pending','receipts']),query:z.string().trim().max(120),offset:z.number().int().min(0)}),
   'customerAccounts.detail': z.strictObject({ customerId: z.uuid() }),
   'customerAccounts.collect': CustomerCollectionInputSchema,
   'purchases.getDraft': z.null(),

@@ -444,6 +444,14 @@ export class ReplenishmentService {
         actor.id,
         new Date().toISOString(),
       );
+    if (v.quoteReference) {
+      if (v.lines.some((line) => !line.estimatedCostCents))
+        throw new DomainError('VALIDATION', 'Ingresá el precio cotizado de cada producto.');
+      if (this.db.prepare('SELECT 1 FROM supplier_quotations WHERE supplier_id=? AND reference=?').get(v.supplierId, v.quoteReference))
+        throw new DomainError('VALIDATION', 'Este proveedor ya tiene una cotización con ese número.');
+      this.db.prepare('INSERT INTO supplier_quotations(order_id,supplier_id,reference) VALUES(?,?,?)')
+        .run(id, v.supplierId, v.quoteReference);
+    }
     for (const line of v.lines) {
       const product = new CatalogRepository(this.db).get(line.productId);
       if (!product.active || product.revision !== line.expectedProductRevision)
@@ -601,13 +609,13 @@ export class ReplenishmentService {
   private detail(id: string): ReplenishmentOrder {
     const row = this.db
       .prepare(
-        'SELECT o.id,o.number,o.supplier_id AS supplierId,s.name AS supplierName,o.location_id AS locationId,l.name AS locationName,o.status,o.expected_date AS expectedDate,o.revision,o.created_at_utc AS createdAt FROM replenishment_orders o JOIN suppliers s ON s.id=o.supplier_id JOIN locations l ON l.id=o.location_id WHERE o.id=?',
+        'SELECT o.id,o.number,o.supplier_id AS supplierId,s.name AS supplierName,o.location_id AS locationId,l.name AS locationName,o.status,(SELECT reference FROM supplier_quotations WHERE order_id=o.id) AS quoteReference,o.expected_date AS expectedDate,o.revision,o.created_at_utc AS createdAt FROM replenishment_orders o JOIN suppliers s ON s.id=o.supplier_id JOIN locations l ON l.id=o.location_id WHERE o.id=?',
       )
       .get(id) as Omit<ReplenishmentOrder, 'lines'> | undefined;
     if (!row) throw new DomainError('NOT_FOUND', 'El pedido no existe.');
     const lines = this.db
       .prepare(
-        'SELECT l.id,l.product_id AS productId,l.name,l.unit,l.product_revision AS productRevision,p.revision AS currentProductRevision,l.ordered_base AS orderedBase,l.received_base AS receivedBase,l.cancelled_base AS cancelledBase,l.ordered_base-l.received_base-l.cancelled_base AS pendingBase,l.estimated_cost_cents AS estimatedCostCents FROM replenishment_order_lines l JOIN products p ON p.id=l.product_id WHERE l.order_id=? ORDER BY l.rowid',
+        'SELECT l.id,l.product_id AS productId,p.sku,l.name,l.unit,l.product_revision AS productRevision,p.revision AS currentProductRevision,l.ordered_base AS orderedBase,l.received_base AS receivedBase,l.cancelled_base AS cancelledBase,l.ordered_base-l.received_base-l.cancelled_base AS pendingBase,l.estimated_cost_cents AS estimatedCostCents FROM replenishment_order_lines l JOIN products p ON p.id=l.product_id WHERE l.order_id=? ORDER BY l.rowid',
       )
       .all(id) as ReplenishmentOrder['lines'];
     const observations = this.db.prepare(
@@ -632,7 +640,8 @@ export class ReplenishmentService {
   }
   private list(v: z.infer<typeof OrderListSchema>, all = false) {
     const where =
-      "(? IS NULL OR location_id=?) AND (? IS NULL OR supplier_id=?) AND (?='ALL' OR status=?)";
+      "(? IS NULL OR location_id=?) AND (? IS NULL OR supplier_id=?) AND (?='ALL' OR status=?)" +
+      (v.quotationsOnly ? " AND id IN (SELECT order_id FROM supplier_quotations)" : "");
     const params = [
       v.locationId ?? null,
       v.locationId ?? null,
@@ -655,8 +664,9 @@ export class ReplenishmentService {
       )
       SELECT o.id,o.number,o.supplier_id AS supplierId,s.name AS supplierName,
         o.location_id AS locationId,loc.name AS locationName,o.status,
+        (SELECT reference FROM supplier_quotations WHERE order_id=o.id) AS quoteReference,
         o.expected_date AS expectedDate,o.revision,o.created_at_utc AS createdAt,
-        l.id AS lineId,l.product_id AS productId,l.name AS lineName,l.unit,
+        l.id AS lineId,l.product_id AS productId,l.name AS lineName,p.sku,l.unit,
         l.product_revision AS productRevision,p.revision AS currentProductRevision,
         l.ordered_base AS orderedBase,l.received_base AS receivedBase,
         l.cancelled_base AS cancelledBase,
@@ -676,6 +686,7 @@ export class ReplenishmentService {
         lineId: string | null;
         productId: string;
         lineName: string;
+        sku: string;
         unit: ReplenishmentOrder['lines'][number]['unit'];
         productRevision: number;
         currentProductRevision: number;
@@ -699,6 +710,7 @@ export class ReplenishmentService {
           locationId: row.locationId,
           locationName: row.locationName,
           status: row.status,
+          quoteReference: row.quoteReference ?? null,
           expectedDate: row.expectedDate,
           revision: row.revision,
           createdAt: row.createdAt,
@@ -711,6 +723,7 @@ export class ReplenishmentService {
           id: row.lineId,
           productId: row.productId,
           name: row.lineName,
+          sku: row.sku,
           unit: row.unit,
           productRevision: row.productRevision,
           currentProductRevision: row.currentProductRevision,

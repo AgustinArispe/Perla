@@ -1,3 +1,5 @@
+import { QuickFilters } from '../documents/QuickFilters';
+import { activeSuppliers } from '../../components/catalogPicker';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EntityPicker } from '../../components/EntityPicker';
@@ -61,6 +63,7 @@ export function SupplierReturnsPanel({
   const [replacementItemId, setReplacementItemId] = useState('');
   const [cancelReason, setCancelReason] = useState('');
   const [purchaseCursor, setPurchaseCursor] = useState<string | undefined>();
+  const [status,setStatus]=useState("");
   const [returnCursor, setReturnCursor] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -102,11 +105,11 @@ export function SupplierReturnsPanel({
     retry: false,
   });
   const list = useQuery({
-    queryKey: ['supplier-returns', supplier?.id, returnCursor],
+    queryKey: ['supplier-returns', supplier?.id, status, returnCursor],
     enabled: Boolean(supplier),
     queryFn: () =>
       webValue<{ items: ReturnRow[]; nextCursor: string | null }>(
-        `/supplier-returns?${new URLSearchParams({ supplierId: supplier!.id, limit: '50', ...(returnCursor ? { cursor: returnCursor } : {}) })}`,
+        `/supplier-returns?${new URLSearchParams({ supplierId: supplier!.id, ...(status?{status}:{}), limit: '50', ...(returnCursor ? { cursor: returnCursor } : {}) })}`,
       ),
   });
   const detail = useQuery({
@@ -233,9 +236,8 @@ export function SupplierReturnsPanel({
           setPurchaseCursor(undefined);
           setReturnCursor(undefined);
         }}
-        load={async (query) =>
-          unwrap(await api().suppliers.search({ query, status: 'ACTIVE', limit: 30 })).items
-        }
+        local
+        load={activeSuppliers}
       />
       {supplier && (
         <>
@@ -321,6 +323,21 @@ export function SupplierReturnsPanel({
             Guardar borrador
           </button>
           <h3>Historial</h3>
+          <QuickFilters
+            value={status}
+            options={{
+              '': 'Todas',
+              DRAFT: 'Borradores',
+              SENT: 'Enviadas',
+              CLOSED: 'Cerradas',
+              CANCELLED: 'Anuladas',
+            }}
+            onChange={(v) => {
+              setStatus(v);
+              setReturnCursor(undefined);
+            }}
+          />
+          {list.data?.items.length===0 && <p>Sin coincidencias.</p>}
           {list.isError && <p role="alert">{errorMessage(list.error)}</p>}
           {list.data?.items.map((entry) => (
             <button
@@ -380,27 +397,30 @@ export function SupplierReturnsPanel({
               >
                 Enviar al proveedor
               </button>
-              <label>
-                Motivo de cancelación{' '}
-                <input
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  maxLength={240}
-                />
-              </label>
-              <button
-                type="button"
-                disabled={busy || cancelReason.trim().length < 3}
-                onClick={() =>
-                  void run('/supplier-returns/cancel', {
-                    returnId: detail.data!.id,
-                    expectedRevision: detail.data!.revision,
-                    reason: cancelReason,
-                  })
-                }
-              >
-                Cancelar borrador
-              </button>
+              <div className="reason-inline">
+                <label>
+                  Motivo de cancelación{' '}
+                  <input
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    maxLength={240}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="button danger"
+                  disabled={busy || cancelReason.trim().length < 3}
+                  onClick={() =>
+                    void run('/supplier-returns/cancel', {
+                      returnId: detail.data!.id,
+                      expectedRevision: detail.data!.revision,
+                      reason: cancelReason,
+                    })
+                  }
+                >
+                  Cancelar borrador
+                </button>
+              </div>
             </>
           )}
           <label>

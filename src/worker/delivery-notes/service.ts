@@ -1,3 +1,5 @@
+import { saleCommercialOrigins } from '../commercial-orders/trace';
+import type { RelatedDocument } from '../../shared/delivery-notes';
 import { createHash, randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import type { z } from 'zod';
@@ -89,13 +91,85 @@ export class DeliveryNoteService {
     const input = DeliveryNoteSourcesSchema.parse(raw);
     this.allowed(input.kind, actor);
     const s = sourceTables[input.kind];
-    return this.db
+    const rows = this.db
       .prepare(
         `SELECT id,number,${s.date} date,${s.recipient} recipient,status FROM ${s.table} WHERE ${s.valid}
+      ${input.kind === 'SALE' ? "AND NOT EXISTS(SELECT 1 FROM sales r WHERE r.document_type='RETURN' AND r.original_sale_id=sale_orders.id)" : ''}
       AND NOT EXISTS(SELECT 1 FROM delivery_notes n WHERE n.${s.column}=${s.table}.id AND n.status<>'CANCELLED')
-      ${input.number ? 'AND number=@number' : ''} ORDER BY number DESC LIMIT 30`,
+      ${input.number ? 'AND number=@number' : ''} ORDER BY number DESC,id DESC LIMIT 30 OFFSET @offset`,
       )
-      .all(input.number ? { number: input.number } : {}) as DeliveryNoteSource[];
+      .all({
+        offset: input.offset ?? 0,
+        ...(input.number ? { number: input.number } : {}),
+      }) as DeliveryNoteSource[];
+    if (input.number) {
+      for (const row of rows) {
+        row.preview = this.goods({
+          kind: input.kind,
+          sourceId: row.id,
+          address: '',
+          recipient: row.recipient,
+        });
+      }
+    }
+    return rows;
+  }
+  private goods(input: Pick<DeliveryNoteCreate, 'kind' | 'sourceId' | 'address' | 'recipient'>) {
+    let origin: string;
+    let destination = input.address || input.recipient;
+    let items: DeliveryNoteSnapshot['items'];
+    if (input.kind === 'SALE') {
+      items = this.db
+        .prepare(
+          'SELECT id sourceItemId,product_id productId,sku,name,unit,quantity_base quantityBase FROM sale_order_items WHERE sale_id=? ORDER BY position',
+        )
+        .all(input.sourceId) as typeof items;
+      const lots=this.db.prepare(`SELECT l.code,a.quantity_base quantity FROM sale_item_lots a JOIN inventory_lots l ON l.id=a.lot_id WHERE a.sale_item_id=?`);
+      for (const item of items){
+        const assigned=lots.all(item.sourceItemId) as {code:string;quantity:number}[];
+        if(assigned.length)item.lots=assigned;
+      }
+      origin =
+        (
+          this.db
+            .prepare(
+              'SELECT l.name FROM locations l JOIN sale_orders s ON s.location_id=l.id WHERE s.id=?',
+            )
+            .get(input.sourceId) as { name: string } | undefined
+        )?.name ?? 'Ubicación principal';
+    } else if (input.kind === 'PURCHASE') {
+      items = this.db
+        .prepare(
+          'SELECT id sourceItemId,product_id productId,sku,name,unit,quantity_base quantityBase FROM purchase_items WHERE purchase_id=? ORDER BY position',
+        )
+        .all(input.sourceId) as typeof items;
+      origin = (
+        this.db
+          .prepare('SELECT supplier_name name FROM purchases WHERE id=?')
+          .get(input.sourceId) as { name: string }
+      ).name;
+      const locations = this.db
+        .prepare(
+          "SELECT DISTINCT l.name FROM stock_movements m JOIN locations l ON l.id=m.location_id WHERE m.purchase_id=? AND m.kind='RECEIPT'",
+        )
+        .all(input.sourceId) as { name: string }[];
+      destination = locations.map((l) => l.name).join(', ') || 'Recepción registrada';
+    } else {
+      items = this.db
+        .prepare(
+          'SELECT id sourceItemId,product_id productId,sku,product_name name,unit,dispatched_base quantityBase FROM stock_transfer_items WHERE transfer_id=? ORDER BY product_name,id',
+        )
+        .all(input.sourceId) as typeof items;
+      const location = this.db
+        .prepare(
+          'SELECT f.name origin,t.name destination FROM stock_transfers s JOIN locations f ON f.id=s.from_location_id JOIN locations t ON t.id=s.to_location_id WHERE s.id=?',
+        )
+        .get(input.sourceId) as { origin: string; destination: string };
+      origin = location.origin;
+      destination = location.destination;
+    }
+    if (!items.length) throw new DomainError('VALIDATION', 'El documento no tiene artículos.');
+    return { origin, destination, items };
   }
   private row(id: string): Row {
     const row = this.db.prepare(`${noteSelect} WHERE n.id=?`).get(id) as Row | undefined;
@@ -127,7 +201,65 @@ export class DeliveryNoteService {
   detail(id: string, actor: User): DeliveryNote {
     const row = this.row(id);
     this.allowed(row.kind, actor, true);
-    return this.render(row);
+    const note = this.render(row);
+    if (row.sale_id) {
+      const internal = this.db.prepare(`SELECT i.number,i.kind,i.source_name source,i.seller_name seller,i.location_name location,i.order_id orderId,
+        n.created_at_utc issued,n.actor_name operator,n.number customerNote,json_extract(n.snapshot_json,'$.recipient') recipient
+        FROM internal_notes i JOIN delivery_notes n ON n.sale_id=i.sale_id WHERE i.sale_id=?
+        AND n.number=(SELECT min(number) FROM delivery_notes WHERE sale_id=i.sale_id) ORDER BY i.number`).all(row.sale_id) as NonNullable<DeliveryNote['internal']>;
+      if (internal.length) note.internal=internal;
+      if (['OWNER', 'ADMIN'].includes(actor.role))
+        note.invoices = this.db
+          .prepare(
+            'SELECT id,point,number,environment,state FROM fiscal_invoices WHERE source_id=? ORDER BY rowid DESC',
+          )
+          .all(row.sale_id) as NonNullable<DeliveryNote['invoices']>;
+      const documents = this.db.prepare(saleCommercialOrigins).all(row.sale_id) as Omit<
+        RelatedDocument,
+        'lines'
+      >[];
+      const lines = this.db.prepare(
+        'SELECT product_name name,unit,quantity_base quantity,unit_price_cents price FROM commercial_lines WHERE document_id=? ORDER BY position',
+      );
+      note.relatedDocuments = documents.map((document) => ({
+        ...document,
+        lines: lines.all(document.id) as RelatedDocument['lines'],
+      }));
+    } else if (row.purchase_id) {
+      const orders = this.db
+        .prepare(
+          `SELECT DISTINCT o.id,o.number,o.created_at_utc createdAt,q.reference quote
+        FROM purchase_items i JOIN replenishment_order_lines l ON l.id=i.replenishment_order_line_id
+        JOIN replenishment_orders o ON o.id=l.order_id LEFT JOIN supplier_quotations q ON q.order_id=o.id
+        WHERE i.purchase_id=? ORDER BY o.number DESC`,
+        )
+        .all(row.purchase_id) as {
+        id: string;
+        number: number;
+        createdAt: string;
+        quote: string | null;
+      }[];
+      const lines = this.db.prepare(
+        'SELECT name,unit,ordered_base quantity,CASE WHEN ? THEN estimated_cost_cents END price FROM replenishment_order_lines WHERE order_id=? ORDER BY name,id',
+      );
+      note.relatedDocuments = orders.flatMap((order) => {
+        const document = {
+          id: order.id,
+          createdAt: order.createdAt,
+          orderReference: null,
+          lines: lines.all(
+            Number(actor.role !== 'SUPERVISOR'),
+            order.id,
+          ) as RelatedDocument['lines'],
+        };
+        const related: RelatedDocument[] = [
+          { ...document, kind: 'PED', reference: String(order.number) },
+        ];
+        if (order.quote) related.push({ ...document, kind: 'COT', reference: order.quote });
+        return related;
+      });
+    }
+    return note;
   }
   list(raw: z.input<typeof DeliveryNoteListSchema>, actor: User) {
     const input = DeliveryNoteListSchema.parse(raw);
@@ -139,8 +271,33 @@ export class DeliveryNoteService {
         (actor.role !== 'SUPERVISOR' || this.features.isEnabled(deliveryNoteFeatures[k])),
     );
     if (!kinds.length) return { items: [], total: 0 };
-    const where = `n.kind IN (${kinds.map(() => '?').join(',')})${input.status ? ' AND n.status=?' : ''}`;
-    const args = [...kinds, ...(input.status ? [input.status] : [])];
+    if(input.status==='INTERNAL'){
+      this.allowed('SALE',actor,true);
+      const kind=input.kind==='PURCHASE'?'REE':'REM';
+      const rows=this.db.prepare(`SELECT n.id, count(*) OVER () total FROM internal_notes i
+        JOIN delivery_notes n ON n.sale_id=i.sale_id
+        WHERE i.kind=? AND n.number=(SELECT min(number) FROM delivery_notes WHERE sale_id=i.sale_id)
+        AND instr(lower(i.kind||' interno '||i.number||' '||i.source_name||' '||i.seller_name||' PED '||i.order_id||' '||json_extract(n.snapshot_json,'$.recipient')),lower(?))>0
+        ORDER BY i.number DESC LIMIT ? OFFSET ?`).all(kind,input.search??'',input.limit,input.offset) as {id:string;total:number}[];
+      return {items:rows.map(r=>this.detail(r.id,actor)),total:rows[0]?.total??0};
+    }
+    let where = `n.kind IN (${kinds.map(() => '?').join(',')})`;
+    const args: string[] = [...kinds];
+    const liveSale = " AND EXISTS (SELECT 1 FROM sales WHERE id=n.sale_id AND status='COMPLETED')";
+    if (input.status === 'TO_CONFIRM') {
+      where += " AND n.status='ISSUED'" + liveSale;
+    } else if (input.status === 'TO_INVOICE' || input.status === 'INVOICED') {
+      where += " AND n.status<>'CANCELLED'" + liveSale;
+      where += input.status === 'TO_INVOICE' ? " AND NOT " : " AND ";
+      where += "EXISTS (SELECT 1 FROM fiscal_invoices f WHERE f.source_id=n.sale_id AND f.environment='produccion' AND f.state='AUTORIZADA' AND f.type NOT IN (3,8,13))";
+    } else if (input.status) {
+      where += ' AND n.status=?';
+      args.push(input.status);
+    }
+    if (input.search) {
+      where += ` AND instr(lower((CASE n.kind WHEN 'PURCHASE' THEN 'REE ' ELSE 'REM ' END) || n.number || ' ' || json_extract(n.snapshot_json,'$.recipient') || ' ' || coalesce(json_extract(n.snapshot_json,'$.reference'),'')),lower(?))>0`;
+      args.push(input.search);
+    }
     const total = (
       this.db.prepare(`SELECT count(*) n FROM delivery_notes n WHERE ${where}`).get(...args) as {
         n: number;
@@ -195,62 +352,16 @@ export class DeliveryNoteService {
           'VALIDATION',
           'La venta tiene devoluciones. Revisá la entrega antes de emitir un remito.',
         );
-      let origin: string;
-      let destination = input.address || input.recipient;
-      let items: DeliveryNoteSnapshot['items'];
-      if (input.kind === 'SALE') {
-        items = this.db
-          .prepare(
-            'SELECT id sourceItemId,product_id productId,sku,name,unit,quantity_base quantityBase FROM sale_order_items WHERE sale_id=? ORDER BY position',
-          )
-          .all(input.sourceId) as typeof items;
-        origin =
-          (
-            this.db
-              .prepare(
-                'SELECT l.name FROM locations l JOIN sale_orders s ON s.location_id=l.id WHERE s.id=?',
-              )
-              .get(input.sourceId) as { name: string } | undefined
-          )?.name ?? 'Ubicación principal';
-      } else if (input.kind === 'PURCHASE') {
-        items = this.db
-          .prepare(
-            'SELECT id sourceItemId,product_id productId,sku,name,unit,quantity_base quantityBase FROM purchase_items WHERE purchase_id=? ORDER BY position',
-          )
-          .all(input.sourceId) as typeof items;
-        origin = (
-          this.db
-            .prepare('SELECT supplier_name name FROM purchases WHERE id=?')
-            .get(input.sourceId) as { name: string }
-        ).name;
-        const locations = this.db
-          .prepare(
-            "SELECT DISTINCT l.name FROM stock_movements m JOIN locations l ON l.id=m.location_id WHERE m.purchase_id=? AND m.kind='RECEIPT'",
-          )
-          .all(input.sourceId) as { name: string }[];
-        destination = locations.map((l) => l.name).join(', ') || 'Recepción registrada';
-      } else {
-        items = this.db
-          .prepare(
-            'SELECT id sourceItemId,product_id productId,sku,product_name name,unit,dispatched_base quantityBase FROM stock_transfer_items WHERE transfer_id=? ORDER BY product_name,id',
-          )
-          .all(input.sourceId) as typeof items;
-        const location = this.db
-          .prepare(
-            'SELECT f.name origin,t.name destination FROM stock_transfers s JOIN locations f ON f.id=s.from_location_id JOIN locations t ON t.id=s.to_location_id WHERE s.id=?',
-          )
-          .get(input.sourceId) as { origin: string; destination: string };
-        origin = location.origin;
-        destination = location.destination;
-      }
-      if (!items.length) throw new DomainError('VALIDATION', 'El documento no tiene artículos.');
+      const { origin, destination, items } = this.goods(input);
       const businessName = (
         this.db.prepare('SELECT business_name name FROM business_settings WHERE id=1').get() as {
           name: string;
         }
       ).name;
       const snapshot: DeliveryNoteSnapshot = {
-        businessName,
+        businessName: input.kind==='SALE' && this.features.isEnabled('BUSINESS_UNITS')
+          ? (this.db.prepare('SELECT business_unit_name name FROM sales WHERE id=?').get(input.sourceId) as {name:string}).name
+          : businessName,
         sourceNumber: source.number,
         sourceDate: source.date,
         sourceStatus: source.status,

@@ -3,7 +3,7 @@ import type { FeatureKey } from '../../../shared/features';
 export const featureGroups: { title: string; keys: FeatureKey[] }[] = [
   {
     title: 'Ventas',
-    keys: ['RECEIPTS', 'RETURNS', 'PROMOTIONS', 'PRODUCT_LABELS', 'PREPARED_ORDERS'],
+    keys: ['RETURNS', 'PROMOTIONS', 'PRODUCT_LABELS'],
   },
   {
     title: 'Venta por encargo',
@@ -36,7 +36,8 @@ export const featureGroups: { title: string; keys: FeatureKey[] }[] = [
   },
   {
     title: 'Administración',
-    keys: ['BUSINESS_UNITS', 'OPENING_IMPORTS', 'MANUAL_TREASURY', 'PERIOD_LOCKS', 'EXPENSES'],
+    keys: ['BUSINESS_UNITS', 'OPENING_IMPORTS', 'PERIOD_LOCKS'],
   },
+  { title: 'Cobranzas', keys: ['RECEIPTS', 'PREPARED_ORDERS', 'MANUAL_TREASURY', 'EXPENSES'] },
   { title: 'Análisis y seguimiento', keys: ['MONTHLY_DASHBOARD', 'COSTS_MARGIN', 'NOTIFICATIONS'] },
 ];

@@ -1,5 +1,7 @@
 # Perla Negra POS
 
+[Parte I · Referencia técnica de arquitectura, SQLite y API](docs/tecnica/README.md)
+
 Sistema de ventas y stock para Perla Negra, pescados y mariscos, con backend web centralizado.
 API, base de datos, roles, stock, ventas, cierres y backups cifrados implementados.
 [Contrato web, seguridad, despliegue y recuperación](docs/backend-web.md).
@@ -42,9 +44,16 @@ Después del primer arranque, usá **Start** y **Stop** en `el-bocha-perla-1` de
 
 [Instalación, Docker, comandos y empaquetado](docs/entorno-desarrollo.md).
 
+## Estructura del proyecto
+
+- [Código de la aplicación](src/) y [scripts de desarrollo](scripts/).
+- [Pruebas](tests/) y [configuraciones por circuito de Playwright](tests/playwright/). `npm run test:web` ejecuta la batería web principal.
+- [Documentación](docs/), [especificaciones](specs/) y [recursos de referencia](resources/).
+- [PDF comerciales](output/pdf/) y [generadores de documentos](docs/comercial/).
+
 ## Documentación
 
-- [Documentación integral del sistema — manual, arquitectura, reglas, base de datos, API, seguridad y operación (octubre 2026)](docs/documentacion/README.md)
+- [Documentación integral del sistema — manual, arquitectura, reglas, base de datos, API, seguridad y operación (diciembre 2026)](docs/documentacion/README.md)
 - [Leer toda la documentación en HTML](docs/documentacion/DOCUMENTACION-COMPLETA.html)
 - [Plan e índice de specs](docs/plan-desarrollo.md)
 - [Arquitectura propuesta](docs/arquitectura.md)

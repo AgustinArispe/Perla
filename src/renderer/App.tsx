@@ -2,7 +2,9 @@ import { lotIdFromLink } from './features/stock/lot-links';
 import { PageHeading, WorkspaceTabs } from './components/PageHeader';
 import { PerlaLoading } from './components/PerlaLoading';
 import './features/settings/business-units.css';
-import { navigationGroups } from './navigation';
+import { documentEntries, homeAreas } from './document-navigation';
+import { SupplierQuotations } from './features/purchases/SupplierQuotations';
+import { FiscalPanel } from './features/fiscal/FiscalPanel';
 import { resolveNavigation } from './navigation-policy';
 import { StructuredActivityPanel } from './features/control/StructuredActivityPanel';
 import { controlValue } from './features/control/client';
@@ -50,10 +52,12 @@ import { ControlExportHost } from './components/ControlExportHost';
 import type { FeatureStatus } from '../shared/features';
 import { webValue } from './web-client';
 import { SupplierList } from './features/purchases/SupplierList';
+import { ExpenseRegister } from './features/expenses/ExpenseRegister';
 import { PurchaseWorkspace } from './features/purchases/PurchaseWorkspace';
 import { PromotionPage } from './features/promotions/PromotionPage';
 import { NotificationBell } from './features/notifications/NotificationBell';
 import type { BusinessNotification } from '../shared/notifications';
+import {CollectionsPage} from './features/accounts/CollectionsPage';
 import { CustomerPage } from './features/customers/CustomerPage';
 import { LocationsPage } from './features/locations/LocationsPage';
 
@@ -69,6 +73,7 @@ const sections = [
   ['stock', 'Controles'],
   ['clock', 'Agenda'],
   ['cash', 'Fondos'],
+  ['cash', 'Gastos'],
   ['chart', 'Resumen semanal'],
   ['cash', 'Caja'],
   ['box', 'Productos'],
@@ -77,6 +82,7 @@ const sections = [
   ['users', 'Proveedores'],
   ['arrow', 'Ubicaciones'],
   ['users', 'Clientes'],
+  ['payments','Cobranzas'],
   ['tag', 'Promociones'],
   ['history', 'Histórico'],
   ['cash', 'Comprobantes'],
@@ -211,6 +217,7 @@ function Workspace({
   const [collapsed, setCollapsed] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [preferenceOpen, setPreferenceOpen] = useState(false);
+  const [invoiceSale, setInvoiceSale] = useState<{id:string;number:number}|null>(null);
   const [activeArea, setActiveArea] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -270,13 +277,13 @@ function Workspace({
     leaveGuard.current = guard;
   }, []);
   const scrollPositions = useRef<Partial<Record<Section, number>>>({});
-  async function navigate(title: typeof section): Promise<boolean> {
+  async function navigate(title: typeof section, area = ''): Promise<boolean> {
     try {
       await leaveGuard.current?.();
       setSessionError('');
       scrollPositions.current[section] = window.scrollY;
       setSection(title);
-      setActiveArea('');
+      setActiveArea(area);
       requestAnimationFrame(() =>
         window.scrollTo({ top: scrollPositions.current[title] ?? 0, behavior: 'instant' }),
       );
@@ -328,13 +335,16 @@ function Workspace({
       !features.data!.enabled.DELIVERY_NOTES_INTERNAL,
     refetchInterval: 30000,
   });
+  const planCode = features.data?.plan?.code;
+  const documentPurchases = planCode === 'NACAR' || planCode === 'DORADA' || (planCode === 'LEGACY' && Boolean(features.data?.enabled.REPLENISHMENT));
+  const allowOrderCreation = planCode === 'LEGACY' && Boolean(features.data?.enabled.PREPARED_ORDERS) && !features.data?.enabled.CUSTOMER_ORDERS;
   const preparedOrderHistory = useQuery({
     queryKey: ['prepared-order-history'],
     queryFn: () => api().preparedOrders.list({ limit: 1 }).then(unwrap),
     enabled:
       user.role !== 'CONSULTANT' &&
       Boolean(features.data) &&
-      !features.data!.enabled.PREPARED_ORDERS,
+      !allowOrderCreation,
     refetchInterval: 30000,
   });
   async function reconnect() {
@@ -371,6 +381,7 @@ function Workspace({
                 'Compras',
                 'Proveedores',
                 'Clientes',
+                'Cobranzas',
                 'Ubicaciones',
                 'Remitos',
                 'Órdenes',
@@ -383,6 +394,7 @@ function Workspace({
             : true,
     )
     .filter(([, title]) => {
+      if (title === 'Gastos') return !desktop && Boolean(features.data?.enabled.EXPENSES);
       if (title === 'Fondos')
         return Boolean(features.data && (user.role === 'OWNER' || user.role === 'ADMIN') &&
           (features.data.enabled.MANUAL_TREASURY || features.data.features.some(
@@ -390,7 +402,7 @@ function Workspace({
           )));
       if (!features.data) return true;
       if (title === 'Órdenes')
-        return features.data.enabled.PREPARED_ORDERS || Boolean(preparedOrderHistory.data?.total);
+        return allowOrderCreation || Boolean(preparedOrderHistory.data?.total);
       if (title === 'Reposición')
         return (
           features.data.enabled.REPLENISHMENT ||
@@ -416,7 +428,7 @@ function Workspace({
           features.data.enabled.SUPPLIERS_PURCHASES ||
           (section === 'Compras' && purchaseInitialView === 'history')
         );
-      if (title === 'Clientes') return features.data.enabled.CUSTOMERS;
+      if (title === 'Clientes' || title==='Cobranzas') return features.data.enabled.CUSTOMERS;
       if (title === 'Ubicaciones')
         return (
           features.data.enabled.LOCATIONS_TRANSFERS ||
@@ -437,12 +449,13 @@ function Workspace({
       return true;
     });
   const permitted = new Set<string>(visibleSections.map(([, title]) => title));
-  const visibleNavigation = resolveNavigation(permitted, {
+  const authorizedEntries = resolveNavigation(permitted, {
     features: features.data?.enabled,
     consultant: user.role === 'CONSULTANT',
     desktop,
     seller: user.role === 'SELLER',
   });
+  const visibleNavigation = documentEntries(authorizedEntries, Boolean(features.data?.enabled.PURCHASE_INVOICING), !desktop && ['OWNER','ADMIN'].includes(user.role) && Boolean(features.data?.plan && features.data.plan.code !== 'NEGRA'), { documentPurchases, orderArchive: !allowOrderCreation });
   const effectiveArea =
     activeArea ||
     (section === 'Compras'
@@ -465,8 +478,8 @@ function Workspace({
     ([target, label]) => target === section && (!effectiveArea || label === effectiveArea),
   );
   async function openArea(target: Section, label: string) {
-    if (!(await navigate(target))) return;
-    setActiveArea(label);
+    if (!(await navigate(target, label))) return;
+    setInvoiceSale(null);
     if (target === 'Compras') setPurchaseInitialView(label === 'Historial' ? 'history' : 'receive');
     if (target === 'Controles')
       setControlTarget({
@@ -489,7 +502,7 @@ function Workspace({
           <button
             key={label}
             className={target === currentSection && currentArea?.[1] === label ? 'active' : ''}
-            onClick={() => void openArea(target, label)}
+            onClick={() => void openArea(target as Section, label)}
           >
             {label}
           </button>
@@ -549,7 +562,7 @@ function Workspace({
               />
             </div>
           )}
-          {navigationGroups.map((group) => {
+          {homeAreas.map(([group]) => {
             const entries = visibleNavigation.filter((entry) => entry.group === group);
             if (!entries.length) return null;
             return (
@@ -560,7 +573,7 @@ function Workspace({
                 onCompactOpen={() => setCollapsed(false)}
                 activeTitle={
                   currentNavigation?.group === group
-                    ? currentArea && currentArea[1] !== currentNavigation.title
+                    ? currentNavigation.areas.length > 1 && currentArea && currentArea[1] !== currentNavigation.title
                       ? `${currentNavigation.title} · ${currentArea[1]}`
                       : currentNavigation.title
                     : undefined
@@ -648,7 +661,7 @@ function Workspace({
                 size={18}
               />
             )}
-            {currentNavigation?.title ?? currentSection}
+            {currentNavigation?.code ? 'Perla · ' + currentNavigation.group : currentNavigation?.title ?? currentSection}
           </span>
           <div className="topbar-actions">
             {user.role !== 'SELLER' &&
@@ -720,6 +733,12 @@ function Workspace({
                     },
                   } : {})}
                 />
+              ) : currentNavigation && activeArea === 'COT proveedor' ? (
+                <SupplierQuotations onOpenOrder={(id) => {
+                  void openArea('Reposición', 'Pedidos a proveedores').then(() => setControlTarget({ action: 'order', id }));
+                }} />
+              ) : currentNavigation && ['FAV','Emisor fiscal'].includes(activeArea) ? (
+                <FiscalPanel initialSale={invoiceSale} key={activeArea + businessUnits.data?.current.id + (invoiceSale?.id ?? '')} setup={activeArea === 'Emisor fiscal'} />
               ) : currentSection === 'Reposición' ? (
                 <ReplenishmentPanel
                   embedded
@@ -793,14 +812,15 @@ function Workspace({
                 ) : (
                   <PurchaseWorkspace
                     embedded
+                    directFromHistory={documentPurchases}
                     {...(permitted.has('Reposición')
                       ? {
                           onOpenSupplierOrders: () =>
                             void openArea('Reposición', 'Pedidos a proveedores'),
                         }
                       : {})}
-                    key={purchaseInitialView}
-                    initialView={purchaseInitialView}
+                    key={activeArea + purchaseInitialView}
+                    initialView={activeArea === 'Facturas recibidas' ? 'invoices' : purchaseInitialView}
                     historyOnly={!features.data?.enabled.SUPPLIERS_PURCHASES}
                     lotsEnabled={Boolean(features.data?.enabled.LOTS)}
                     accountsEnabled={Boolean(features.data?.enabled.SUPPLIER_ACCOUNTS)}
@@ -833,6 +853,8 @@ function Workspace({
                 )
               ) : currentSection === 'Usuarios' ? (
                 <UserList currentRole={user.role} />
+              ) : currentSection === 'Cobranzas' ? (
+                <CollectionsPage/>
               ) : currentSection === 'Clientes' ? (
                 user.role === 'CONSULTANT' ? (
                   <ConsultantReadOnly key="customers" area="customers" />
@@ -858,14 +880,16 @@ function Workspace({
                 <PromotionPage />
               ) : currentSection === 'Histórico' ? (
                 <>
-                  {(activeArea === 'Presupuestos' || activeArea === 'Pedidos de clientes') && user.role !== 'SELLER' &&
+                  {['Presupuestos','ORC','Pedidos de clientes'].includes(activeArea) && user.role !== 'SELLER' &&
                     user.role !== 'CONSULTANT' &&
                     (features.data?.enabled.QUOTATIONS ||
                       features.data?.enabled.CUSTOMER_ORDERS) && (
                       <Suspense fallback={<PerlaLoading />}>
-                        <PageHeader title={activeArea === 'Pedidos de clientes' ? 'Pedidos de clientes' : 'Presupuestos'} context={activeArea === 'Pedidos de clientes' ? 'Reservá, prepará y entregá los pedidos de tus clientes.' : 'Prepará propuestas y continuá con un pedido cuando se acepten.'} />
                         <CommercialOrdersPanel
-                          initialKind={activeArea === 'Pedidos de clientes' ? 'ORDER' : 'QUOTE'}
+                          onOpenOrc={()=>setActiveArea('ORC')}
+                          {...(visibleNavigation.some(entry=>entry.code==='FAV')?{onInvoice:(id:string,number:number)=>{void openArea('Histórico','FAV').then(()=>setInvoiceSale({id,number}))}}:{})}
+                          customerOrder={activeArea === 'ORC'}
+                          initialKind={activeArea === 'Presupuestos' ? 'QUOTE' : 'ORDER'}
                           onKindChange={(kind) => setActiveArea(kind === 'QUOTE' ? 'Presupuestos' : 'Pedidos de clientes')}
                           quotationsEnabled={Boolean(features.data?.enabled.QUOTATIONS)}
                           ordersEnabled={Boolean(features.data?.enabled.CUSTOMER_ORDERS)}
@@ -883,7 +907,7 @@ function Workspace({
                         />
                       </Suspense>
                     )}
-                  {activeArea !== 'Presupuestos' && activeArea !== 'Pedidos de clientes' && <SalesList
+                  {!['Presupuestos','ORC','Pedidos de clientes'].includes(activeArea) && <SalesList
                     userId={user.id}
                     {...(resultsDay
                       ? {
@@ -899,9 +923,12 @@ function Workspace({
                   />}
                 </>
               ) : currentSection === 'Órdenes' && features.data ? (
-                <PreparedOrdersPage enabled={features.data.enabled.PREPARED_ORDERS} user={user} />
+                <PreparedOrdersPage enabled={allowOrderCreation} user={user} />
               ) : currentSection === 'Remitos' && features.data ? (
-                <DeliveryNotesPage enabled={features.data.enabled} />
+                <DeliveryNotesPage key={activeArea}
+                    onOrders={features.data.enabled.CUSTOMER_ORDERS && features.data.enabled.PARTIAL_DELIVERIES && !['SELLER','CONSULTANT'].includes(user.role)
+                      ? () => { void openArea('Histórico', 'Pedidos de clientes'); } : undefined} enabled={features.data.enabled}
+                    scope={activeArea === 'Remitos de entrada' ? 'PURCHASE' : activeArea === 'Remitos de salida' ? 'SALE' : undefined} />
               ) : currentSection === 'Comprobantes' ? (
                 <ReceiptQueue />
               ) : currentSection === 'Resumen mensual' ? (
@@ -931,6 +958,8 @@ function Workspace({
                       }
                     : {})}
                 />
+              ) : currentSection === 'Gastos' ? (
+                <ExpenseRegister locationsEnabled={Boolean(features.data?.enabled.LOCATIONS_TRANSFERS)} />
               ) : currentSection === 'Fondos' ? (
                 <Suspense fallback={<PerlaLoading size="panel" label="Cargando fondos…" />}>
                   <FundsWorkspace enabled={Boolean(features.data?.enabled.MANUAL_TREASURY)} expensesEnabled={Boolean(features.data?.enabled.EXPENSES)} />
@@ -983,7 +1012,8 @@ function Workspace({
               ) : desktop ? (
                 <Checkout
                   user={user}
-                  preparedOrdersEnabled={Boolean(features.data?.enabled.PREPARED_ORDERS)}
+                  preparedOrdersEnabled={allowOrderCreation}
+                  checkPendingOrders={Boolean(preparedOrderHistory.data?.total)}
                   receiptsEnabled={Boolean(features.data?.enabled.RECEIPTS)}
                   registerLeaveGuard={registerLeaveGuard}
                   customersEnabled={Boolean(features.data?.enabled.CUSTOMERS)}
@@ -996,8 +1026,12 @@ function Workspace({
                   }}
                 >
                   <Checkout
+                    {...(visibleNavigation.some(entry=>entry.code==='FAV') ? {onInvoice:(id:string,number:number)=>{
+                      void openArea('Histórico','FAV').then(()=>setInvoiceSale({id,number}));
+                    }} : {})}
                     user={user}
-                    preparedOrdersEnabled={Boolean(features.data?.enabled.PREPARED_ORDERS)}
+                    preparedOrdersEnabled={allowOrderCreation}
+                  checkPendingOrders={Boolean(preparedOrderHistory.data?.total)}
                     receiptsEnabled={Boolean(features.data?.enabled.RECEIPTS)}
                     registerLeaveGuard={registerLeaveGuard}
                     customersEnabled={Boolean(features.data?.enabled.CUSTOMERS)}

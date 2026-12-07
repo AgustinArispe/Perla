@@ -624,6 +624,7 @@ export async function createServer(
     const input = query(r);
     return {
       ...input,
+      ...(Object.hasOwn(input, 'offset') ? { offset: Number(input.offset) } : {}),
       ...(Object.hasOwn(input, 'number') ? { number: Number(input.number) } : {}),
     };
   });
@@ -651,6 +652,7 @@ export async function createServer(
   route('GET', '/api/v1/customers/:id/account', 'customerAccounts.detail', (r) => ({
     customerId: params(r).id,
   }));
+  route('POST','/api/v1/customer-collections/list','customerAccounts.register');
   route('POST', '/api/v1/customer-collections', 'customerAccounts.collect');
   route('GET', '/api/v1/locations/inventory', 'locations.inventory', query);
   route('GET', '/api/v1/locations', 'locations.list', () => ({}));
@@ -728,6 +730,7 @@ export async function createServer(
   route('GET', '/api/v1/commercial-orders/:id', 'commercialOrders.detail', (r) => ({
     id: params(r).id,
   }));
+  route('POST', '/api/v1/commercial-orders/sources','commercialOrders.sources');
   route('POST', '/api/v1/commercial-orders/confirm', 'commercialOrders.confirm');
   route('POST', '/api/v1/commercial-orders/reduce-line', 'commercialOrders.reduceLine');
   route('POST', '/api/v1/commercial-orders/cancel', 'commercialOrders.cancel');
@@ -806,6 +809,13 @@ export async function createServer(
   route('PUT', '/api/v1/expenses/categories', 'expenses.saveCategories');
   route('POST', '/api/v1/expenses/reverse', 'expenses.reverse');
   route('GET', '/api/v1/dashboard/comparison', 'dashboard.compare', query);
+  for (const action of ['view', 'lines', 'configure', 'test', 'draft', 'issue', 'pdf'])
+    route(
+      'POST',
+      '/api/v1/fiscal/' + action,
+      'fiscal.' + action,
+      (r) => (r.body as { input?: unknown })?.input ?? {},
+    );
   route('POST', '/api/v1/control', 'control.execute');
   route('POST', '/api/v1/import/xlsx/preview', 'internal.xlsxPrepared');
   route('POST', '/api/v1/openings/import/preview', 'internal.openingCsv');

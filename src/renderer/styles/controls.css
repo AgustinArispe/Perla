@@ -1,0 +1,355 @@
+:root {
+  --control-size: 3rem;
+  --control-radius: 7px;
+  --control-edge: #748c94;
+  --control-focus: #165967;
+  --control-text: #152f3a;
+}
+
+/* A composite field owns the border and focus of its input. */
+:root
+  body
+  :is(
+    select,
+    textarea,
+    .home-menu-search,
+    .search-field,
+    .money-field,
+    .quantity-field,
+    .entity-picker .entity-selection,
+    input:where(
+        :not([type]),
+        [type='text'],
+        [type='search'],
+        [type='email'],
+        [type='tel'],
+        [type='url'],
+        [type='password'],
+        [type='number'],
+        [type='date'],
+        [type='time'],
+        [type='month'],
+        [type='datetime-local']
+      ):not(
+        :where(
+          .home-menu-search input,
+          .search-field input,
+          .money-field input,
+          .quantity-field input,
+          .scanner-field input,
+          .purchase-scan input
+        )
+      )
+  ) {
+  box-sizing: border-box;
+  min-height: var(--control-size);
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--control-radius);
+  color: var(--control-text);
+  font-family: var(--font-body);
+  font-size: max(16px, 1rem);
+  font-weight: 600;
+  line-height: 1.4;
+  padding-inline: 12px;
+  box-shadow: none;
+
+  &:is(:focus, :focus-within) {
+    outline: 2px solid var(--control-focus);
+    outline-offset: -2px;
+    border-color: var(--control-focus);
+    box-shadow: none;
+  }
+  &:is(.invalid, [aria-invalid='true']) {
+    border-color: #ae3333;
+    --control-focus: #ae3333;
+  }
+  &:disabled {
+    background-color: #eef1f2;
+    color: #546770;
+    border-color: #abb9bd;
+  }
+  &:is(select):not([multiple]):not([size]) {
+    appearance: none;
+    padding-right: 38px;
+    background-image:
+      linear-gradient(45deg, transparent 48%, currentColor 50%, currentColor 72%, transparent 74%),
+      linear-gradient(135deg, transparent 26%, currentColor 28%, currentColor 50%, transparent 52%);
+    background-position:
+      right 20px center,
+      right 13px center;
+    background-size: 7px 7px;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+}
+:root body :is(.search-field, .money-field, .quantity-field) input {
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  min-width: 0;
+  font-size: max(16px, 1rem);
+  color: var(--control-text);
+}
+:root body :is(input, textarea)::placeholder {
+  color: #506570;
+  opacity: 1;
+  font-weight: 500;
+}
+:root
+  body
+  :is(
+    .field,
+    .filter-label,
+    .entity-picker-label,
+    .lookup-filters label,
+    .commercial-fields > label
+  ) {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  gap: 6px;
+}
+:root body .commercial-fields .entity-picker-label {
+  margin: 0;
+}
+:root body .auth-password-control input {
+  padding-right: 48px;
+}
+@media (forced-colors: active) {
+  :root body select:not([multiple]):not([size]) {
+    appearance: auto !important;
+    background-image: none !important;
+  }
+}
+
+.dialog.reason-dialog {
+  width: min(500px, 94vw);
+  padding: 0;
+  max-height: 90dvh;
+}
+.reason-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+.reason-context strong {
+  display: block;
+  font-size: 1.08rem;
+  overflow-wrap: anywhere;
+}
+.reason-context p {
+  margin: 5px 0 0;
+  color: #405962;
+  line-height: 1.5;
+}
+.reason-body .field {
+  margin: 0;
+}
+.reason-body textarea {
+  width: 100%;
+  padding-block: 10px;
+  resize: vertical;
+}
+.reason-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -10px;
+  color: #49616c;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.reason-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.reason-inline {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+  width: 100%;
+  padding: 16px;
+  margin-block: 12px;
+  border: 1px solid #dcc5bf;
+  border-radius: 10px;
+  background: #fcf8f6;
+}
+.reason-inline > label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  flex: 1 1 240px;
+  min-width: 0;
+  font-size: 1rem;
+}
+.reason-inline input {
+  width: 100%;
+}
+:is(.reason-body, .reason-inline) .button {
+  min-height: var(--control-size);
+  margin: 0;
+}
+:is(.reason-body, .reason-inline) .button.danger:not(:disabled) {
+  color: white;
+  background: #a1342d;
+  border-color: #a1342d;
+}
+:is(.reason-body, .reason-inline) .button.danger:not(:disabled):hover {
+  background: #842c27;
+}
+.button.destructive-trigger {
+  color: #972f28;
+  border: 1px solid #cc938b;
+  background: #fff;
+}
+.button.destructive-trigger:hover {
+  background: #fff2ef;
+}
+@media screen {
+  .delivery-note-dialog .dialog-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 24px;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 520px) {
+  .reason-body {
+    padding: 16px;
+  }
+  .reason-buttons button,
+  .reason-inline button,
+  .delivery-note-dialog .dialog-footer button {
+    flex: 1 1 130px;
+  }
+}
+
+/* A compound search field stays horizontal even inside stacked form labels. */
+:root body label.search-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+:root body label.search-field > svg {
+  flex-shrink: 0;
+}
+:root body label.search-field > input {
+  flex: 1 1 0;
+  padding-inline: 0;
+}
+.dialog > p.alert {
+  margin: 16px 24px;
+}
+.dialog > .delivery-note-filters {
+  padding: 20px 24px;
+}
+.dialog > .delivery-note-filters label {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.dialog .document-extra-options {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-subtle);
+}
+.dialog .document-extra-options summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 15px;
+}
+.dialog .document-extra-options summary::-webkit-details-marker {
+  display: none;
+}
+.dialog .document-extra-options summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.dialog .document-extra-options[open] summary::after {
+  transform: rotate(225deg);
+}
+.dialog .document-extra-fields {
+  padding: 4px 16px 16px;
+}
+dialog.dialog.document-editor-dialog {
+  width: min(680px, calc(100vw - 24px));
+  scroll-padding-block: 86px;
+}
+.document-editor-dialog .remito-hint {
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+}
+.document-editor-dialog .delivery-note-form {
+  margin: 20px 0 0;
+  gap: 18px;
+  align-items: start;
+}
+.document-editor-dialog .delivery-note-form :is(label:not(.search-field), .entity-picker-label) {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  min-width: 0;
+}
+.document-editor-dialog .entity-picker {
+  gap: 6px;
+  min-width: 0;
+}
+.document-editor-dialog .entity-selection {
+  overflow-wrap: anywhere;
+}
+.document-editor-dialog .dialog-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-wrap: wrap;
+}
+@media (min-width: 650px) {
+  .document-editor-dialog .delivery-note-form {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .document-editor-dialog .delivery-note-form > :nth-child(n + 3) {
+    grid-column: 1/-1;
+  }
+  .document-editor-dialog .document-extra-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .document-editor-dialog .document-extra-fields label:last-child {
+    grid-column: 1/-1;
+  }
+}
+.document-editor-dialog .entity-picker-label {
+  margin-bottom: 6px;
+}
+@media screen {
+  .dialog > form:has(> .dialog-body) > .dialog-footer {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .dialog > form > .dialog-body {
+    padding-inline: clamp(16px, 4vw, 24px);
+  }
+}

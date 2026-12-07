@@ -22,12 +22,14 @@ export const DeliveryNoteCreateSchema = z.strictObject({
   note: z.string().trim().max(1000).default(''),
 });
 export const DeliveryNoteListSchema = z.strictObject({
+  search: z.string().trim().max(120).optional(),
   kind: DeliveryNoteKindSchema.optional(),
-  status: z.enum(['ISSUED', 'DELIVERED', 'CANCELLED']).optional(),
+  status: z.enum(['ISSUED', 'DELIVERED', 'CANCELLED','TO_CONFIRM','TO_INVOICE','INVOICED','INTERNAL']).optional(),
   limit: z.number().int().min(1).max(100).default(30),
   offset: z.number().int().min(0).max(1000000).default(0),
 });
 export const DeliveryNoteSourcesSchema = z.strictObject({
+  offset: z.number().int().nonnegative().optional(),
   kind: DeliveryNoteKindSchema,
   number: z.number().int().positive().optional(),
 });
@@ -40,6 +42,7 @@ export const DeliveryNoteActionSchema = DeliveryNoteIdSchema.extend({
 export type DeliveryNoteCreate = z.infer<typeof DeliveryNoteCreateSchema>;
 export type DeliveryNoteAction = z.infer<typeof DeliveryNoteActionSchema>;
 export interface DeliveryNoteSource {
+  preview?: Pick<DeliveryNoteSnapshot, 'origin' | 'destination' | 'items'>;
   id: string;
   number: number;
   date: string;
@@ -58,6 +61,7 @@ export interface DeliveryNoteSnapshot {
   reference: string;
   note: string;
   items: {
+    lots?:{code:string;quantity:number}[];
     sourceItemId: string;
     productId: string;
     sku: string;
@@ -66,7 +70,18 @@ export interface DeliveryNoteSnapshot {
     quantityBase: number;
   }[];
 }
+export interface RelatedDocument {
+  id: string;
+  kind: 'COT' | 'ORC' | 'PED';
+  reference: string;
+  createdAt: string;
+  orderReference: string | null;
+  lines: { name: string; unit: 'UNIT' | 'KG'; quantity: number; price: number | null }[];
+}
 export interface DeliveryNote {
+  internal?:import('./order-sources').InternalNote[];
+  invoices?:{id:string;point:number;number:number|null;environment:string;state:string}[];
+  relatedDocuments?: RelatedDocument[];
   id: string;
   number: number;
   kind: DeliveryNoteKind;

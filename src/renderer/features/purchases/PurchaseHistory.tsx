@@ -1,3 +1,4 @@
+import { QuickFilters } from '../documents/QuickFilters';
 import { SavedViews } from '../../components/SavedViews';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { useRememberedState, scalarViewFilters } from '../../components/useRememberedState';
@@ -45,17 +46,13 @@ export function PurchaseHistory({ accountsEnabled = false }: { accountsEnabled?:
           <span>Hasta</span>
           <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
         </label>
-        <label className="field">
-          <span>Estado</span>
-          <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value as typeof status)}
-          >
-            <option value="ALL">Todas</option>
-            <option value="RECEIVED">Recibidas</option>
-            <option value="VOIDED">Anuladas</option>
-          </select>
-        </label>
+        <QuickFilters
+          value={status}
+          options={{ ALL: 'Todas', RECEIVED: 'Recibidas', VOIDED: 'Anuladas' }}
+          onChange={(v) => {
+            setStatus(v as typeof status);
+          }}
+        />
         <SavedViews
           module="purchases"
           filters={{ status, ...(fromDate ? { fromDate } : {}), ...(toDate ? { toDate } : {}) }}

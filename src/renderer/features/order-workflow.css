@@ -75,10 +75,10 @@
   border-radius: 10px;
 }
 .order-workflow-commercial {
-  padding: clamp(14px, 2vw, 24px);
+  min-width: 0;
 }
 .order-workflow-editor {
-  margin-block: 18px 24px;
+  margin-block: 0;
   padding: clamp(12px, 2vw, 20px);
   border-radius: 16px;
   background: var(--surface-subtle);
@@ -146,3 +146,45 @@
     justify-self: start;
   }
 }
+
+.order-workflow-commercial .order-workflow-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.order-workflow-commercial .order-workflow-detail {
+  margin-top: 20px;
+  padding: clamp(14px, 2vw, 24px);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px #17354012;
+  scroll-margin-block: 24px;
+}
+.order-workflow-line strong small {
+  display: block;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.order-workflow-fields > label input[type=date] {
+  min-height: 44px;
+  border: 1px solid #b6c5cd;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.order-workflow-fields .entity-selection {
+  padding: 3px 8px;
+  min-height: 44px;
+  background: white;
+}
+
+.allocation-dialog table {width:100%;border-collapse:collapse;margin:16px 0;font-variant-numeric:tabular-nums}
+.allocation-dialog th,.allocation-dialog td {padding:9px 8px;border-bottom:1px solid var(--line);text-align:right}
+.allocation-dialog th:first-child,.allocation-dialog td:first-child {text-align:left;overflow-wrap:anywhere}
+.allocation-dialog th {background:#eff3f2;color:#344e56;font-size:.86rem}
+.allocation-dialog td small {display:block;color:#516871}
+.allocation-dialog td input {width:clamp(54px,10vw,112px);min-height:40px;text-align:right}

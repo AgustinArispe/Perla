@@ -10,7 +10,7 @@ export const navigation = [
   { title: 'Caja', icon: 'cash', group: 'Ventas y caja', areas: [['Caja', 'Caja']] },
   {
     title: 'Órdenes para caja',
-    icon: 'stock',
+    icon: 'clipboard',
     group: 'Ventas y caja',
     areas: [['Órdenes', 'Órdenes para caja']],
   },
@@ -58,7 +58,7 @@ export const navigation = [
   },
   {
     title: 'Compras',
-    icon: 'stock',
+    icon: 'truck',
     group: 'Mercadería',
     areas: [
       ['Compras', 'Recibir'],
@@ -68,18 +68,20 @@ export const navigation = [
   },
   {
     title: 'Ubicaciones',
-    icon: 'arrow',
+    icon: 'location',
     group: 'Mercadería',
     areas: [['Ubicaciones', 'Ubicaciones']],
   },
-  { title: 'Clientes', icon: 'users', group: 'Gestión', areas: [['Clientes', 'Clientes']] },
+  {title:'Cobranzas',icon:'payments',group:'Ventas y caja',areas:[['Cobranzas','Cobranzas']]},
+  { title: 'Clientes', icon: 'contact', group: 'Gestión', areas: [['Clientes', 'Clientes']] },
   {
     title: 'Cobros y pagos',
-    icon: 'clock',
+    icon: 'payments',
     group: 'Gestión',
     areas: [['Agenda', 'Cobros y pagos']],
   },
-  { title: 'Fondos', icon: 'cash', group: 'Gestión', areas: [['Fondos', 'Fondos']] },
+  { title:'Gastos operativos', icon:'cash',group:'Gestión',areas:[['Gastos','Gastos operativos']] },
+  { title: 'Fondos', icon: 'wallet', group: 'Gestión', areas: [['Fondos', 'Fondos']] },
   { title: 'Promociones', icon: 'tag', group: 'Gestión', areas: [['Promociones', 'Promociones']] },
   {
     title: 'Resultados',
@@ -98,7 +100,7 @@ export const navigation = [
   },
   {
     title: 'Plan y agregados',
-    icon: 'settings',
+    icon: 'modules',
     group: 'Administración',
     areas: [['Configuración', 'Plan y agregados']],
   },

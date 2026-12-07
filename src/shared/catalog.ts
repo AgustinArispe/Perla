@@ -18,6 +18,7 @@ export const ProductInputSchema = z.strictObject({
   brand: z.string().trim().min(1).max(80).nullable().optional(),
   brandId: IdSchema.nullable().optional(),
   saleUnit: z.enum(['UNIT', 'KG']),
+  vatRateId: z.union([z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(8),z.literal(9)]).nullable().optional(),
   priceCents: z.number().int().min(1, 'El precio debe ser mayor a cero.').max(MAX_MONEY),
   active: z.boolean(),
   trackStock: z.boolean(),

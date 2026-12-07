@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PeriodLockService } from '../accounts/period-locks';
 import { linkSalePayment, refundSalePayment } from '../funds/link-sale-payment';
 import type Database from 'better-sqlite3';
-import { AdvanceService } from '../accounts/advances';
+
 import { recordPresentationSnapshot } from '../products/presentation-snapshot';
 import { PriceListService } from '../pricing/price-lists';
 import { BusinessUnitService } from '../business-units/service';
@@ -416,7 +416,6 @@ export class SalesService {
     actor: User,
     orderId: string,
     reservedLots?: ReadonlyMap<string, { lotId: string; quantityBase: number }[]>,
-    advance?: { paymentId: string; amountCents: number },
   ): SaleDetail {
     if (!this.db.inTransaction) throw new Error('La entrega requiere transacción activa.');
     const input = CheckoutSchema.parse(raw);
@@ -440,14 +439,13 @@ export class SalesService {
     }
     if (input.discount.type !== 'NONE')
       throw new DomainError('VALIDATION', 'El pedido utiliza el precio acordado.');
-    return this.completeInternal(raw, actor, prices, reservedLots, advance);
+    return this.completeInternal(raw, actor, prices, reservedLots);
   }
   private completeInternal(
     raw: CheckoutInput,
     actor?: User,
     agreedPrices?: ReadonlyMap<string, number>,
     reservedLots?: ReadonlyMap<string, { lotId: string; quantityBase: number }[]>,
-    advance?: { paymentId: string; amountCents: number },
   ): SaleDetail {
     const input = CheckoutSchema.parse(raw);
     const payloadHash = hash(input);
@@ -504,6 +502,7 @@ export class SalesService {
             'REVISION_CONFLICT',
             'Las promociones cambiaron. Revisá el nuevo total antes de cobrar.',
           );
+        if (agreedPrices) input.onAccountCents = totals.totalCents;
         if (input.onAccountCents > totals.totalCents)
           throw new DomainError('VALIDATION', 'El importe a cuenta supera el total de la venta.');
         if (input.onAccountCents > 0 && !input.customerId)
@@ -544,39 +543,10 @@ export class SalesService {
             unit.id,
             unit.name,
           );
-        if (advance) {
-          if (!actor || !input.customerId || advance.amountCents > input.onAccountCents)
-            throw new DomainError('VALIDATION', 'La seña supera el saldo o no tiene cliente.');
-          const payment = this.db
-            .prepare('SELECT party_id,direction FROM account_payments WHERE id=? AND is_advance=1')
-            .get(advance.paymentId) as { party_id: string; direction: string } | undefined;
-          if (
-            !payment ||
-            payment.party_id !== input.customerId ||
-            payment.direction !== 'IN' ||
-            new AdvanceService(this.db).available(advance.paymentId) < advance.amountCents
-          )
-            throw new DomainError(
-              'VALIDATION',
-              'La seña no corresponde al cliente o no tiene saldo suficiente.',
-            );
-        }
         if (input.onAccountCents > 0)
           this.customers!.recordSale(
             { id, customerId: customer!.id, amountCents: input.onAccountCents },
             this.isCustomerCreditEnabled(),
-            advance?.amountCents ?? 0,
-          );
-        if (advance && actor)
-          new AdvanceService(this.db).apply(
-            {
-              operationKey: randomUUID(),
-              paymentId: advance.paymentId,
-              targetKind: 'SALE',
-              targetId: id,
-              amountCents: advance.amountCents,
-            },
-            actor,
           );
         const saleItemIds = new Map<string, string>();
         for (const [i, line] of input.lines.entries()) {
@@ -814,6 +784,8 @@ export class SalesService {
         }
         const sale = this.detail(input.saleId);
         if (sale.status === 'VOIDED') return sale;
+        if (this.db.prepare("SELECT 1 FROM fiscal_invoices WHERE source_id=? AND environment='produccion' AND state IN ('PENDIENTE','AUTORIZADA')").get(sale.id))
+          throw new DomainError('VALIDATION','La venta tiene una autorización fiscal. Revisá su estado y registrá la devolución con una nota de crédito.');
         new PeriodLockService(this.db).assertOpen(sale.businessDate);
         const returns = this.db
           .prepare("SELECT COUNT(*) AS n FROM sale_returns WHERE sale_id=? AND status='CONFIRMED'")

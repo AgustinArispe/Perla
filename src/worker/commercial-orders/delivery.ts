@@ -1,3 +1,4 @@
+import { deliverySource } from './sources';
 import { createHash } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
@@ -9,7 +10,6 @@ import { DomainError } from '../../shared/errors';
 import { recordAudit } from '../auth/audit';
 import type { SalesService } from '../sales/service';
 import type { DeliveryNoteService } from '../delivery-notes/service';
-import { CashService } from '../operations/cash';
 
 const schema = CommercialDeliverySchema;
 type Input = z.input<typeof schema>;
@@ -54,19 +54,8 @@ export class CommercialDeliveryService {
             'IDEMPOTENCY_CONFLICT',
             'Ese identificador ya corresponde a otra venta.',
           );
-        let shift: ReturnType<CashService['requireOpen']> | undefined;
-        if (input.payments.some((payment) => payment.method === 'CASH')) {
-          if (!trustedTerminalId)
-            throw new DomainError('VALIDATION', 'Elegí una caja para cobrar en efectivo.');
-          shift = new CashService(this.db).requireOpen(trustedTerminalId, actor);
-          const location = this.db
-            .prepare(
-              'SELECT COALESCE((SELECT location_id FROM terminal_locations WHERE terminal_id=?),(SELECT id FROM locations WHERE is_default=1)) AS id',
-            )
-            .get(trustedTerminalId) as { id: string };
-          if (location.id !== input.locationId)
-            throw new DomainError('VALIDATION', 'La caja opera en otra ubicación.');
-        }
+        if (input.payments.length || input.onAccountCents || input.advance)
+          throw new DomainError('VALIDATION', 'Registrá el pago desde Cobranzas.');
         const order = this.db
           .prepare(
             "SELECT status,revision,customer_id FROM commercial_documents WHERE id=? AND kind='ORDER'",
@@ -77,6 +66,27 @@ export class CommercialDeliveryService {
           throw new DomainError('VALIDATION', 'El pedido no admite entregas.');
         if (order.revision !== input.expectedRevision)
           throw new DomainError('REVISION_CONFLICT', 'El pedido cambió.');
+        if (order.customer_id && input.customerId && input.customerId !== order.customer_id)
+          throw new DomainError('VALIDATION', 'El cliente difiere del pedido.');
+        if (!order.customer_id && input.customerId) {
+          const party = this.db
+            .prepare('SELECT id FROM customers WHERE id=? AND active=1')
+            .get(input.customerId);
+          if (!party) throw new DomainError('VALIDATION', 'Cliente inválido.');
+          this.db
+            .prepare('UPDATE commercial_documents SET customer_id=? WHERE id=?')
+            .run(input.customerId, input.orderId);
+          order.customer_id = input.customerId;
+        }
+        if (!order.customer_id)
+          throw new DomainError('VALIDATION', 'Elegí el cliente para Cobranzas.');
+        const origin = deliverySource(
+          this.db,
+          actor,
+          input.orderId,
+          input.locationId,
+          input.items.map((i) => i.lineId),
+        );
         const reservedLots = new Map<string, { lotId: string; quantityBase: number }[]>();
         const ids = JSON.stringify(input.items.map((item) => item.lineId));
         const orderLines = this.db
@@ -157,21 +167,20 @@ export class CommercialDeliveryService {
             checkoutKey: input.operationKey,
             lines,
             discount: { type: 'NONE' },
-            payments: input.payments,
-            onAccountCents: input.onAccountCents,
+            payments: [],
+            onAccountCents: 0,
             customerId: order.customer_id,
             locationId: input.locationId,
           },
           actor,
           input.orderId,
           reservedLots,
-          input.advance,
         );
         this.db
           .prepare(
             'UPDATE sales SET actor_user_id=?,actor_name=?,terminal_id=?,register_shift_id=? WHERE id=?',
           )
-          .run(actor.id, actor.name, shift?.terminalId ?? null, shift?.id ?? null, sale.id);
+          .run(actor.id, actor.name, null, null, sale.id);
         this.db
           .prepare('UPDATE stock_movements SET actor_user_id=?,actor_name=? WHERE sale_id=?')
           .run(actor.id, actor.name, sale.id);
@@ -180,13 +189,31 @@ export class CommercialDeliveryService {
           this.db
             .prepare('UPDATE sale_items SET commercial_line_id=? WHERE id=?')
             .run(item.lineId, item.id);
+        if (origin.source.id !== origin.seller.id) {
+          const insert = this.db.prepare(
+            `INSERT INTO internal_notes(kind,sale_id,order_id,source_unit_id,seller_id,source_name,seller_name,location_name) VALUES(?,?,?,?,?,?,?,?)`,
+          );
+          const kinds = origin.route === 'RDT' ? ['REM', 'REE', 'RDT'] : ['REM', 'REE'];
+          for (const kind of kinds) {
+            insert.run(
+              kind,
+              sale.id,
+              input.orderId,
+              origin.source.id,
+              origin.seller.id,
+              origin.source.name,
+              origin.seller.name,
+              origin.location.name,
+            );
+          }
+        }
         const note = this.notes.create(
           {
             kind: 'SALE',
             sourceId: sale.id,
             operationKey: input.operationKey,
             recipient: input.recipient,
-            address: '',
+            address: input.address ?? '',
             reference: '',
             note: '',
           },

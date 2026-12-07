@@ -1,3 +1,4 @@
+import { creditCustomer } from './fixtures/credit-customer';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,7 +42,7 @@ test('entregas concurrentes con stock finito y consultas simultáneas no sobreve
       "INSERT INTO business_features(feature_key,enabled,updated_at_utc,mode) VALUES('CUSTOMER_ORDERS',1,?,'ACTIVE') ON CONFLICT(feature_key) DO UPDATE SET enabled=1,mode='ACTIVE'",
     )
     .run(new Date().toISOString());
-  for (const feature of ['STOCK_RESERVATIONS', 'PARTIAL_DELIVERIES'])
+  for (const feature of ['CUSTOMERS','CUSTOMER_CREDIT','STOCK_RESERVATIONS', 'PARTIAL_DELIVERIES'])
     runtime.database
       .prepare(
         "INSERT INTO business_features(feature_key,enabled,updated_at_utc,mode) VALUES (?,1,?,'ACTIVE') ON CONFLICT(feature_key) DO UPDATE SET enabled=1,mode='ACTIVE'",
@@ -78,7 +79,7 @@ test('entregas concurrentes con stock finito y consultas simultáneas no sobreve
     const order = orders.createOrder(
       {
         operationKey: randomUUID(),
-        customerId: null,
+        customerId: creditCustomer(runtime.database),
         lines: [{ productId: product.id, quantityBase: 3, unitPriceCents: 100 }],
       },
       owner,
@@ -94,7 +95,7 @@ test('entregas concurrentes con stock finito y consultas simultáneas no sobreve
       locationId: '00000000-0000-4000-8000-000000000022',
       recipient: 'Cliente',
       items: [{ lineId: line.id, quantityBase: 3 }],
-      payments: [{ method: 'DEBIT', amountCents: 300 }],
+      payments: [],
     };
   });
   const app = await createServer(
@@ -230,7 +231,7 @@ test('presupuestos HTTP exige sesión y función habilitada, y permite listar en
       headers,
       payload: {
         operationKey: randomUUID(),
-        customerId: null,
+        customerId: creditCustomer(runtime.database),
         validUntil: '2099-12-31',
         lines: [{ productId: product.id, quantityBase: 2, unitPriceCents: 100 }],
       },
@@ -244,7 +245,7 @@ test('presupuestos HTTP exige sesión y función habilitada, y permite listar en
         "INSERT INTO business_features(feature_key,enabled,updated_at_utc,mode) VALUES('CUSTOMER_ORDERS',1,?,'ACTIVE')",
       )
       .run(new Date().toISOString());
-    for (const feature of ['STOCK_RESERVATIONS', 'PARTIAL_DELIVERIES'])
+    for (const feature of ['CUSTOMERS','CUSTOMER_CREDIT','STOCK_RESERVATIONS', 'PARTIAL_DELIVERIES'])
       runtime.database
         .prepare(
           "INSERT INTO business_features(feature_key,enabled,updated_at_utc,mode) VALUES (?,1,?,'ACTIVE') ON CONFLICT(feature_key) DO UPDATE SET enabled=1,mode='ACTIVE'",
@@ -270,7 +271,7 @@ test('presupuestos HTTP exige sesión y función habilitada, y permite listar en
       headers,
       payload: {
         operationKey: randomUUID(),
-        customerId: null,
+        customerId: creditCustomer(runtime.database),
         lines: [{ productId: product.id, quantityBase: 2, unitPriceCents: 80 }],
       },
     });
@@ -292,10 +293,7 @@ test('presupuestos HTTP exige sesión y función habilitada, y permite listar en
       locationId: '00000000-0000-4000-8000-000000000022',
       recipient: 'Cliente',
       items: [{ lineId: detail.json().value.lines[0].id, quantityBase: 1 }],
-      payments: [
-        { method: 'DEBIT', amountCents: 50 },
-        { method: 'TRANSFER', amountCents: 30 },
-      ],
+      payments: [],
     };
     const start = performance.now();
     const concurrent = await Promise.all(
@@ -329,10 +327,7 @@ test('presupuestos HTTP exige sesión y función habilitada, y permite listar en
       runtime.database
         .prepare('SELECT method,amount_cents FROM sale_order_payments ORDER BY method')
         .all(),
-    ).toEqual([
-      { method: 'DEBIT', amount_cents: 50 },
-      { method: 'TRANSFER', amount_cents: 30 },
-    ]);
+    ).toEqual([]);
   } finally {
     await app.close();
     await runtime.close();

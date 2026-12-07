@@ -157,28 +157,31 @@ export function SupplierReturnCreditsPanel({
           </span>
           {enabled && !item.reversed && (
             <>
-              <label>
-                Motivo de reversión
-                <input
-                  value={reason}
-                  onChange={(e) => {
-                    setReason(e.target.value);
-                    key.current = crypto.randomUUID();
-                  }}
-                />
-              </label>
-              <button
-                className="button secondary"
-                disabled={busy || reason.trim().length < 3}
-                onClick={() =>
-                  void execute('/supplier-returns/reverse-credit-application', {
-                    applicationId: item.id,
-                    reason: reason.trim(),
-                  })
-                }
-              >
-                Revertir imputación
-              </button>
+              <div className="reason-inline">
+                <label>
+                  Motivo de reversión
+                  <input
+                    value={reason}
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                      key.current = crypto.randomUUID();
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="button danger"
+                  disabled={busy || reason.trim().length < 3}
+                  onClick={() =>
+                    void execute('/supplier-returns/reverse-credit-application', {
+                      applicationId: item.id,
+                      reason: reason.trim(),
+                    })
+                  }
+                >
+                  Revertir imputación
+                </button>
+              </div>
             </>
           )}
         </article>

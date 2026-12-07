@@ -1,3 +1,9 @@
+import documentLists from './migrations/064_document_lists.sql?raw';
+import productVat from './migrations/063_product_vat.sql?raw';
+import orderSources from './migrations/062_order_sources.sql?raw';
+import collectionNumbers from './migrations/061_collection_numbers.sql?raw';
+import chainSql from './migrations/060_commercial_chain.sql?raw';
+import fiscalSql from './migrations/059_fiscal.sql?raw';
 import type Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import productsSql from './migrations/002_products.sql?raw';
@@ -123,6 +129,26 @@ export const MIGRATIONS: Migration[] = [
   { version: 54, sql: commercialPlans54 },
   { version: 55, sql: branchSupply55 },
   { version: 56, sql: purchaseObservations56 },
+  { version: 57, sql: `
+    ALTER TABLE commercial_documents ADD COLUMN customer_reference TEXT;
+    CREATE UNIQUE INDEX commercial_customer_reference
+      ON commercial_documents(customer_id, customer_reference COLLATE NOCASE)
+      WHERE customer_reference IS NOT NULL;
+  ` },
+  { version: 58, sql: `
+    CREATE TABLE supplier_quotations (
+      order_id TEXT PRIMARY KEY REFERENCES replenishment_orders(id),
+      supplier_id TEXT NOT NULL REFERENCES parties(id),
+      reference TEXT NOT NULL COLLATE NOCASE,
+      UNIQUE(supplier_id, reference)
+    ) STRICT;
+  ` },
+  { version: 59, sql: fiscalSql },
+  {version:60,sql:chainSql},
+  {version:61,sql:collectionNumbers},
+  {version:62,sql:orderSources},
+  {version:63,sql:productVat},
+  {version:64,sql:documentLists},
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
 const rawChecksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

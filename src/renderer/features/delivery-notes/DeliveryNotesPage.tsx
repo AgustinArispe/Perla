@@ -1,3 +1,7 @@
+import { QuickFilters } from '../documents/QuickFilters';
+import { ReasonDialog } from '../../components/ReasonDialog';
+import { EntityPicker } from '../../components/EntityPicker';
+import { DocumentLines } from '../documents/DocumentLines';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +15,7 @@ import {
 import { formatStock } from '../../../domain/inventory';
 import { api, unwrap, errorMessage } from '../../api';
 import { PerlaLoading } from '../../components/PerlaLoading';
-import { PageHeading } from '../../components/PageHeader';
+import { DocumentHeader } from '../documents/DocumentHeader';
 import { Dialog } from '../../components/Dialog';
 import './delivery-notes.css';
 
@@ -31,22 +35,45 @@ const date = (value: string) =>
     timeZone: 'America/Argentina/Buenos_Aires',
   }).format(new Date(value));
 
-export function DeliveryNotesPage({ enabled }: { enabled: FeatureFlags }) {
+export function DeliveryNotesPage({
+  enabled,
+  onOrders,
+  scope,
+}: {
+  enabled: FeatureFlags;
+  onOrders?: (() => void) | undefined;
+  scope?: DeliveryNoteKind | undefined;
+}) {
   const client = useQueryClient();
-  const [kind, setKind] = useState<DeliveryNoteKind | ''>('');
-  const [status, setStatus] = useState<DeliveryNote['status'] | ''>('');
+  const [kind, setKind] = useState<DeliveryNoteKind | ''>(scope ?? '');
+  const [status, setStatus] = useState<
+    DeliveryNote['status'] | 'TO_CONFIRM' | 'TO_INVOICE' | 'INVOICED' | 'INTERNAL' | ''
+  >('');
   const [offset, setOffset] = useState(0);
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const available = kinds.filter((k) => enabled[deliveryNoteFeatures[k]]);
+  const available = kinds.filter(
+    (k) => (!scope || k === scope) && enabled[deliveryNoteFeatures[k]],
+  );
+  const [search, setSearch] = useState('');
+  const filterKind = scope ?? kind;
+  const [previousKind, setPreviousKind] = useState(filterKind);
+  if (previousKind !== filterKind) {
+    setPreviousKind(filterKind);
+    setStatus('');
+    setOffset(0);
+  }
+  const internalKind = filterKind === 'PURCHASE' ? 'REE' : 'REM';
+  const code = scope === 'PURCHASE' ? 'REE' : 'REM';
   const list = useQuery({
-    queryKey: ['delivery-notes', kind, status, offset],
+    queryKey: ['delivery-notes', filterKind, search, status, offset],
     queryFn: () =>
       api()
         .deliveryNotes.list({
-          ...(kind ? { kind } : {}),
+          ...(filterKind ? { kind: filterKind } : {}),
           ...(status ? { status } : {}),
+          search,
           limit: 30,
           offset,
         })
@@ -60,11 +87,23 @@ export function DeliveryNotesPage({ enabled }: { enabled: FeatureFlags }) {
   }
   return (
     <div className="documents-workspace delivery-notes-workspace">
-      <PageHeading className="page-heading">
-        <div>
-          <h1>Remitos</h1>
-          <p>Entregas y recepciones vinculadas a tus operaciones.</p>
-        </div>
+      <DocumentHeader
+        code={code}
+        area={
+          scope === 'PURCHASE'
+            ? 'Compras a proveedores'
+            : scope === 'SALE'
+              ? 'Ventas a clientes'
+              : 'Logística'
+        }
+        title={
+          scope === 'PURCHASE'
+            ? 'Remitos de entrada'
+            : scope === 'SALE'
+              ? 'Remitos de salida'
+              : 'Remitos'
+        }
+      >
         <button
           className="button primary"
           disabled={!available.length}
@@ -75,66 +114,54 @@ export function DeliveryNotesPage({ enabled }: { enabled: FeatureFlags }) {
         >
           Nuevo remito
         </button>
-      </PageHeading>
+      </DocumentHeader>
       {!available.length && (
         <p className="alert">
           La emisión está desactivada. El historial sigue disponible para el jefe.
         </p>
       )}
-      <section className="document-guidance">
-        <strong>Un remito acompaña una operación registrada</strong>
-        <p>
-          Elegí una venta, compra o traslado. Emitir el documento no vuelve a mover mercadería ni
-          registra otro cobro.
-        </p>
-      </section>
-      <section className="catalog-card document-history">
-        <div className="document-section-heading">
-          <h2>Documentos emitidos</h2>
-          <span className="pill">{list.data?.total ?? 0} en esta consulta</span>
-        </div>
+      <section className="doc-register">
         <div className="delivery-note-filters">
-          <label>
-            Tipo
-            <select
-              value={kind}
-              onChange={(e) => {
-                setKind(e.target.value as typeof kind);
+          <label className="field">
+            Número, referencia o {scope === 'PURCHASE' ? 'proveedor' : 'destinatario'}
+            <input
+              type="search"
+              value={search}
+              maxLength={120}
+              onChange={(event) => {
+                setSearch(event.target.value);
                 setOffset(0);
               }}
-            >
-              <option value="">Todos</option>
-              {kinds.map((k) => (
-                <option key={k} value={k}>
-                  {deliveryNoteLabels[k]}
-                </option>
-              ))}
-            </select>
+            />
           </label>
-          <label>
-            Estado
-            <select
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value as typeof status);
-                setOffset(0);
-              }}
-            >
-              <option value="">Todos</option>
-              {Object.entries(statuses).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!scope && (
+            <label>
+              Tipo
+              <select
+                disabled={Boolean(scope)}
+                value={kind}
+                onChange={(e) => {
+                  setKind(e.target.value as typeof kind);
+                  setOffset(0);
+                }}
+              >
+                <option value="">Todos</option>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>
+                    {deliveryNoteLabels[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button className="button secondary" onClick={() => void refresh()}>
             Actualizar
           </button>
-          {(kind || status) && (
+          {((!scope && kind) || status || search) && (
             <button
               className="button quiet"
               onClick={() => {
+                setSearch('');
                 setKind('');
                 setStatus('');
                 setOffset(0);
@@ -144,6 +171,38 @@ export function DeliveryNotesPage({ enabled }: { enabled: FeatureFlags }) {
             </button>
           )}
         </div>
+        <QuickFilters
+          value={status}
+          options={
+            filterKind === 'SALE'
+              ? {
+                  '': 'Todos',
+                  TO_CONFIRM: 'Por confirmar',
+                  DELIVERED: 'Entrega confirmada',
+                  TO_INVOICE: 'Por facturar',
+                  INVOICED: 'Facturados',
+                  INTERNAL: 'Entre empresas',
+                  CANCELLED: 'Anulados',
+                }
+              : filterKind
+                ? {
+                    '': 'Todos',
+                    ISSUED: 'Emitidos',
+                    CANCELLED: 'Anulados',
+                    ...(filterKind === 'PURCHASE' ? { INTERNAL: 'Entre empresas' } : {}),
+                  }
+                : {
+                    '': 'Todos',
+                    ISSUED: 'Emitidos',
+                    DELIVERED: 'Entrega confirmada',
+                    CANCELLED: 'Anulados',
+                  }
+          }
+          onChange={(v) => {
+            setStatus(v as typeof status);
+            setOffset(0);
+          }}
+        />
         {(list.isError || error) && (
           <p className="alert error" role="alert">
             {error || errorMessage(list.error)}
@@ -152,35 +211,67 @@ export function DeliveryNotesPage({ enabled }: { enabled: FeatureFlags }) {
         {list.isPending ? (
           <PerlaLoading size="panel" label="Cargando remitos…" />
         ) : !list.data?.items.length && !list.isError ? (
-          <div className="document-empty-state">
-            <h2>No hay remitos para estos filtros</h2>
-            <p>Emití un remito a partir de una venta, compra o traslado registrado.</p>
-            {available.length > 0 && (
-              <button className="button secondary" onClick={() => setCreating(true)}>
-                Emitir desde una operación
-              </button>
-            )}
-          </div>
+          <p className="register-empty">
+            {' '}
+            {status || search ? 'Sin coincidencias.' : 'Todavía no hay remitos registrados.'}
+          </p>
         ) : null}
-        {list.data?.items.map((note) => (
-          <div className="document-list-row" key={note.id}>
-            <div>
-              <strong>
-                Remito N.º {note.number} · {deliveryNoteLabels[note.kind]}
-              </strong>
-              <small>
-                {note.snapshot.recipient} · {date(note.createdAt)}
-              </small>
-              <small>{sourceStatuses[note.sourceStatus] ?? note.sourceStatus}</small>
-            </div>
-            <span className={`document-status document-status-${note.status.toLowerCase()}`}>
-              {statuses[note.status]}
-            </span>
-            <button className="button secondary" onClick={() => setSelected(note.id)}>
-              Ver e imprimir
-            </button>
+        {!!list.data?.items.length && (
+          <div className="register-grid">
+            <table>
+              <thead>
+                <tr>
+                  <th>Documento</th>
+                  <th>Fecha</th>
+                  <th>{scope === 'PURCHASE' ? 'Proveedor' : 'Destinatario'}</th>
+                  <th>Estado</th>
+                  <th aria-label="Acciones" />
+                </tr>
+              </thead>
+              <tbody>
+                {list.data.items.map((note) => (
+                  <tr key={note.id}>
+                    <td>
+                      <strong>
+                        {status === 'INTERNAL'
+                          ? internalKind +
+                            ' interno ' +
+                            note.internal?.find((i) => i.kind === internalKind)?.number
+                          : (note.kind === 'PURCHASE' ? 'REE' : 'REM') + ' ' + note.number}
+                      </strong>
+                      {!scope && <small>{deliveryNoteLabels[note.kind]}</small>}
+                    </td>
+                    <td>{date(note.createdAt)}</td>
+                    <td>
+                      {status === 'INTERNAL'
+                        ? note.internal?.[0]?.source + ' → ' + note.internal?.[0]?.seller
+                        : note.snapshot.recipient}
+                    </td>
+                    <td>
+                      <span
+                        className={`document-status document-status-${note.status.toLowerCase()}`}
+                      >
+                        {status === 'INTERNAL'
+                          ? note.sourceStatus === 'VOIDED'
+                            ? 'Revertido'
+                            : 'Emitido'
+                          : statuses[note.status]}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        className="button secondary small"
+                        onClick={() => setSelected(note.id)}
+                      >
+                        Ver e imprimir
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
+        )}
         {Boolean(list.data?.total) && (
           <div className="delivery-note-filters">
             <button
@@ -205,6 +296,7 @@ export function DeliveryNotesPage({ enabled }: { enabled: FeatureFlags }) {
       </section>
       {creating && (
         <CreateNote
+          onOrders={onOrders}
           available={available}
           onClose={() => setCreating(false)}
           onCreated={(note) => {
@@ -216,6 +308,7 @@ export function DeliveryNotesPage({ enabled }: { enabled: FeatureFlags }) {
       )}
       {selected && (
         <NoteDetail
+          initial={status === 'INTERNAL' ? internalKind : ''}
           id={selected}
           onClose={() => {
             setSelected(null);
@@ -228,17 +321,24 @@ export function DeliveryNotesPage({ enabled }: { enabled: FeatureFlags }) {
 }
 
 function CreateNote({
+  onOrders,
   available,
   onClose,
   onCreated,
 }: {
+  onOrders?: (() => void) | undefined;
   available: DeliveryNoteKind[];
   onClose: () => void;
   onCreated: (note: DeliveryNote) => void;
 }) {
   const [kind, setKind] = useState<DeliveryNoteKind>(available[0]!);
-  const [number, setNumber] = useState('');
-  const [sourceId, setSourceId] = useState('');
+  const [origin, setOrigin] = useState<{
+    id: string;
+    number: number;
+    name: string;
+    recipient: string;
+  } | null>(null);
+  const sourceId = origin?.id ?? '';
   const [recipient, setRecipient] = useState('');
   const [address, setAddress] = useState('');
   const [reference, setReference] = useState('');
@@ -247,16 +347,32 @@ function CreateNote({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [uncertain, setUncertain] = useState(false);
-  const sources = useQuery({
-    queryKey: ['delivery-note-sources', kind, number],
-    queryFn: () =>
-      api()
-        .deliveryNotes.sources({ kind, ...(Number(number) > 0 ? { number: Number(number) } : {}) })
-        .then(unwrap),
+  const preview = useQuery({
+    queryKey: ['remito-preview', kind, sourceId],
+    enabled: !!origin && !busy && !uncertain,
+    retry: false,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+    queryFn: async () => {
+      const rows = unwrap(await api().deliveryNotes.sources({ kind, number: origin!.number }));
+      const goods = rows.find((r) => r.id === sourceId)?.preview;
+      if (!goods)
+        throw new Error('La operación ya no está disponible. Revisá el historial o elegí otra.');
+      return goods;
+    },
   });
+  const ready =
+    uncertain ||
+    (preview.isSuccess && !preview.isFetching && recipient.trim().length >= 2 && !!sourceId);
+  function resetDelivery() {
+    setAddress('');
+    setNote('');
+    setReference('');
+    setError('');
+  }
   async function create(event: React.FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !ready) return;
     setBusy(true);
     setError('');
     try {
@@ -291,118 +407,193 @@ function CreateNote({
       wide
     >
       <form onSubmit={(e) => void create(e)}>
-        <p className="document-guidance">
-          Documenta todos los artículos del origen seleccionado. El movimiento de mercadería ya
-          pertenece a esa operación.
-        </p>
-        {error && (
-          <p className="alert error" role="alert">
-            {error}
-          </p>
-        )}
-        {uncertain && (
-          <p className="alert">
-            Podés reintentar con estos mismos datos. Si cerrás, revisá el historial antes de emitir
-            otro.
-          </p>
-        )}
-        <fieldset disabled={busy || uncertain} className="delivery-note-form">
-          <label>
-            Tipo
-            <select
-              value={kind}
-              onChange={(e) => {
-                setKind(e.target.value as DeliveryNoteKind);
-                setSourceId('');
-                setRecipient('');
-              }}
-            >
-              {available.map((k) => (
-                <option key={k} value={k}>
-                  {deliveryNoteLabels[k]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Buscar número de origen
-            <input
-              type="number"
-              min="1"
-              value={number}
-              onChange={(e) => {
-                setNumber(e.target.value);
-                setSourceId('');
-              }}
-              placeholder="Últimos 30 documentos"
-            />
-          </label>
-          <label>
-            Documento de origen
-            <select
-              required
-              value={sourceId}
-              onChange={(e) => {
-                setSourceId(e.target.value);
-                setRecipient(sources.data?.find((s) => s.id === e.target.value)?.recipient ?? '');
-              }}
-            >
-              <option value="">Elegí una operación</option>
-              {sources.data?.map((s) => (
-                <option key={s.id} value={s.id}>
-                  N.º {s.number} · {s.recipient} · {date(s.date)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {sources.isPending && <PerlaLoading size="compact" label="Buscando documentos…" />}
-          {sources.isError && <p className="alert error">{errorMessage(sources.error)}</p>}
-          {!sources.isPending && !sources.isError && !sources.data?.length && (
-            <p>
-              No hay documentos disponibles. Los que ya tienen remito se consultan en el historial.
+        <div className="dialog-body">
+          {error && (
+            <p className="alert error" role="alert">
+              {error}
             </p>
           )}
-          <label>
-            {kind === 'PURCHASE' ? 'Proveedor / entregado por' : 'Destinatario'}
-            <input
-              required
-              minLength={2}
-              maxLength={160}
-              value={recipient}
-              onChange={(e) => setRecipient(e.target.value)}
+          {uncertain && (
+            <p className="alert">
+              Podés reintentar con estos mismos datos. Si cerrás, revisá el historial antes de
+              emitir otro.
+            </p>
+          )}
+          <fieldset disabled={busy || uncertain} className="delivery-note-form">
+            {available.length > 1 && (
+              <label>
+                Tipo
+                <select
+                  value={kind}
+                  onChange={(e) => {
+                    setKind(e.target.value as DeliveryNoteKind);
+                    resetDelivery();
+                    setOrigin(null);
+                    setRecipient('');
+                  }}
+                >
+                  {available.map((k) => (
+                    <option key={k} value={k}>
+                      {deliveryNoteLabels[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <EntityPicker
+              key={kind}
+              label={
+                kind === 'SALE'
+                  ? 'Venta a remitir'
+                  : kind === 'PURCHASE'
+                    ? 'Compra recibida'
+                    : 'Traslado a documentar'
+              }
+              value={origin}
+              queryKey={'note-origin-' + kind}
+              local
+              documents
+              load={async () => {
+                const rows: import('../../../shared/delivery-notes').DeliveryNoteSource[] = [];
+                for (;;) {
+                  const batch = unwrap(
+                    await api().deliveryNotes.sources({ kind, offset: rows.length }),
+                  );
+                  rows.push(...batch);
+                  if (batch.length < 30)
+                    return rows.map((r) => ({
+                      ...r,
+                      section: date(r.date).split(' ')[0],
+                      name: r.number + ' · ' + r.recipient + ' · ' + date(r.date),
+                    }));
+                }
+              }}
+              onChange={(r) => {
+                if (r?.id !== origin?.id) resetDelivery();
+                setOrigin(r);
+                setRecipient(r?.recipient ?? '');
+              }}
             />
-          </label>
-          <details className="document-extra-options">
-            <summary>Dirección y datos adicionales (opcional)</summary>
-            <div className="document-extra-fields">
-              <label>
-                Dirección de entrega / recepción
-                <input
-                  maxLength={300}
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                />
-              </label>
-              <label>
-                {kind === 'PURCHASE' ? 'Número de remito del proveedor' : 'Referencia externa'}
-                <input
-                  maxLength={80}
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                />
-              </label>
-              <label>
-                Observaciones
-                <textarea maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-              </label>
-            </div>
-          </details>
-        </fieldset>
+
+            {!origin && (
+              <p className="remito-hint">
+                Elegí una operación sin remito para revisar sus artículos. Se incluyen todas las
+                cantidades, sin modificar el stock.
+              </p>
+            )}
+            {!origin && kind === 'SALE' && onOrders && (
+              <div className="remito-route">
+                <span>¿Vas a entregar parte de un pedido?</span>
+                <button type="button" className="button secondary" onClick={onOrders}>
+                  Ir a pedidos de clientes
+                </button>
+              </div>
+            )}
+            {origin && preview.isPending && <p role="status">Cargando mercadería…</p>}
+            {origin && preview.isError && (
+              <div role="alert">
+                {errorMessage(preview.error)}{' '}
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => void preview.refetch()}
+                >
+                  Reintentar
+                </button>
+              </div>
+            )}
+            {origin && preview.data && (
+              <>
+                <section className="remito-goods" aria-label="Mercadería">
+                  <p>
+                    {kind === 'PURCHASE' ? 'Recibido en' : 'Sale de'}{' '}
+                    <strong>
+                      {kind === 'PURCHASE' ? preview.data.destination : preview.data.origin}
+                    </strong>
+                    {kind === 'TRANSFER' && <> → {preview.data.destination}</>}
+                  </p>
+                  <div tabIndex={0}>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Artículo</th>
+                          <th>Cantidad</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {preview.data.items.map((item) => (
+                          <tr key={item.sourceItemId}>
+                            <td>
+                              <strong>{item.name}</strong>
+                              <small>{item.sku}</small>
+                            </td>
+                            <td>{formatStock(item.quantityBase, item.unit)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p>Se incluyen todos los artículos sin modificar el stock.</p>
+                </section>
+                <div className="remito-destination">
+                  <label>
+                    {kind === 'PURCHASE' ? 'Proveedor' : 'Destinatario'}
+                    <input
+                      required
+                      minLength={2}
+                      maxLength={160}
+                      placeholder="Nombre o razón social"
+                      value={recipient}
+                      onChange={(e) => setRecipient(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    {kind === 'PURCHASE' ? 'Dirección de recepción' : 'Dirección de entrega'}{' '}
+                    (opcional)
+                    <input
+                      maxLength={300}
+                      placeholder="Calle, número y localidad"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <details className="document-extra-options">
+                  <summary>
+                    {kind === 'PURCHASE'
+                      ? 'Remito del proveedor y observaciones'
+                      : 'Referencia y observaciones'}
+                  </summary>
+                  <div className="document-extra-fields">
+                    <label>
+                      {kind === 'PURCHASE'
+                        ? 'Número de remito del proveedor'
+                        : 'Referencia externa'}
+                      <input
+                        maxLength={80}
+                        value={reference}
+                        onChange={(e) => setReference(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Observaciones
+                      <textarea
+                        maxLength={1000}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                </details>
+              </>
+            )}
+          </fieldset>
+        </div>
         <div className="dialog-footer">
           <button type="button" className="button secondary" onClick={onClose} disabled={busy}>
             Cerrar
           </button>
-          <button className="button primary" disabled={busy || !sourceId || !recipient.trim()}>
+          <button className="button primary" disabled={busy || !ready}>
             {busy ? 'Emitiendo…' : uncertain ? 'Reintentar emisión' : 'Emitir remito'}
           </button>
         </div>
@@ -411,7 +602,16 @@ function CreateNote({
   );
 }
 
-function NoteDetail({ id, onClose }: { id: string; onClose: () => void }) {
+export function NoteDetail({
+  id,
+  onClose,
+  initial = '',
+}: {
+  id: string;
+  onClose: () => void;
+  initial?: string;
+}) {
+  const [documentKind, setDocumentKind] = useState(initial);
   const query = useQuery({
     queryKey: ['delivery-note', id],
     queryFn: () => api().deliveryNotes.detail(id).then(unwrap),
@@ -426,6 +626,7 @@ function NoteDetail({ id, onClose }: { id: string; onClose: () => void }) {
     Parameters<ReturnType<typeof api>['deliveryNotes']['deliver']>[0] | null
   >(null);
   const note = query.data;
+  const internal = note?.internal?.find((i) => i.kind === documentKind);
   async function confirm(event: React.FormEvent) {
     event.preventDefault();
     if (!note || !action || busy) return;
@@ -465,52 +666,141 @@ function NoteDetail({ id, onClose }: { id: string; onClose: () => void }) {
       className="receipt-dialog delivery-note-dialog"
     >
       {query.isPending && <PerlaLoading size="panel" label="Cargando remito…" />}
-      {(query.isError || error) && (
+      {(query.isError || (error && !action)) && (
         <p className="alert error no-print" role="alert">
           {error || errorMessage(query.error)}
         </p>
       )}
       {note && (
         <>
+          {Boolean(note.invoices?.length) && (
+            <section className="related-documents no-print">
+              <h3>Facturación de la entrega</h3>
+              {note.invoices?.map((f) => (
+                <p key={f.id}>
+                  FAV{' '}
+                  {f.number
+                    ? String(f.point).padStart(5, '0') + '-' + String(f.number).padStart(8, '0')
+                    : f.id.slice(0, 8).toUpperCase()}{' '}
+                  · {f.state} · {f.environment}
+                </p>
+              ))}
+            </section>
+          )}
+          {!!note.relatedDocuments?.length && (
+            <section className="related-documents no-print">
+              <h3>Documentos asociados</h3>
+              {note.relatedDocuments.map((doc) => (
+                <details key={doc.kind + doc.id}>
+                  <summary>
+                    {doc.kind === 'PED'
+                      ? 'Pedido'
+                      : doc.kind === 'ORC'
+                        ? 'Orden del cliente'
+                        : 'Cotización'}{' '}
+                    · {doc.kind} {doc.reference}
+                  </summary>
+                  <p>
+                    {date(doc.createdAt)}
+                    {doc.orderReference && ' · OC del cliente ' + doc.orderReference}
+                  </p>
+                  <DocumentLines
+                    purchase={note.kind === 'PURCHASE'}
+                    items={doc.lines.map((line, index) => ({ ...line, id: String(index) }))}
+                  />
+                </details>
+              ))}
+            </section>
+          )}
+          {note.internal && (
+            <div className="dialog-body no-print">
+              <QuickFilters
+                label="Documentos del pase"
+                value={documentKind}
+                options={{
+                  '': 'REM al cliente ' + note.number,
+                  ...Object.fromEntries(
+                    note.internal.map((i) => [
+                      i.kind,
+                      i.kind + (i.kind === 'RDT' ? ' ' : ' interno ') + i.number,
+                    ]),
+                  ),
+                }}
+                onChange={setDocumentKind}
+              />
+            </div>
+          )}
           <article className="receipt-preview receipt-a4 delivery-note-print">
-            <header>
-              <strong>{note.snapshot.businessName}</strong>
-              <span>
-                REMITO N.º {note.number} · {deliveryNoteLabels[note.kind]}
-              </span>
-              <span>DOCUMENTO INTERNO — NO VÁLIDO COMO FACTURA</span>
-            </header>
-            <p>
-              {date(note.createdAt)} · Emitido por {note.actorName}
-            </p>
-            <p>
-              <strong>{statuses[note.status]}</strong> ·{' '}
-              {sourceStatuses[note.sourceStatus] ?? note.sourceStatus}
-            </p>
-            <p>
-              Origen: {note.snapshot.origin}
-              <br />
-              Destino: {note.snapshot.destination}
-              <br />
-              {note.kind === 'PURCHASE' ? 'Proveedor' : 'Destinatario'}: {note.snapshot.recipient}
-              {note.snapshot.address && (
-                <>
+            {internal ? (
+              <>
+                <header>
+                  <strong>{internal.kind === 'REM' ? internal.source : internal.seller}</strong>
+                  <span>
+                    {internal.kind} interno N.º {internal.number}
+                  </span>
+                  <span>
+                    {internal.kind === 'RDT'
+                      ? internal.seller + ' → ' + internal.recipient
+                      : internal.source + ' → ' + internal.seller}
+                  </span>
+                </header>
+                <p>
+                  {date(internal.issued)} · {internal.operator} · {internal.location}
+                </p>
+                <p>
+                  PED {internal.orderId.slice(0, 8).toUpperCase()} · REM al cliente{' '}
+                  {internal.customerNote}
+                </p>
+                {note.sourceStatus === 'VOIDED' && <strong>Operación revertida</strong>}
+              </>
+            ) : (
+              <>
+                <header>
+                  <strong>{note.snapshot.businessName}</strong>
+                  <span>
+                    REMITO N.º {note.number} · {deliveryNoteLabels[note.kind]}
+                  </span>
+                  <span>DOCUMENTO INTERNO — NO VÁLIDO COMO FACTURA</span>
+                </header>
+                <p>
+                  {date(note.createdAt)} · Emitido por {note.actorName}
+                </p>
+                <p>
+                  <strong>{statuses[note.status]}</strong> ·{' '}
+                  {sourceStatuses[note.sourceStatus] ?? note.sourceStatus}
+                </p>
+                <p>
+                  Origen: {note.snapshot.origin}
+                  {note.snapshot.destination !== note.snapshot.recipient &&
+                    note.snapshot.destination !== note.snapshot.address && (
+                      <>
+                        <br />
+                        Destino: {note.snapshot.destination}
+                      </>
+                    )}
                   <br />
-                  Dirección: {note.snapshot.address}
-                </>
-              )}
-            </p>
-            <p>
-              Documento de origen N.º {note.snapshot.sourceNumber} ·{' '}
-              {date(note.snapshot.sourceDate)}
-              {note.snapshot.reference && (
-                <>
-                  <br />
-                  Referencia: {note.snapshot.reference}
-                </>
-              )}
-            </p>
-            {note.supersedesNumber && (
+                  {note.kind === 'PURCHASE' ? 'Proveedor' : 'Destinatario'}:{' '}
+                  {note.snapshot.recipient}
+                  {note.snapshot.address && (
+                    <>
+                      <br />
+                      Dirección: {note.snapshot.address}
+                    </>
+                  )}
+                </p>
+                <p>
+                  Documento de origen N.º {note.snapshot.sourceNumber} ·{' '}
+                  {date(note.snapshot.sourceDate)}
+                  {note.snapshot.reference && (
+                    <>
+                      <br />
+                      Referencia: {note.snapshot.reference}
+                    </>
+                  )}
+                </p>
+              </>
+            )}
+            {!internal && note.supersedesNumber && (
               <p>Reemplaza al remito anulado N.º {note.supersedesNumber}.</p>
             )}
             <table>
@@ -525,20 +815,27 @@ function NoteDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 {note.snapshot.items.map((item) => (
                   <tr key={item.sourceItemId}>
                     <td>{item.sku}</td>
-                    <td>{item.name}</td>
+                    <td>
+                      <strong>{item.name}</strong>
+                      {item.lots?.map((l) => (
+                        <div key={l.code}>
+                          Lote {l.code} · {formatStock(l.quantity, item.unit)}
+                        </div>
+                      ))}
+                    </td>
                     <td>{formatStock(item.quantityBase, item.unit)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {note.snapshot.note && <p>Observaciones: {note.snapshot.note}</p>}
-            {note.deliveredAt && (
+            {!internal && note.snapshot.note && <p>Observaciones: {note.snapshot.note}</p>}
+            {!internal && note.deliveredAt && (
               <p>
                 Entrega confirmada el {date(note.deliveredAt)} por {note.deliveredBy}.{' '}
                 {note.deliveryReason}
               </p>
             )}
-            {note.cancelledAt && (
+            {!internal && note.cancelledAt && (
               <p>
                 ANULADO el {date(note.cancelledAt)} por {note.cancelledBy}. Motivo:{' '}
                 {note.cancelReason}
@@ -550,49 +847,35 @@ function NoteDetail({ id, onClose }: { id: string; onClose: () => void }) {
               <small>Gestionado con Perla</small>
             </footer>
           </article>
-          <div className="no-print">
-            <p>
-              Este remito documenta la operación de origen. Su emisión o anulación no modifica
-              existencias, cobros ni saldos.
-            </p>
-            {note.kind !== 'SALE' && (
-              <p>
-                La recepción se registra y consulta en{' '}
-                {note.kind === 'TRANSFER' ? 'Ubicaciones y traslados' : 'Compras'}.
-              </p>
-            )}
-            {action && (
-              <form onSubmit={(e) => void confirm(e)}>
-                <p>
-                  {action === 'cancel'
-                    ? 'Se anula solamente el documento. Para revertir mercadería, usá la operación de origen.'
-                    : 'Indicá quién recibió y cualquier observación de la entrega.'}
-                </p>
-                <label>
-                  {action === 'cancel' ? 'Motivo de anulación' : 'Recibido por / constancia'}
-                  <input
-                    required
-                    minLength={3}
-                    maxLength={240}
-                    value={reason}
-                    disabled={busy || Boolean(retryInput)}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </label>
-                <button className="button primary" disabled={busy}>
-                  {busy ? 'Guardando…' : retryInput ? 'Reintentar confirmación' : 'Confirmar'}
-                </button>
-                <button
-                  type="button"
-                  className="button secondary"
-                  disabled={busy || Boolean(retryInput)}
-                  onClick={() => setAction(null)}
-                >
-                  Volver
-                </button>
-              </form>
-            )}
-          </div>
+          {action && (
+            <ReasonDialog
+              title={action === 'cancel' ? 'Anular remito' : 'Confirmar entrega'}
+              subject={'Remito N.º ' + note.number + ' · ' + note.snapshot.recipient}
+              description={
+                action === 'cancel'
+                  ? 'Se anula solo el remito. Para revertir el movimiento de stock, usá la operación de origen.'
+                  : 'Registrá quién recibió la mercadería y las observaciones de la entrega.'
+              }
+              label={action === 'cancel' ? 'Motivo de anulación' : 'Recibido por / constancia'}
+              confirmLabel={action === 'cancel' ? 'Anular remito' : 'Registrar entrega'}
+              destructive={action === 'cancel'}
+              reason={reason}
+              setReason={setReason}
+              error={error}
+              busy={busy}
+              retry={Boolean(retryInput)}
+              onConfirm={confirm}
+              onClose={() => {
+                if (retryInput) {
+                  onClose();
+                  return;
+                }
+                setAction(null);
+                setReason('');
+                setError('');
+              }}
+            />
+          )}
           <div className="dialog-footer no-print">
             <button className="button secondary" disabled={busy} onClick={onClose}>
               Cerrar
@@ -604,10 +887,10 @@ function NoteDetail({ id, onClose }: { id: string; onClose: () => void }) {
             >
               Imprimir / guardar PDF
             </button>
-            {!action && note.status !== 'CANCELLED' && (
+            {!internal && note.status !== 'CANCELLED' && (
               <>
                 <button
-                  className="button secondary"
+                  className="button destructive-trigger"
                   onClick={() => {
                     setError('');
                     setAction('cancel');

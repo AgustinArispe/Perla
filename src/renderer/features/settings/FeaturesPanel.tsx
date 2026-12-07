@@ -218,7 +218,7 @@ export function FeaturesPanel({
         {query.data &&
           featureGroups.map((group) => {
             const features = query.data.features
-              .filter((feature) => group.keys.includes(feature.key))
+              .filter((feature) => group.keys.includes(feature.key) && (feature.key !== 'PREPARED_ORDERS' || (query.data?.plan?.code === 'LEGACY' && !enabled?.CUSTOMER_ORDERS)))
               .filter((feature) =>
                 `${feature.name} ${feature.description} ${group.title}`
                   .toLocaleLowerCase()
@@ -343,8 +343,7 @@ export function FeaturesPanel({
               herramientas administrativas.
             </p>
             <p>
-              Las herramientas incluidas se activan según las necesidades del negocio. La
-              facturación fiscal no está disponible actualmente.
+              Las herramientas incluidas se activan según las necesidades del negocio. La emisión fiscal requiere configurar el emisor en ARCA.
             </p>
             <div className="dialog-actions">
               <button type="button" className="button secondary" onClick={() => setCompare(false)}>

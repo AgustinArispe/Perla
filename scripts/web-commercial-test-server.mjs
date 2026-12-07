@@ -37,6 +37,8 @@ db.prepare(
 ).run();
 const now = new Date().toISOString();
 for (const key of [
+  'BUSINESS_UNITS',
+  'CUSTOMER_CREDIT',
   'QUOTATIONS',
   'CUSTOMER_ORDERS',
   'CUSTOMER_ADVANCES',
@@ -52,8 +54,15 @@ db.prepare(
 db.exec(
   "INSERT INTO inventory_balances(product_id,quantity_base,revision) VALUES('00000000-0000-4000-8000-000000000099',10,1); INSERT INTO location_inventory_balances(location_id,product_id,quantity_base,revision) VALUES('00000000-0000-4000-8000-000000000022','00000000-0000-4000-8000-000000000099',10,1); UPDATE business_features SET enabled=1,mode='ACTIVE' WHERE feature_key='DELIVERY_NOTES_SALES'",
 );
+db.prepare(
+  "INSERT INTO products(id,sku,name,search_name,sale_unit,price_cents,active,track_stock,stock_initialized,min_stock_base,revision,created_at_utc,updated_at_utc) VALUES('00000000-0000-4000-8000-000000000098','P-REM','Caja de envío','caja de envio','UNIT',10000,1,1,1,0,1,?,?)",
+).run(now, now);
+db.exec(
+  "INSERT INTO inventory_balances(product_id,quantity_base,revision) VALUES('00000000-0000-4000-8000-000000000098',10,1); INSERT INTO location_inventory_balances(location_id,product_id,quantity_base,revision) VALUES('00000000-0000-4000-8000-000000000022','00000000-0000-4000-8000-000000000098',10,1)",
+);
 db.exec("UPDATE business_features SET enabled=1,mode='ACTIVE' WHERE feature_key='LOTS'");
 db.exec("UPDATE business_features SET enabled=1,mode='ACTIVE' WHERE feature_key='CUSTOMERS'");
+db.prepare("INSERT INTO parties(id,name,search_name,is_customer,credit_enabled,credit_limit_cents,created_at_utc,updated_at_utc) VALUES(?,?,?,1,1,10000000,?,?)").run('00000000-0000-4000-8000-000000000888','Cliente Cobranzas','cliente cobranzas',now,now);
 db.close();
 const server = spawn(process.execPath, ['dist/api/index.cjs'], {
   env,

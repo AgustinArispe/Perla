@@ -1,5 +1,7 @@
 # 07. API, permisos y seguridad
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
 [Volver al índice](README.md)
 
 ## 1. Superficie HTTP

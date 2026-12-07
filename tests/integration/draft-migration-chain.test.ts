@@ -1,3 +1,6 @@
+import { creditCustomer } from './fixtures/credit-customer';
+import { CustomerService } from '../../src/worker/customers/service';
+import { CashService } from '../../src/worker/operations/cash';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -196,7 +199,7 @@ test('compra, devolución y entrega reservada comparten stock con todos los mód
     const order = orders.createOrder(
       {
         operationKey: randomUUID(),
-        customerId: null,
+        customerId: creditCustomer(db),
         lines: [{ productId: product.id, quantityBase: 2, unitPriceCents: 200 }],
       },
       owner,
@@ -222,7 +225,7 @@ test('compra, devolución y entrega reservada comparten stock con todos los mód
       new DraftRepository(db),
       () => true,
       undefined,
-      () => true,
+      () => true, undefined, undefined, new CustomerService(db,new CashService(db)), () => true,
     );
     const delivery = new CommercialDeliveryService(db, sales, new DeliveryNoteService(db));
     const input = {
@@ -232,7 +235,7 @@ test('compra, devolución y entrega reservada comparten stock con todos los mód
       locationId,
       recipient: 'Cliente',
       items: [{ lineId: line, quantityBase: 1 }],
-      payments: [{ method: 'DEBIT' as const, amountCents: 200 }],
+      payments: [],
     };
     const delivered = delivery.deliver(input, owner);
     expect(delivery.deliver(input, owner).sale.id).toBe(delivered.sale.id);
@@ -252,7 +255,7 @@ test('las migraciones propuestas se aplican juntas sin violar integridad', () =>
   const db = openDatabase(':memory:');
   try {
     const versions = db.prepare('SELECT version FROM schema_migrations WHERE version >= 45 ORDER BY version').all();
-    expect(versions).toEqual([45, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56].map((version) => ({ version })));
+    expect(versions).toEqual([45, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64].map((version) => ({ version })));
     expect(db.pragma('foreign_key_check')).toEqual([]);
     expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
   } finally {

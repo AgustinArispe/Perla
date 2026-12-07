@@ -58,20 +58,44 @@ test('activa remitos, emite desde una venta, imprime y conserva historial al des
     });
     return { saleId: sale.id, saleNumber: sale.number };
   });
-  await openModule(page, 'Configuración');
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
-  await page.getByRole('switch', { name: 'Remitos a clientes', exact: true }).click();
-  await page.getByRole('button', { name: 'Aplicar cambios', exact: true }).click();
-  const confirmation = page.getByRole('dialog');
-  await confirmation.getByRole('button', { name: /Aplicar|Confirmar|Guardar/ }).click();
-  await expect(confirmation).not.toBeVisible();
-  await openModule(page, 'Remitos');
+  async function enableRemitos(enabled: boolean) {
+    await page.evaluate(async (value) => {
+      const session = (await (await fetch('/api/v1/auth/session')).json()).value;
+      const features = (await (await fetch('/api/v1/settings/features')).json()).value;
+      const result = await (
+        await fetch('/api/v1/settings/features', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json', 'x-csrf-token': session.csrfToken },
+          body: JSON.stringify({
+            expectedRevision: features.revision,
+            enabled: { DELIVERY_NOTES_SALES: value },
+          }),
+        })
+      ).json();
+      if (!result.ok) throw Error(result.error.message);
+    }, enabled);
+    await page.reload();
+  }
+  await enableRemitos(true);
+  await openModule(page, 'Remitos de salida');
   await page.getByRole('button', { name: 'Nuevo remito', exact: true }).click();
   const create = page.getByRole('dialog');
-  await create.getByLabel('Documento de origen').selectOption(seed.saleId);
+  await create.screenshot({ path: testInfo.outputPath('nuevo.png') });
+  await create.getByLabel('Venta a remitir').click();
+  await page
+    .getByRole('listbox')
+    .getByRole('option', { name: new RegExp('^' + seed.saleNumber + ' ·') })
+    .click();
   await create.getByLabel('Destinatario', { exact: true }).fill('Cliente de prueba');
-  await create.getByText('Dirección y datos adicionales (opcional)', { exact: true }).click();
-  await create.getByLabel('Dirección de entrega / recepción').fill('Puerto 123');
+  await expect(create.locator('.remito-goods tbody tr').first()).toBeVisible();
+  await create.screenshot({ path: testInfo.outputPath('productos.png') });
+  await create.getByText('Referencia y observaciones', { exact: true }).click();
+  const originalSize = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 760 });
+  await create.getByLabel('Dirección de entrega (opcional)').fill('Puerto 123');
+  expect(await create.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(create.getByRole('button', { name: 'Emitir remito' })).toBeInViewport();
+  await page.setViewportSize(originalSize);
   await create.getByRole('button', { name: 'Emitir remito', exact: true }).click();
   const detail = page.getByRole('dialog');
   await expect(detail.locator('.delivery-note-print')).toContainText('Cliente de prueba');
@@ -84,26 +108,37 @@ test('activa remitos, emite desde una venta, imprime y conserva historial al des
   await expect(detail.locator('.delivery-note-print')).toBeVisible();
   await page.pdf({ path: testInfo.outputPath('remito.pdf'), format: 'A4', printBackground: false });
   await page.emulateMedia({ media: 'screen' });
+  await detail.getByRole('button', { name: 'Anular documento' }).click();
+  const cancel = page.getByRole('dialog', { name: 'Anular remito' });
+  await expect(cancel.getByRole('button', { name: 'Anular remito' })).toBeDisabled();
+  await cancel.getByLabel('Motivo de anulación').fill('Error en el destinatario');
+  await expect(cancel.getByRole('button', { name: 'Anular remito' })).toBeEnabled();
+  await cancel.screenshot({ path: testInfo.outputPath('anular.png') });
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 760 });
+  for (const name of ['Volver', 'Anular remito']) {
+    await expect(cancel.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize(desktop);
+  await page.keyboard.press('Escape');
+  await expect(cancel).toHaveCount(0);
   await detail.getByRole('button', { name: 'Confirmar entrega', exact: true }).click();
   await detail.getByLabel('Recibido por / constancia').fill('Recibió Lucía');
-  await detail.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await detail.getByRole('button', { name: 'Registrar entrega', exact: true }).click();
   await expect(detail.locator('.delivery-note-print')).toContainText('Entrega confirmada');
   await detail
     .locator('.dialog-footer')
     .getByRole('button', { name: 'Cerrar', exact: true })
     .click();
-  await openModule(page, 'Configuración');
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
-  await page.getByRole('switch', { name: 'Remitos a clientes', exact: true }).click();
-  await page.getByRole('button', { name: 'Aplicar cambios', exact: true }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /Aplicar|Confirmar|Guardar/ })
-    .click();
-  await expect(page.getByRole('dialog')).not.toBeVisible();
-  await openModule(page, 'Remitos');
+  await enableRemitos(false);
+  await openModule(page, 'Remitos de salida');
   await expect(page.getByRole('button', { name: 'Nuevo remito', exact: true })).toBeDisabled();
-  await expect(page.locator('.document-list-row')).toContainText('Cliente de prueba');
+  await expect(page.getByRole('row').filter({ hasText: 'Cliente de prueba' })).toContainText(
+    'Cliente de prueba',
+  );
+  await page.getByRole('button', { name: 'Anulados', exact: true }).click();
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await expect(page.getByLabel('Tipo', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ver e imprimir', exact: true }).click();
   await expect(page.getByRole('dialog').locator('.delivery-note-print')).toContainText(
     'Recibió Lucía',

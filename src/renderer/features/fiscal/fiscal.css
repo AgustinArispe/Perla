@@ -1,0 +1,56 @@
+.fiscal-form fieldset {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.fiscal-form fieldset > button {
+  justify-self: start;
+}
+.fiscal-form fieldset .filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 16px;
+  align-items: end;
+}
+.fiscal-form legend {
+  font-weight: 700;
+  padding: 0 0 16px;
+}
+.fiscal-guide,
+.fiscal-review,
+.fiscal-summary {
+  background: #edf4f3;
+  color: #173741;
+  padding: 16px 20px;
+  border-radius: 10px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.fiscal-guide ol {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+.fiscal-review {
+  display: grid;
+  gap: 4px;
+  margin: 16px;
+}
+.fiscal-summary,
+.fiscal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fiscal-foot {
+  padding: 16px 20px;
+  border-top: 1px solid #d5dfdf;
+  justify-content: flex-end;
+  background: white;
+  position: sticky;
+  bottom: 0;
+}

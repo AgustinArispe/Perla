@@ -1,5 +1,7 @@
 # 05. Persistencia y modelo de datos
 
+> Edición histórica del 9 de octubre de 2026. Para operar con la versión actual consultá las [guías de diciembre](00-a-operacion.md).
+
 [Volver al índice](README.md)
 
 Actualización de esquema v31: quedan 84 tablas propias. Las decisiones y el

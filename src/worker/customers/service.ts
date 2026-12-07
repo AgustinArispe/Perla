@@ -551,17 +551,48 @@ export class CustomerService {
       })
       .immediate();
   }
+  register(input: { filter?:string | undefined; view: 'pending' | 'receipts'; query: string; offset: number }) {
+    const source =
+      input.view === 'receipts'
+        ? `
+      SELECT r.id,c.id customerId,c.name customer,r.business_date date,'REC '||printf('%08d',rn.number) document,r.amount_cents original,0 balance,null due
+      FROM customer_collections r JOIN collection_numbers rn ON rn.payment_id=r.id JOIN customers c ON c.id=r.customer_id
+      WHERE (? IS NULL OR r.method=?)
+    `
+        : `
+      SELECT s.id,c.id customerId,c.name customer,s.business_date date,
+        COALESCE(CASE WHEN f.number IS NOT NULL THEN 'FAV '||printf('%05d-%08d',f.point,f.number) END,'REM '||n.number,'Venta '||s.number) document,
+        s.debt_original_cents original,s.debt_balance_cents balance,s.due_on due
+      FROM sales s JOIN customers c ON c.id=s.debt_party_id
+      LEFT JOIN fiscal_invoices f ON f.source_id=s.id AND f.environment='produccion' AND f.state='AUTORIZADA' AND f.type NOT IN(3,8,13)
+      LEFT JOIN delivery_notes n ON n.sale_id=s.id AND n.status<>'CANCELLED'
+      WHERE s.debt_status='OPEN' AND s.debt_balance_cents>0
+        AND (? IS NULL OR CASE ?
+          WHEN 'OVERDUE' THEN s.due_on<date('now','-3 hours')
+          WHEN 'DUE' THEN s.due_on=date('now','-3 hours')
+          WHEN 'PARTIAL' THEN s.debt_balance_cents<s.debt_original_cents
+        END)
+    `;
+    return this.db
+      .prepare(
+        `SELECT * FROM (${source}) WHERE instr(lower(customer||' '||document),lower(?))>0 ORDER BY date DESC,id DESC LIMIT 51 OFFSET ?`,
+      )
+      .all(input.filter ?? null, input.filter ?? null, input.query, input.offset) as import('../../shared/customers').CollectionRow[];
+  }
   detail(customerId: string): CustomerAccount {
     const customer = this.get(customerId);
+    const hasDocs=(this.db.prepare("SELECT count(*) n FROM sqlite_master WHERE name IN ('fiscal_invoices','delivery_notes')").get() as {n:number}).n===2;
+    const documentLabel = hasDocs ? `COALESCE((SELECT 'FAV '||printf('%05d-%08d',point,number) FROM fiscal_invoices WHERE source_id=s.id AND environment='produccion' AND state='AUTORIZADA' AND type NOT IN(3,8,13)),(SELECT 'REM '||number FROM delivery_notes WHERE sale_id=s.id AND status<>'CANCELLED'),'Venta '||s.number)` : "'Venta '||s.number";
     const receivables = (
       this.db
         .prepare(
-          `SELECT r.sale_id,s.number,s.business_date,r.original_cents,r.balance_cents,r.status FROM customer_receivables r JOIN sale_orders s ON s.id=r.sale_id WHERE r.customer_id=? ORDER BY s.business_date,s.number`,
+          `SELECT ${documentLabel} document,r.sale_id,s.number,s.business_date,r.original_cents,r.balance_cents,r.status FROM customer_receivables r JOIN sale_orders s ON s.id=r.sale_id WHERE r.customer_id=? ORDER BY s.business_date,s.number`,
         )
         .all(customerId) as {
         sale_id: string;
         number: number;
         business_date: string;
+        document:string;
         original_cents: number;
         balance_cents: number;
         status: 'OPEN' | 'PAID' | 'VOIDED';
@@ -569,6 +600,7 @@ export class CustomerService {
     ).map((r) => ({
       saleId: r.sale_id,
       saleNumber: r.number,
+      document:r.document,
       businessDate: r.business_date,
       originalCents: r.original_cents,
       balanceCents: r.balance_cents,
@@ -624,6 +656,7 @@ export class CustomerService {
       credits,
     };
   }
+  private hasReceiptNumbers(){return Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE name='collection_numbers'").get())}
   private collection(id: string): CustomerCollection {
     const r = this.db
       .prepare(
@@ -651,6 +684,7 @@ export class CustomerService {
         .all(id) as { sale_id: string; number: number; amount_cents: number }[]
     ).map((a) => ({ saleId: a.sale_id, saleNumber: a.number, amountCents: a.amount_cents }));
     return {
+      ...(this.hasReceiptNumbers()? {number:(this.db.prepare('SELECT number FROM collection_numbers WHERE payment_id=?').get(id) as {number:number}).number}:{}),
       id: r.id,
       customerId: r.customer_id,
       businessDate: r.business_date,

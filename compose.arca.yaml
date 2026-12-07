@@ -1,0 +1,10 @@
+# Usar con compose.yaml para montar los certificados de la instalación.
+services:
+  perla:
+    volumes:
+      - type: bind
+        source: ${PERLA_ARCA_CERTS:?Indicá la carpeta externa con los certificados de ARCA}
+        target: /run/perla-arca
+        read_only: true
+        bind:
+          create_host_path: false

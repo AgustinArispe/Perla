@@ -1,12 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
-const sectionIcons = {
-  'Ventas y caja': 'cash',
-  Mercadería: 'box',
-  Gestión: 'chart',
-  Administración: 'settings',
-} as const;
+import { homeAreas } from '../document-navigation';
+const sectionIcons = Object.fromEntries(homeAreas);
 
 export function SidebarGroup({
   title,

@@ -1,0 +1,246 @@
+.document-lines {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.document-lines table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+}
+.document-lines :is(th, td) {
+  padding: 13px 15px;
+  text-align: right;
+  vertical-align: middle;
+  border: 0;
+}
+.document-lines th {
+  background: #edf2f1;
+  color: #405963;
+  font-size: 0.78rem;
+}
+.document-lines td {
+  font-size: 0.9rem;
+  white-space: nowrap;
+  border-top: 1px solid var(--line);
+}
+.document-lines :is(th, td):first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.document-lines td[data-label='Importe'] {
+  font-weight: 750;
+}
+.document-lines td small {
+  color: var(--ink-soft);
+  font-size: 0.77rem;
+}
+.document-lines .line-actions td {
+  padding-top: 0;
+  border: 0;
+}
+.document-lines summary {
+  color: #795822;
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 0.83rem;
+}
+.line-total {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 26px;
+  padding: 14px 16px;
+  background: #193945;
+  color: #fff;
+}
+.line-total span {
+  color: #f4d99f;
+  font-weight: 650;
+  font-size: 0.86rem;
+}
+.line-total strong {
+  font-size: 1.16rem;
+  color: inherit;
+}
+.doc-register .order-workflow-detail {
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.document-meta,
+.document-tools,
+.document-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.document-meta > div {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.document-meta small {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+.document-meta strong {
+  font-size: 1rem;
+}
+.document-meta h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.document-meta .order-workflow-status {
+  margin-left: auto;
+}
+.document-options {
+  align-items: end;
+  gap: 10px;
+}
+.document-options:empty,
+.document-tools:empty {
+  display: none;
+}
+.document-options .field {
+  width: min(100%, 22rem);
+}
+.document-tools {
+  gap: 8px;
+}
+.document-tools .button {
+  min-height: 36px;
+  font-size: 0.85rem;
+}
+.document-deliveries details {
+  padding: 8px 0;
+}
+.document-deliveries summary {
+  cursor: pointer;
+}
+@container (max-width:750px) {
+  .document-lines table:has(th:nth-child(6)) thead {
+    display: none;
+  }
+  .document-lines table:has(th:nth-child(6)) tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .document-lines table:has(th:nth-child(6)) td {
+    border: none;
+    padding: 6px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .document-lines table:has(th:nth-child(6)) td:first-child {
+    grid-column: 1/-1;
+  }
+  .document-lines table:has(th:nth-child(6)) td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+}
+@container (max-width:550px) {
+  .document-lines thead {
+    display: none;
+  }
+  .document-lines tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .document-lines td {
+    border: none;
+    padding: 6px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .document-lines td:first-child {
+    grid-column: 1/-1;
+  }
+  .document-lines td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+}
+.receipt-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 10px;
+  background: var(--surface-subtle);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.receipt-fields input,
+.document-lines select {
+  max-width: 100%;
+  min-width: 0;
+}
+.document-options > details > summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  padding: 8px 0;
+}
+.replenishment-workspace .document-lines {
+  margin: 14px 0;
+}
+@media screen {
+  .delivery-note-print table th {
+    background: #edf2f1;
+    color: #405963;
+  }
+  .delivery-note-print table td:first-child {
+    color: var(--ink-soft);
+  }
+  .delivery-note-print table :is(th, td):last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.receipt-fields {
+  align-items: end;
+  margin-top: 8px;
+}
+.receipt-fields label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.83rem;
+  font-weight: 650;
+  min-width: 0;
+}
+.receipt-fields :is(select, input) {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  font-size: 1rem;
+  background: white;
+  color: var(--ink);
+}
+.receipt-fields .button {
+  white-space: normal;
+}
+@container (max-width:470px) {
+  .receipt-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -338,3 +338,72 @@
     break-inside: avoid;
   }
 }
+.document-editor-dialog .delivery-note-form > :not(label, .entity-picker),
+.document-editor-dialog .delivery-note-form > .entity-picker:first-child {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.remito-route {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.remito-destination {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.remito-goods {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.remito-goods p {
+  padding: 10px 14px;
+  margin: 0;
+  background: var(--surface-subtle);
+  font-size: 14px;
+}
+.remito-goods > div {
+  max-height: 220px;
+  overflow: auto;
+}
+.remito-goods table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.remito-goods :is(th, td) {
+  text-align: left;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.remito-goods th {
+  position: sticky;
+  top: 0;
+  background: #193a45;
+  color: white;
+}
+.remito-goods :is(th, td):last-child {
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.remito-goods small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.document-editor-dialog .document-extra-fields > label {
+  grid-column: 1/-1;
+}
+.document-editor-dialog .delivery-note-form {
+  margin-top: 0;
+}

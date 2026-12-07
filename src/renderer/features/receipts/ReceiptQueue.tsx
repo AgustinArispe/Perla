@@ -1,3 +1,4 @@
+import { QuickFilters } from '../documents/QuickFilters';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { PageHeading } from '../../components/PageHeader';
 import { useState } from 'react';
@@ -9,9 +10,10 @@ import { ReceiptPrint } from './ReceiptPrint';
 
 export function ReceiptQueue() {
   const [selected, setSelected] = useState<SaleReceipt | null>(null);
+  const [status,setStatus]=useState("PENDING");
   const receipts = useQuery({
-    queryKey: ['receipt-queue'],
-    queryFn: async () => unwrap(await api().receipts.list({ status: 'PENDING' })),
+    queryKey: ['receipt-queue',status],
+    queryFn: async () => unwrap(await api().receipts.list(status ? {status:status as SaleReceipt['status']} : {})),
     retry: false,
   });
   return (
@@ -22,12 +24,19 @@ export function ReceiptQueue() {
           <p>Ventas listas para imprimir</p>
         </div>
       </PageHeading>
+      <QuickFilters
+        value={status}
+        options={{ '': 'Todos', PENDING: 'Por imprimir', PRINTED: 'Impresos' }}
+        onChange={(v) => {
+          setStatus(v);
+        }}
+      />
       {receipts.isError && <div className="alert error">{errorMessage(receipts.error)}</div>}
       <section className="catalog-card">
         {receipts.isPending && <PerlaLoading size="panel" label="Cargando comprobantes…" />}
         {!receipts.isPending && !receipts.data?.items.length && (
           <div className="empty-state">
-            <h2>No hay comprobantes pendientes</h2>
+            <h2>Sin comprobantes para este filtro</h2>
             <p>Al elegir imprimir desde una venta, el comprobante queda disponible acá.</p>
           </div>
         )}

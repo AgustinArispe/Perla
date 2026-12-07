@@ -46,6 +46,7 @@ export function Dialog({
       onKeyDown={onKeyDown}
       onCancel={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         if (!busy) onClose();
       }}
     >

@@ -310,7 +310,7 @@ npm run test:web
 Remove-Item Env:BOCHA_WEB_TEST_PORT
 ```
 
-Para una comprobación dirigida, usar el proyecto de `playwright.web.config.ts` que posee el circuito. `playwright.local-ux.config.ts` inicia un servidor de pruebas en **3197**, no utiliza la demo de 3087 y solo selecciona cuatro suites; no equivale a la cobertura integral. Si se agregan archivos de test, verificar que los `testMatch/testIgnore` los ejecuten una sola vez en el entorno correcto.
+Para una comprobación dirigida, usar el proyecto de `playwright.web.config.ts` que posee el circuito. `tests/playwright/playwright.local-ux.config.ts` inicia un servidor de pruebas en **3197**, no utiliza la demo de 3087 y solo selecciona cuatro suites; no equivale a la cobertura integral. Si se agregan archivos de test, verificar que los `testMatch/testIgnore` los ejecuten una sola vez en el entorno correcto.
 
 Detector Impeccable: ejecutar una vez sobre los targets UI cambiados después de implementar, no durante esta planificación. Los hallazgos visuales se revisan con criterio de producto; no reemplaza pruebas de accesibilidad o flujos.
 

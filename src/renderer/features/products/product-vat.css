@@ -1,0 +1,43 @@
+.vat-editor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  align-items: end;
+  gap: 10px 14px;
+  padding: 16px;
+  border: 1px solid #cad9da;
+  border-radius: 10px;
+  background: #f5f9f8;
+}
+.vat-editor .field {
+  min-width: 0;
+  margin: 0;
+}
+.vat-editor input,
+.vat-editor select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  font-variant-numeric: tabular-nums;
+}
+.vat-editor input {
+  text-align: right;
+}
+.vat-editor input[name='price'] {
+  font-weight: 750;
+  color: #133944;
+}
+.vat-summary,
+.vat-caption {
+  color: #425e66;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.vat-summary {
+  grid-column: 1/-1;
+  text-align: right;
+}
+.vat-caption {
+  display: block;
+  white-space: normal;
+  margin-top: 3px;
+}

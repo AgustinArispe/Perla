@@ -3949,3 +3949,24 @@ td {
     min-height: calc(100dvh - 215px);
   }
 }
+
+/* Listados de trabajo compartidos por catálogo, compras y gestión. */
+.page-content .table-scroll > table {
+  font-variant-numeric: tabular-nums;
+}
+.page-content .table-scroll > table > thead th {
+  padding-block: 9px;
+  background-color: #edf1ef;
+  color: #405963;
+}
+.page-content .table-scroll > table > tbody > tr > td {
+  padding-block: 10px;
+}
+.page-content .table-scroll > table > tbody > tr:focus-within {
+  background-color: #f2f5f2;
+}
+@media (hover: hover) {
+  .page-content .table-scroll > table > tbody > tr:hover {
+    background-color: #f6f7f3;
+  }
+}

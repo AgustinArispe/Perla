@@ -37,7 +37,7 @@ export const helpTopics: Topic[] = [
     sections: [
       {
         title: 'Elegir cómo trabajar',
-        text: 'Para vender y entregar en el momento, usá Caja. Si una persona prepara y otra cobra, usá Órdenes para caja. Si necesitás documentar una entrega ya registrada, usá Remitos. Para mover mercadería entre depósitos, usá Ubicaciones y traslados. Son circuitos distintos y sus funciones se pueden activar por separado.',
+        text: 'Para vender y entregar en el momento, usá Caja. Para preparar y entregar un pedido comercial, usá Ventas. Para cobrarlo, abrí Cobranzas. Si necesitás documentar una entrega ya registrada, usá Remitos. Para mover mercadería entre depósitos, usá Ubicaciones y traslados. Son circuitos distintos y sus funciones se pueden activar por separado.',
       },
       {
         title: 'Preparar en mostrador y pagar después',
@@ -145,7 +145,7 @@ export const helpTopics: Topic[] = [
     sections: [
       {
         title: 'Preparar una orden sin cobrar',
-        text: 'En Ventas y caja → Órdenes para caja, completá Cliente o referencia, agregá artículos, indicá las cantidades y elegí Enviar orden a caja. Podés hacerlo con perfil Vendedor, sin terminal asignada ni caja abierta. El número identifica el pedido; la orden impresa indica Pendiente de pago y no acredita que se haya cobrado.',
+        text: 'En instalaciones anteriores con preparación habilitada y sin pedidos comerciales activos, desde Cobranzas → Órdenes para caja, completá Cliente o referencia, agregá artículos, indicá las cantidades y elegí Enviar orden a caja. Podés hacerlo con perfil Vendedor, sin terminal asignada ni caja abierta. El número identifica el pedido; la orden impresa indica Pendiente de pago y no acredita que se haya cobrado.',
       },
       {
         title: 'Recuperar y cobrar la orden',
@@ -183,7 +183,7 @@ export const helpTopics: Topic[] = [
     sections: [
       {
         title: 'Elegir el tipo de remito',
-        text: 'En Ventas y caja → Remitos, elegí Nuevo remito. Salida a cliente documenta una venta completada; Entrada de proveedor documenta una compra ya recibida; Traslado interno documenta un traslado entre ubicaciones. Seleccioná el origen entre los últimos 30 disponibles o buscá un número anterior. El documento incluye todos los renglones y cantidades originales; esta versión no permite entregas parciales.',
+        text: 'Abrí Remitos de salida en Ventas, Remitos de entrada en Compras o Todos los remitos en Stock. Salida a cliente documenta una venta completada; Entrada de proveedor documenta una compra ya recibida; Traslado interno documenta un traslado entre ubicaciones. Seleccioná el origen entre los últimos 30 disponibles o buscá un número anterior. El documento incluye todos los renglones y cantidades originales; para una entrega parcial abrí el PED y elegí Crear remito.',
       },
       {
         title: 'Emitir e imprimir',
@@ -288,7 +288,7 @@ export const helpTopics: Topic[] = [
     roles: managers,
     sections: [
       {
-        title: 'Recibir mercadería',
+        title: 'Recepción de compras',
         text: 'Elegí el proveedor, escaneá o buscá los productos e ingresá el costo de compra. El borrador se guarda solo. Al confirmar, la compra queda en el historial y, si usás control de stock, suma las cantidades recibidas.',
       },
       {

@@ -1,3 +1,4 @@
+import { activeCustomers } from '../../components/catalogPicker';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import type { Customer } from '../../../shared/customers';
 import { CustomerForm } from '../customers/CustomerPage';
@@ -40,14 +41,18 @@ export function Checkout({
   customersEnabled = false,
   customerCreditEnabled = false,
   preparedOrdersEnabled = false,
+  checkPendingOrders = false,
   receiptsEnabled = true,
+  onInvoice,
 }: {
   user: User;
   registerLeaveGuard: (guard: LeaveGuard) => void;
   customersEnabled?: boolean;
   customerCreditEnabled?: boolean;
   preparedOrdersEnabled?: boolean;
+  checkPendingOrders?: boolean;
   receiptsEnabled?: boolean;
+  onInvoice?: (id: string, number: number) => void;
 }) {
   const [orderCashOpen, setOrderCashOpen] = useState(false);
   const units = useQuery({
@@ -58,7 +63,7 @@ export function Checkout({
   const pendingOrders = useQuery({
     queryKey: ['prepared-orders-ready'],
     queryFn: () => api().preparedOrders.list({ status: 'READY', limit: 1 }).then(unwrap),
-    enabled: preparedOrdersEnabled,
+    enabled: preparedOrdersEnabled || checkPendingOrders,
     refetchInterval: 30000,
   });
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -213,6 +218,16 @@ export function Checkout({
       {state.lastSale && (
         <div className="sale-confirmed" role="status">
           <strong>Venta guardada · N.º {state.lastSale.number}</strong>
+          {onInvoice && (
+            <button
+              className="button secondary"
+              onClick={() => {
+                if (state.lastSale) onInvoice(state.lastSale.id, state.lastSale.number);
+              }}
+            >
+              Preparar factura
+            </button>
+          )}
           <span>
             {formatMoney(state.lastSale.totalCents)} · Vuelto{' '}
             {formatMoney(state.lastSale.payments.reduce((sum, p) => sum + p.changeCents, 0))}
@@ -589,15 +604,8 @@ export function Checkout({
                 controller.setQuoteCustomer(item?.id);
                 setCustomerOpen(false);
               }}
-              load={async (query) =>
-                unwrap(
-                  await api().customers.search({
-                    query,
-                    activeOnly: true,
-                    limit: 30,
-                  }),
-                ).items
-              }
+              local
+              load={activeCustomers}
               detail={(item) =>
                 item.creditEnabled
                   ? `Disponible ${formatMoney(item.availableCents)}`

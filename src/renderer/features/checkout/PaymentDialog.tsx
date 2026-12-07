@@ -1,3 +1,4 @@
+import { activeCustomers } from '../../components/catalogPicker';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CustomerForm } from '../customers/CustomerPage';
@@ -8,7 +9,7 @@ import { validatePayments } from '../../../domain/payment';
 import { formatMoney, moneyInput, parseArs } from '../../../domain/values';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { api, errorMessage, unwrap } from '../../api';
+import { errorMessage } from '../../api';
 import type { Customer } from '../../../shared/customers';
 import { cashSuggestions } from './quick-payment';
 import './quick-checkout.css';
@@ -296,15 +297,8 @@ export function PaymentDialog({
                     setOnAccount(false);
                     if (!item) setCustomerSearchOpen(false);
                   }}
-                  load={async (query) =>
-                    unwrap(
-                      await api().customers.search({
-                        query,
-                        activeOnly: true,
-                        limit: 30,
-                      }),
-                    ).items
-                  }
+                  local
+                  load={activeCustomers}
                   detail={(item) =>
                     item.creditEnabled
                       ? `Disponible ${formatMoney(item.availableCents)}`

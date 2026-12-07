@@ -1,3 +1,4 @@
+import { activeCatalog } from '../../components/catalogPicker';
 import { PerlaLoading } from '../../components/PerlaLoading';
 import { canTransferQuantity } from './transfer-validation';
 import { SavedViews } from '../../components/SavedViews';
@@ -11,7 +12,12 @@ import { Dialog } from '../../components/Dialog';
 import { EntityPicker } from '../../components/EntityPicker';
 import { formatStock } from '../../../domain/inventory';
 import { parseQuantity, quantityInput } from '../../../domain/values';
-import type { Location, LocationKind, StockTransfer, StockTransferRequest } from '../../../shared/locations';
+import type {
+  Location,
+  LocationKind,
+  StockTransfer,
+  StockTransferRequest,
+} from '../../../shared/locations';
 import type { Product } from '../../../shared/catalog';
 
 const labels = {
@@ -64,7 +70,9 @@ export function LocationsPage({
     enabled: view === 'transfers',
   });
   const active = (locations.data ?? []).filter((item) => item.active);
-  const requesting = active.filter((item) => item.canOperate !== false && item.requestsEnabled && item.kind === 'STORE');
+  const requesting = active.filter(
+    (item) => item.canOperate !== false && item.requestsEnabled && item.kind === 'STORE',
+  );
   const warehouses = active.filter((item) => item.kind === 'WAREHOUSE');
   const requests = useQuery({
     queryKey: ['transfer-requests'],
@@ -75,20 +83,32 @@ export function LocationsPage({
     mutationFn: async (id: string) => unwrap(await api().transfers.detail(id)),
     onSuccess: (transfer) => {
       setLinkError('');
-      const canReceive = active.some((location) => location.id === transfer.toLocationId && location.canOperate !== false);
-      setAction({ transfer, mode: canReceive && transfer.status === 'IN_TRANSIT' ? 'receive' : 'view' });
+      const canReceive = active.some(
+        (location) => location.id === transfer.toLocationId && location.canOperate !== false,
+      );
+      setAction({
+        transfer,
+        mode: canReceive && transfer.status === 'IN_TRANSIT' ? 'receive' : 'view',
+      });
     },
     onError: (failure) => setLinkError(errorMessage(failure)),
   });
   const refresh = async () => {
     await Promise.all(
-      ['locations', 'transfers', 'transfer-requests', 'stock', 'location-inventory', 'location-summary'].map((key) =>
-        client.invalidateQueries({ queryKey: [key] }),
-      ),
+      [
+        'locations',
+        'transfers',
+        'transfer-requests',
+        'stock',
+        'location-inventory',
+        'location-summary',
+      ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
   };
   const permittedLocations = (locations.data ?? []).filter((item) => item.canOperate !== false);
-  const selectedLocation = permittedLocations.find((item) => item.id === selected) ?? permittedLocations.find((item) => item.active);
+  const selectedLocation =
+    permittedLocations.find((item) => item.id === selected) ??
+    permittedLocations.find((item) => item.active);
   return (
     <div className="locations-page">
       <header className="page-heading">
@@ -155,11 +175,28 @@ export function LocationsPage({
         <section className="dashboard-panel transfer-surface" aria-label="Pedidos internos">
           {linkError && <p role="alert">{linkError}</p>}
           {requests.isPending && <PerlaLoading size="compact" label="Cargando pedidos internos…" />}
-          {requests.isError && <p className="alert error" role="alert">{errorMessage(requests.error)}</p>}
-          {requests.data?.length === 0 && <p className="empty-state">Los pedidos de mercadería de los locales aparecen acá.</p>}
+          {requests.isError && (
+            <p className="alert error" role="alert">
+              {errorMessage(requests.error)}
+            </p>
+          )}
+          {requests.data?.length === 0 && (
+            <p className="empty-state">Los pedidos de mercadería de los locales aparecen acá.</p>
+          )}
           <div className="transfer-lines">
             {requests.data?.map((request) => (
-              <RequestCard key={request.id} request={request} closing={closing} canDispatch={active.some((location) => location.id === request.fromLocationId && location.canOperate !== false)} onDispatch={() => setFulfilling(request)} onTransfer={(id) => linkedTransfer.mutate(id)} onChanged={refresh} />
+              <RequestCard
+                key={request.id}
+                request={request}
+                closing={closing}
+                canDispatch={active.some(
+                  (location) =>
+                    location.id === request.fromLocationId && location.canOperate !== false,
+                )}
+                onDispatch={() => setFulfilling(request)}
+                onTransfer={(id) => linkedTransfer.mutate(id)}
+                onChanged={refresh}
+              />
             ))}
           </div>
         </section>
@@ -179,7 +216,8 @@ export function LocationsPage({
                   <span>
                     <strong>{item.name}</strong>
                     <small>
-                      {item.kind === 'WAREHOUSE' ? 'Depósito' : 'Local de venta'} · {item.active ? (item.isDefault ? 'Principal' : item.code) : 'Inactiva'}
+                      {item.kind === 'WAREHOUSE' ? 'Depósito' : 'Local de venta'} ·{' '}
+                      {item.active ? (item.isDefault ? 'Principal' : item.code) : 'Inactiva'}
                     </small>
                   </span>
                 </button>
@@ -328,10 +366,13 @@ export function LocationsPage({
       {(requestOpen || fulfilling) && (
         <DispatchDialog
           locations={active}
-          initialFrom={requestOpen ? warehouses[0]?.id ?? '' : fulfilling?.fromLocationId ?? ''}
+          initialFrom={requestOpen ? (warehouses[0]?.id ?? '') : (fulfilling?.fromLocationId ?? '')}
           requesting={requestOpen}
           {...(fulfilling ? { request: fulfilling } : {})}
-          onClose={() => { setRequestOpen(false); setFulfilling(undefined); }}
+          onClose={() => {
+            setRequestOpen(false);
+            setFulfilling(undefined);
+          }}
           onSaved={async () => {
             setRequestOpen(false);
             setFulfilling(undefined);
@@ -355,7 +396,12 @@ export function LocationsPage({
 }
 
 function RequestCard({
-  request, closing, canDispatch, onDispatch, onTransfer, onChanged,
+  request,
+  closing,
+  canDispatch,
+  onDispatch,
+  onTransfer,
+  onChanged,
 }: {
   request: StockTransferRequest;
   closing: boolean;
@@ -367,37 +413,83 @@ function RequestCard({
   const [showClose, setShowClose] = useState(false);
   const [reason, setReason] = useState('');
   const close = useMutation({
-    mutationFn: async () => unwrap(await api().transfers.closeRequest({ requestId: request.id, reason })),
+    mutationFn: async () =>
+      unwrap(await api().transfers.closeRequest({ requestId: request.id, reason })),
     onSuccess: onChanged,
   });
   const pending = request.lines.some((line) => request.pendingBaseByProduct[line.productId]! > 0);
   return (
     <section className="internal-stock-request">
-      <h3>Pedido N.º {request.number} · {request.toLocationName}</h3>
-      <p>{request.fromLocationName} → {request.toLocationName}</p>
+      <h3>
+        Pedido N.º {request.number} · {request.toLocationName}
+      </h3>
+      <p>
+        {request.fromLocationName} → {request.toLocationName}
+      </p>
       {request.note && <p>{request.note}</p>}
-      <ul>{request.lines.map((line) => (
-        <li key={line.productId}>{line.productName} · {formatStock(line.requestedBase, line.unit)} pedido · {formatStock(line.dispatchedBase, line.unit)} enviado · {formatStock(request.pendingBaseByProduct[line.productId] ?? 0, line.unit)} pendiente</li>
-      ))}</ul>
+      <ul>
+        {request.lines.map((line) => (
+          <li key={line.productId}>
+            {line.productName} · {formatStock(line.requestedBase, line.unit)} pedido ·{' '}
+            {formatStock(line.dispatchedBase, line.unit)} enviado ·{' '}
+            {formatStock(request.pendingBaseByProduct[line.productId] ?? 0, line.unit)} pendiente
+          </li>
+        ))}
+      </ul>
       {request.transfers.length > 0 && (
         <div className="header-actions">
           {request.transfers.map((transfer) => (
-            <button type="button" key={transfer.id} className="button quiet small" onClick={() => onTransfer(transfer.id)}>
+            <button
+              type="button"
+              key={transfer.id}
+              className="button quiet small"
+              onClick={() => onTransfer(transfer.id)}
+            >
               Traslado N.º {transfer.number} · {labels[transfer.status]}
             </button>
           ))}
         </div>
       )}
-      {request.closedAt ? <p>Cerrado · {request.closeReason}</p> : pending ? (
+      {request.closedAt ? (
+        <p>Cerrado · {request.closeReason}</p>
+      ) : pending ? (
         <div className="header-actions">
-          {!closing && canDispatch && <button className="button primary small" onClick={onDispatch}>Preparar envío</button>}
-          <button type="button" className="button secondary small" onClick={() => setShowClose(!showClose)}>Cerrar pendiente</button>
+          {!closing && canDispatch && (
+            <button className="button primary small" onClick={onDispatch}>
+              Preparar envío
+            </button>
+          )}
+          <button
+            type="button"
+            className="button secondary small"
+            onClick={() => setShowClose(!showClose)}
+          >
+            Cerrar pendiente
+          </button>
         </div>
-      ) : <p>Despachado por completo</p>}
+      ) : (
+        <p>Despachado por completo</p>
+      )}
       {showClose && !request.closedAt && (
-        <form onSubmit={(event) => { event.preventDefault(); close.mutate(); }}>
-          <label className="field">Motivo del cierre<input required minLength={3} maxLength={240} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-          <button className="button secondary small" disabled={close.isPending}>Confirmar cierre</button>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            close.mutate();
+          }}
+        >
+          <label className="field">
+            Motivo del cierre
+            <input
+              required
+              minLength={3}
+              maxLength={240}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </label>
+          <button className="button secondary small" disabled={close.isPending}>
+            Confirmar cierre
+          </button>
           {close.isError && <p role="alert">{errorMessage(close.error)}</p>}
         </form>
       )}
@@ -605,7 +697,11 @@ function LocationDialog({
           </label>
           {kind === 'STORE' && (
             <label className="checkbox-label">
-              <input type="checkbox" checked={requestsEnabled} onChange={(event) => setRequestsEnabled(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={requestsEnabled}
+                onChange={(event) => setRequestsEnabled(event.target.checked)}
+              />
               Puede pedir mercadería a depósitos
             </label>
           )}
@@ -660,15 +756,31 @@ function DispatchDialog({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const sources = locations.filter((item) => requesting ? item.kind === 'WAREHOUSE' : item.canOperate !== false);
-  const destinations = requesting ? locations.filter((item) => item.kind === 'STORE' && item.requestsEnabled && item.canOperate !== false) : locations;
+  const sources = locations.filter((item) =>
+    requesting ? item.kind === 'WAREHOUSE' : item.canOperate !== false,
+  );
+  const destinations = requesting
+    ? locations.filter(
+        (item) => item.kind === 'STORE' && item.requestsEnabled && item.canOperate !== false,
+      )
+    : locations;
   const [from, setFrom] = useState(request?.fromLocationId || initialFrom || sources[0]?.id || '');
-  const [to, setTo] = useState(request?.toLocationId ?? destinations.find((item) => item.id !== from)?.id ?? '');
+  const [to, setTo] = useState(
+    request?.toLocationId ?? destinations.find((item) => item.id !== from)?.id ?? '',
+  );
   const [lines, setLines] = useState<{ product: TransferProduct; amount: string }[]>(() =>
-    (request?.lines ?? []).filter((line) => line.requestedBase > line.coveredBase).map((line) => ({
-      product: { id: line.productId, name: line.productName, saleUnit: line.unit, barcode: null, sku: '' },
-      amount: quantityInput(line.requestedBase - line.coveredBase, line.unit),
-    })),
+    (request?.lines ?? [])
+      .filter((line) => line.requestedBase > line.coveredBase)
+      .map((line) => ({
+        product: {
+          id: line.productId,
+          name: line.productName,
+          saleUnit: line.unit,
+          barcode: null,
+          sku: '',
+        },
+        amount: quantityInput(line.requestedBase - line.coveredBase, line.unit),
+      })),
   );
   const [note, setNote] = useState('');
   const [operationKey, setOperationKey] = useState(() => crypto.randomUUID());
@@ -712,21 +824,36 @@ function DispatchDialog({
         })),
       };
       if (requesting) return unwrap(await api().transfers.request(payload));
-      return unwrap(await api().transfers.dispatch({ ...payload, ...(request ? { requestId: request.id } : {}) }));
+      return unwrap(
+        await api().transfers.dispatch({
+          ...payload,
+          ...(request ? { requestId: request.id } : {}),
+        }),
+      );
     },
     onSuccess: onSaved,
     onError: (e) => setError(errorMessage(e)),
   });
   return (
     <Dialog
-      title={requesting ? 'Pedir mercadería' : request ? `Preparar envío del pedido N.º ${request.number}` : 'Nuevo traslado'}
+      title={
+        requesting
+          ? 'Pedir mercadería'
+          : request
+            ? `Preparar envío del pedido N.º ${request.number}`
+            : 'Nuevo traslado'
+      }
       onClose={onClose}
       busy={dispatch.isPending}
       wide
       className="marea-transfer-dialog"
     >
       <div className="checkout-modal">
-        <fieldset disabled={dispatch.isPending} className="plain-fields" onChange={() => setOperationKey(crypto.randomUUID())}>
+        <fieldset
+          disabled={dispatch.isPending}
+          className="plain-fields"
+          onChange={() => setOperationKey(crypto.randomUUID())}
+        >
           <div className="transfer-route">
             <label className="field">
               {requesting ? 'Depósito que abastece' : 'Desde'}
@@ -760,26 +887,24 @@ function DispatchDialog({
               </select>
             </label>
           </div>
-          {!request && <EntityPicker<Product>
-            label={requesting ? 'Artículo para pedir' : 'Artículo para trasladar'}
-            queryKey="transfer-products"
-            value={null}
-            onChange={(product) => {
-              if (product && !lines.some((line) => line.product.id === product.id))
-                setLines((current) => [...current, { product, amount: '1' }]);
-            }}
-            load={async (query) =>
-              unwrap(
-                await api().products.search({
-                  query,
-                  status: 'ACTIVE',
-                  activeOnly: true,
-                  limit: 30,
-                }),
-              ).items.filter((item) => item.trackStock && (requesting || item.stockInitialized))
-            }
-            detail={(item) => (item.saleUnit === 'KG' ? 'Por kilo' : (item.barcode ?? item.sku))}
-          />}
+          {!request && (
+            <EntityPicker<Product>
+              label={requesting ? 'Artículo para pedir' : 'Artículo para trasladar'}
+              queryKey="transfer-products"
+              value={null}
+              onChange={(product) => {
+                if (product && !lines.some((line) => line.product.id === product.id))
+                  setLines((current) => [...current, { product, amount: '1' }]);
+              }}
+              local
+              load={async () =>
+                (await activeCatalog()).filter(
+                  (item) => item.trackStock && (requesting || item.stockInitialized),
+                )
+              }
+              detail={(item) => (item.saleUnit === 'KG' ? 'Por kilo' : (item.barcode ?? item.sku))}
+            />
+          )}
           <div className="transfer-lines">
             {lines.length === 0 && (
               <p className="empty-state">Agregá los artículos y sus cantidades.</p>
@@ -791,14 +916,24 @@ function DispatchDialog({
                 <article key={line.product.id}>
                   <div>
                     <strong>{line.product.name}</strong>
-                    {!requesting && !request && <small>
-                      {balance?.isError
-                        ? 'No se pudo consultar el stock'
-                        : balance?.isFetching || balance?.data === undefined
-                          ? 'Consultando stock…'
-                          : `Disponible: ${formatStock(balance.data, line.product.saleUnit)}`}
-                    </small>}
-                    {request && <small>Pendiente: {formatStock(request.pendingBaseByProduct[line.product.id] ?? 0, line.product.saleUnit)}</small>}
+                    {!requesting && !request && (
+                      <small>
+                        {balance?.isError
+                          ? 'No se pudo consultar el stock'
+                          : balance?.isFetching || balance?.data === undefined
+                            ? 'Consultando stock…'
+                            : `Disponible: ${formatStock(balance.data, line.product.saleUnit)}`}
+                      </small>
+                    )}
+                    {request && (
+                      <small>
+                        Pendiente:{' '}
+                        {formatStock(
+                          request.pendingBaseByProduct[line.product.id] ?? 0,
+                          line.product.saleUnit,
+                        )}
+                      </small>
+                    )}
                     {balance?.isError && (
                       <button
                         type="button"
@@ -816,7 +951,8 @@ function DispatchDialog({
                       )}
                   </div>
                   <label className="field">
-                    {requesting ? 'Pedir' : 'Enviar'} {line.product.saleUnit === 'KG' ? 'kg' : 'unidades'}
+                    {requesting ? 'Pedir' : 'Enviar'}{' '}
+                    {line.product.saleUnit === 'KG' ? 'kg' : 'unidades'}
                     <input
                       aria-label={`${requesting ? 'Pedir' : 'Enviar'} ${line.product.name}`}
                       inputMode={line.product.saleUnit === 'KG' ? 'decimal' : 'numeric'}
@@ -875,7 +1011,11 @@ function DispatchDialog({
             disabled={dispatch.isPending || from === to || !lines.length || invalid}
             onClick={() => dispatch.mutate()}
           >
-            {dispatch.isPending ? 'Guardando…' : requesting ? 'Enviar pedido' : 'Despachar traslado'}
+            {dispatch.isPending
+              ? 'Guardando…'
+              : requesting
+                ? 'Enviar pedido'
+                : 'Despachar traslado'}
           </button>
         </div>
       </div>
@@ -961,7 +1101,9 @@ function TransferActionDialog({
                     <strong>
                       {transfer.status === 'CANCELLED'
                         ? 'Devuelto al origen'
-                        : item.receivedBase === null ? 'En tránsito' : formatStock(item.receivedBase, item.unit)}
+                        : item.receivedBase === null
+                          ? 'En tránsito'
+                          : formatStock(item.receivedBase, item.unit)}
                     </strong>
                     {item.differenceBase !== null && item.differenceBase > 0 && (
                       <small>Diferencia: {formatStock(item.differenceBase, item.unit)}</small>
