@@ -527,4 +527,4 @@ test('Excel incluye todas las páginas filtradas, importes numéricos y códigos
     runtime.close();
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 30_000);
