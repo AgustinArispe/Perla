@@ -1,6 +1,6 @@
 # Retornos de los servicios por método
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 ## server
 
@@ -1270,7 +1270,7 @@ StockPlan
 ```
 
 
-<a id="src-worker-commercial-orders-sources-ts-2535"></a>
+<a id="src-worker-commercial-orders-sources-ts-2540"></a>
 
 [commercial-orders.setSources](../../src/worker/commercial-orders/sources.ts#L51)
 ```ts
@@ -1278,7 +1278,7 @@ StockPlan
 ```
 
 
-<a id="src-worker-commercial-orders-sources-ts-5095"></a>
+<a id="src-worker-commercial-orders-sources-ts-5036"></a>
 
 [commercial-orders.deliverySource](../../src/worker/commercial-orders/sources.ts#L112)
 ```ts
@@ -1820,121 +1820,121 @@ Customer
 ```
 
 
-<a id="src-worker-customers-service-ts-1850"></a>
+<a id="src-worker-customers-service-ts-1888"></a>
 
-[CustomerService.hasOpenings](../../src/worker/customers/service.ts#L66)
+[CustomerService.collectionsWithNumbers](../../src/worker/customers/service.ts#L67)
+```ts
+string
+```
+
+
+<a id="src-worker-customers-service-ts-2586"></a>
+
+[CustomerService.hasOpenings](../../src/worker/customers/service.ts#L78)
 ```ts
 boolean
 ```
 
 
-<a id="src-worker-customers-service-ts-2041"></a>
+<a id="src-worker-customers-service-ts-2777"></a>
 
-[CustomerService.assertNoOpeningCredit](../../src/worker/customers/service.ts#L73)
+[CustomerService.assertNoOpeningCredit](../../src/worker/customers/service.ts#L85)
 ```ts
 void
 ```
 
 
-<a id="src-worker-customers-service-ts-2603"></a>
+<a id="src-worker-customers-service-ts-3339"></a>
 
-[CustomerService.save](../../src/worker/customers/service.ts#L92)
+[CustomerService.save](../../src/worker/customers/service.ts#L104)
 ```ts
 Customer
 ```
 
 
-<a id="src-worker-customers-service-ts-4198"></a>
+<a id="src-worker-customers-service-ts-4934"></a>
 
-[CustomerService.get](../../src/worker/customers/service.ts#L136)
+[CustomerService.get](../../src/worker/customers/service.ts#L148)
 ```ts
 Customer
 ```
 
 
-<a id="src-worker-customers-service-ts-4977"></a>
+<a id="src-worker-customers-service-ts-5713"></a>
 
-[CustomerService.search](../../src/worker/customers/service.ts#L158)
+[CustomerService.search](../../src/worker/customers/service.ts#L170)
 ```ts
 CustomerPage
 ```
 
 
-<a id="src-worker-customers-service-ts-7633"></a>
+<a id="src-worker-customers-service-ts-8369"></a>
 
-[CustomerService.setCredit](../../src/worker/customers/service.ts#L222)
+[CustomerService.setCredit](../../src/worker/customers/service.ts#L234)
 ```ts
 Customer
 ```
 
 
-<a id="src-worker-customers-service-ts-8593"></a>
+<a id="src-worker-customers-service-ts-9329"></a>
 
-[CustomerService.setActive](../../src/worker/customers/service.ts#L243)
+[CustomerService.setActive](../../src/worker/customers/service.ts#L255)
 ```ts
 Customer
 ```
 
 
-<a id="src-worker-customers-service-ts-9317"></a>
+<a id="src-worker-customers-service-ts-10053"></a>
 
-[CustomerService.recordSale](../../src/worker/customers/service.ts#L260)
+[CustomerService.recordSale](../../src/worker/customers/service.ts#L272)
 ```ts
 void
 ```
 
 
-<a id="src-worker-customers-service-ts-10808"></a>
+<a id="src-worker-customers-service-ts-11544"></a>
 
-[CustomerService.reverseSale](../../src/worker/customers/service.ts#L290)
+[CustomerService.reverseSale](../../src/worker/customers/service.ts#L302)
 ```ts
 void
 ```
 
 
-<a id="src-worker-customers-service-ts-12825"></a>
+<a id="src-worker-customers-service-ts-13561"></a>
 
-[CustomerService.applyReturn](../../src/worker/customers/service.ts#L345)
+[CustomerService.applyReturn](../../src/worker/customers/service.ts#L357)
 ```ts
 number
 ```
 
 
-<a id="src-worker-customers-service-ts-13976"></a>
+<a id="src-worker-customers-service-ts-14712"></a>
 
-[CustomerService.collect](../../src/worker/customers/service.ts#L369)
+[CustomerService.collect](../../src/worker/customers/service.ts#L381)
 ```ts
 CustomerCollection
 ```
 
 
-<a id="src-worker-customers-service-ts-21666"></a>
+<a id="src-worker-customers-service-ts-22402"></a>
 
-[CustomerService.register](../../src/worker/customers/service.ts#L554)
+[CustomerService.register](../../src/worker/customers/service.ts#L566)
 ```ts
 import("../../shared/customers").CollectionRow[]
 ```
 
 
-<a id="src-worker-customers-service-ts-23376"></a>
+<a id="src-worker-customers-service-ts-24099"></a>
 
-[CustomerService.detail](../../src/worker/customers/service.ts#L582)
+[CustomerService.detail](../../src/worker/customers/service.ts#L594)
 ```ts
 CustomerAccount
 ```
 
 
-<a id="src-worker-customers-service-ts-26728"></a>
+<a id="src-worker-customers-service-ts-27451"></a>
 
-[CustomerService.hasReceiptNumbers](../../src/worker/customers/service.ts#L659)
-```ts
-boolean
-```
-
-
-<a id="src-worker-customers-service-ts-26860"></a>
-
-[CustomerService.collection](../../src/worker/customers/service.ts#L660)
+[CustomerService.collection](../../src/worker/customers/service.ts#L671)
 ```ts
 CustomerCollection
 ```
@@ -1950,9 +1950,9 @@ BetterSqlite3.Database
 ```
 
 
-<a id="src-worker-db-migrations-ts-7944"></a>
+<a id="src-worker-db-migrations-ts-8061"></a>
 
-[db.migrate](../../src/worker/db/migrations.ts#L157)
+[db.migrate](../../src/worker/db/migrations.ts#L159)
 ```ts
 void
 ```
@@ -2166,7 +2166,7 @@ CommercialPlanService | null
 ```
 
 
-<a id="src-worker-features-service-ts-1135"></a>
+<a id="src-worker-features-service-ts-1147"></a>
 
 [FeatureService.assertRequestedPlan](../../src/worker/features/service.ts#L34)
 ```ts
@@ -2174,7 +2174,7 @@ void
 ```
 
 
-<a id="src-worker-features-service-ts-1520"></a>
+<a id="src-worker-features-service-ts-1532"></a>
 
 [FeatureService.preview](../../src/worker/features/service.ts#L43)
 ```ts
@@ -2182,7 +2182,7 @@ void
 ```
 
 
-<a id="src-worker-features-service-ts-11484"></a>
+<a id="src-worker-features-service-ts-11496"></a>
 
 [FeatureService.pendingSupplierReturns](../../src/worker/features/service.ts#L291)
 ```ts
@@ -2190,7 +2190,7 @@ number
 ```
 
 
-<a id="src-worker-features-service-ts-11966"></a>
+<a id="src-worker-features-service-ts-11978"></a>
 
 [FeatureService.pendingReservations](../../src/worker/features/service.ts#L308)
 ```ts
@@ -2198,7 +2198,7 @@ number
 ```
 
 
-<a id="src-worker-features-service-ts-12320"></a>
+<a id="src-worker-features-service-ts-12332"></a>
 
 [FeatureService.pendingCommercialOrders](../../src/worker/features/service.ts#L322)
 ```ts
@@ -2206,7 +2206,7 @@ number
 ```
 
 
-<a id="src-worker-features-service-ts-12923"></a>
+<a id="src-worker-features-service-ts-12935"></a>
 
 [FeatureService.pendingOpenings](../../src/worker/features/service.ts#L342)
 ```ts
@@ -2214,7 +2214,7 @@ number
 ```
 
 
-<a id="src-worker-features-service-ts-13269"></a>
+<a id="src-worker-features-service-ts-13281"></a>
 
 [FeatureService.pendingAdvances](../../src/worker/features/service.ts#L356)
 ```ts
@@ -2222,7 +2222,7 @@ number
 ```
 
 
-<a id="src-worker-features-service-ts-13952"></a>
+<a id="src-worker-features-service-ts-13964"></a>
 
 [FeatureService.pendingSeparateReceipts](../../src/worker/features/service.ts#L374)
 ```ts
@@ -2230,7 +2230,7 @@ number
 ```
 
 
-<a id="src-worker-features-service-ts-14748"></a>
+<a id="src-worker-features-service-ts-14760"></a>
 
 [FeatureService.pendingSupplierInvoices](../../src/worker/features/service.ts#L396)
 ```ts
@@ -2238,7 +2238,7 @@ number
 ```
 
 
-<a id="src-worker-features-service-ts-15261"></a>
+<a id="src-worker-features-service-ts-15273"></a>
 
 [FeatureService.schemaAvailability](../../src/worker/features/service.ts#L410)
 ```ts
@@ -2246,7 +2246,7 @@ Map<"CUSTOMER_CREDIT" | "REPLENISHMENT" | "STOCK_CONTROL" | "MONTHLY_DASHBOARD" 
 ```
 
 
-<a id="src-worker-features-service-ts-17366"></a>
+<a id="src-worker-features-service-ts-17378"></a>
 
 [FeatureService.status](../../src/worker/features/service.ts#L477)
 ```ts
@@ -2254,7 +2254,7 @@ Map<"CUSTOMER_CREDIT" | "REPLENISHMENT" | "STOCK_CONTROL" | "MONTHLY_DASHBOARD" 
 ```
 
 
-<a id="src-worker-features-service-ts-19258"></a>
+<a id="src-worker-features-service-ts-19270"></a>
 
 [FeatureService.isEnabled](../../src/worker/features/service.ts#L529)
 ```ts
@@ -2262,7 +2262,7 @@ boolean
 ```
 
 
-<a id="src-worker-features-service-ts-19402"></a>
+<a id="src-worker-features-service-ts-19414"></a>
 
 [FeatureService.assertOperation](../../src/worker/features/service.ts#L533)
 ```ts
@@ -2270,7 +2270,7 @@ void
 ```
 
 
-<a id="src-worker-features-service-ts-24232"></a>
+<a id="src-worker-features-service-ts-24244"></a>
 
 [FeatureService.change](../../src/worker/features/service.ts#L673)
 ```ts
@@ -2724,7 +2724,7 @@ Location
 ```
 
 
-<a id="src-worker-locations-service-ts-15559"></a>
+<a id="src-worker-locations-service-ts-15430"></a>
 
 [LocationTransferService.dispatch](../../src/worker/locations/service.ts#L306)
 ```ts
@@ -2732,7 +2732,7 @@ StockTransfer
 ```
 
 
-<a id="src-worker-locations-service-ts-20273"></a>
+<a id="src-worker-locations-service-ts-20144"></a>
 
 [LocationTransferService.receive](../../src/worker/locations/service.ts#L413)
 ```ts
@@ -2740,7 +2740,7 @@ StockTransfer
 ```
 
 
-<a id="src-worker-locations-service-ts-23990"></a>
+<a id="src-worker-locations-service-ts-23861"></a>
 
 [LocationTransferService.cancel](../../src/worker/locations/service.ts#L493)
 ```ts
@@ -2748,7 +2748,7 @@ StockTransfer
 ```
 
 
-<a id="src-worker-locations-service-ts-26799"></a>
+<a id="src-worker-locations-service-ts-26670"></a>
 
 [LocationTransferService.createRequest](../../src/worker/locations/service.ts#L557)
 ```ts
@@ -2756,7 +2756,7 @@ StockTransferRequest
 ```
 
 
-<a id="src-worker-locations-service-ts-28848"></a>
+<a id="src-worker-locations-service-ts-28719"></a>
 
 [LocationTransferService.listRequests](../../src/worker/locations/service.ts#L594)
 ```ts
@@ -2764,7 +2764,7 @@ StockTransferRequest[]
 ```
 
 
-<a id="src-worker-locations-service-ts-29184"></a>
+<a id="src-worker-locations-service-ts-29055"></a>
 
 [LocationTransferService.closeRequest](../../src/worker/locations/service.ts#L601)
 ```ts
@@ -2772,7 +2772,7 @@ StockTransferRequest
 ```
 
 
-<a id="src-worker-locations-service-ts-29746"></a>
+<a id="src-worker-locations-service-ts-29617"></a>
 
 [LocationTransferService.requestDetail](../../src/worker/locations/service.ts#L611)
 ```ts
@@ -2780,7 +2780,7 @@ StockTransferRequest
 ```
 
 
-<a id="src-worker-locations-service-ts-31172"></a>
+<a id="src-worker-locations-service-ts-31043"></a>
 
 [LocationTransferService.transferScope](../../src/worker/locations/service.ts#L636)
 ```ts
@@ -2788,7 +2788,7 @@ StockTransferRequest
 ```
 
 
-<a id="src-worker-locations-service-ts-31632"></a>
+<a id="src-worker-locations-service-ts-31503"></a>
 
 [LocationTransferService.listTransfers](../../src/worker/locations/service.ts#L645)
 ```ts
@@ -2796,7 +2796,7 @@ StockTransfer[]
 ```
 
 
-<a id="src-worker-locations-service-ts-32207"></a>
+<a id="src-worker-locations-service-ts-32078"></a>
 
 [LocationTransferService.detail](../../src/worker/locations/service.ts#L657)
 ```ts
@@ -2804,7 +2804,7 @@ StockTransfer
 ```
 
 
-<a id="src-worker-locations-service-ts-34506"></a>
+<a id="src-worker-locations-service-ts-34377"></a>
 
 [LocationTransferService.location](../../src/worker/locations/service.ts#L706)
 ```ts
@@ -2812,7 +2812,7 @@ Location
 ```
 
 
-<a id="src-worker-locations-service-ts-35192"></a>
+<a id="src-worker-locations-service-ts-35063"></a>
 
 [LocationTransferService.replay](../../src/worker/locations/service.ts#L726)
 ```ts
@@ -2820,7 +2820,7 @@ StockTransfer | undefined
 ```
 
 
-<a id="src-worker-locations-service-ts-35733"></a>
+<a id="src-worker-locations-service-ts-35604"></a>
 
 [LocationTransferService.event](../../src/worker/locations/service.ts#L738)
 ```ts
@@ -2828,7 +2828,7 @@ void
 ```
 
 
-<a id="src-worker-locations-service-ts-36340"></a>
+<a id="src-worker-locations-service-ts-36211"></a>
 
 [LocationTransferService.changeLot](../../src/worker/locations/service.ts#L763)
 ```ts
@@ -2836,7 +2836,7 @@ void
 ```
 
 
-<a id="src-worker-locations-service-ts-37168"></a>
+<a id="src-worker-locations-service-ts-37039"></a>
 
 [LocationTransferService.dispatchLots](../../src/worker/locations/service.ts#L781)
 ```ts
@@ -2844,7 +2844,7 @@ void
 ```
 
 
-<a id="src-worker-locations-service-ts-39097"></a>
+<a id="src-worker-locations-service-ts-38968"></a>
 
 [LocationTransferService.receiveLots](../../src/worker/locations/service.ts#L821)
 ```ts
@@ -2852,7 +2852,7 @@ void
 ```
 
 
-<a id="src-worker-locations-service-ts-40136"></a>
+<a id="src-worker-locations-service-ts-40007"></a>
 
 [LocationTransferService.restoreLots](../../src/worker/locations/service.ts#L846)
 ```ts
@@ -3194,17 +3194,17 @@ unknown
 ```
 
 
-<a id="src-worker-operations-service-ts-6413"></a>
+<a id="src-worker-operations-service-ts-6411"></a>
 
-[OperationsService.settings](../../src/worker/operations/service.ts#L144)
+[OperationsService.settings](../../src/worker/operations/service.ts#L142)
 ```ts
 { paymentMethods: string[]; businessName: string; currency: string; revision: number; updatedAt: string; }
 ```
 
 
-<a id="src-worker-operations-service-ts-6894"></a>
+<a id="src-worker-operations-service-ts-6892"></a>
 
-[OperationsService.page](../../src/worker/operations/service.ts#L158)
+[OperationsService.page](../../src/worker/operations/service.ts#L156)
 ```ts
 { items: Record<string, unknown>[]; nextCursor: string | null; }
 ```

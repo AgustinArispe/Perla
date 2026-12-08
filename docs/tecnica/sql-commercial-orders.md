@@ -1,6 +1,6 @@
 # Consultas · commercial-orders
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Buscar por tabla](consultas.md)
 
@@ -406,11 +406,11 @@ this.db
 ### reserve · [worker/commercial-orders/reservations.ts:169](../../src/worker/commercial-orders/reservations.ts#L169)
 
 ```ts
-this.db.prepare('SELECT 1 FROM order_sources WHERE line_id=? AND location_id<>?').get(lineId,locationId)
+this.db.prepare('SELECT 1 FROM commercial_lines WHERE id=? AND source_location_id<>?').get(lineId,locationId)
 ```
 
 
-<a id="src-worker-commercial-orders-reservations-ts-7039"></a>
+<a id="src-worker-commercial-orders-reservations-ts-7044"></a>
 
 ### reserve · [worker/commercial-orders/reservations.ts:171](../../src/worker/commercial-orders/reservations.ts#L171)
 
@@ -423,7 +423,7 @@ this.db
 ```
 
 
-<a id="src-worker-commercial-orders-reservations-ts-8906"></a>
+<a id="src-worker-commercial-orders-reservations-ts-8911"></a>
 
 ### reserve · [worker/commercial-orders/reservations.ts:203](../../src/worker/commercial-orders/reservations.ts#L203)
 
@@ -436,7 +436,7 @@ this.db
 ```
 
 
-<a id="src-worker-commercial-orders-reservations-ts-9593"></a>
+<a id="src-worker-commercial-orders-reservations-ts-9598"></a>
 
 ### reserve · [worker/commercial-orders/reservations.ts:211](../../src/worker/commercial-orders/reservations.ts#L211)
 
@@ -449,7 +449,7 @@ this.db
 ```
 
 
-<a id="src-worker-commercial-orders-reservations-ts-10055"></a>
+<a id="src-worker-commercial-orders-reservations-ts-10060"></a>
 
 ### reserve · [worker/commercial-orders/reservations.ts:221](../../src/worker/commercial-orders/reservations.ts#L221)
 
@@ -462,7 +462,7 @@ this.db
 ```
 
 
-<a id="src-worker-commercial-orders-reservations-ts-10419"></a>
+<a id="src-worker-commercial-orders-reservations-ts-10424"></a>
 
 ### reserve · [worker/commercial-orders/reservations.ts:229](../../src/worker/commercial-orders/reservations.ts#L229)
 
@@ -473,7 +473,7 @@ this.db
 ```
 
 
-<a id="src-worker-commercial-orders-reservations-ts-10577"></a>
+<a id="src-worker-commercial-orders-reservations-ts-10582"></a>
 
 ### reserve · [worker/commercial-orders/reservations.ts:233](../../src/worker/commercial-orders/reservations.ts#L233)
 
@@ -486,7 +486,7 @@ this.db
 ```
 
 
-<a id="src-worker-commercial-orders-reservations-ts-10808"></a>
+<a id="src-worker-commercial-orders-reservations-ts-10813"></a>
 
 ### reserve · [worker/commercial-orders/reservations.ts:238](../../src/worker/commercial-orders/reservations.ts#L238)
 
@@ -497,7 +497,7 @@ this.db
 ```
 
 
-<a id="src-worker-commercial-orders-reservations-ts-11183"></a>
+<a id="src-worker-commercial-orders-reservations-ts-11188"></a>
 
 ### reserve · [worker/commercial-orders/reservations.ts:247](../../src/worker/commercial-orders/reservations.ts#L247)
 
@@ -1084,13 +1084,13 @@ db
 ```ts
 db
     .prepare(
-      `SELECT l.id lineId,o.location_id locationId,o.unit_id unitId,o.route FROM order_sources o JOIN commercial_lines l ON l.id=o.line_id WHERE l.document_id=?`,
+      `SELECT id lineId,source_location_id locationId,source_unit_id unitId,source_route route FROM commercial_lines WHERE document_id=? AND source_route IS NOT NULL`,
     )
     .all(id)
 ```
 
 
-<a id="src-worker-commercial-orders-sources-ts-1555"></a>
+<a id="src-worker-commercial-orders-sources-ts-1560"></a>
 
 ### stockPlan · [worker/commercial-orders/sources.ts:32](../../src/worker/commercial-orders/sources.ts#L32)
 
@@ -1103,7 +1103,7 @@ db
 ```
 
 
-<a id="src-worker-commercial-orders-sources-ts-1781"></a>
+<a id="src-worker-commercial-orders-sources-ts-1786"></a>
 
 ### stockPlan · [worker/commercial-orders/sources.ts:38](../../src/worker/commercial-orders/sources.ts#L38)
 
@@ -1121,7 +1121,7 @@ db
 ```
 
 
-<a id="src-worker-commercial-orders-sources-ts-2712"></a>
+<a id="src-worker-commercial-orders-sources-ts-2717"></a>
 
 ### setSources · [worker/commercial-orders/sources.ts:60](../../src/worker/commercial-orders/sources.ts#L60)
 
@@ -1134,7 +1134,7 @@ db
 ```
 
 
-<a id="src-worker-commercial-orders-sources-ts-3361"></a>
+<a id="src-worker-commercial-orders-sources-ts-3366"></a>
 
 ### setSources · [worker/commercial-orders/sources.ts:74](../../src/worker/commercial-orders/sources.ts#L74)
 
@@ -1148,7 +1148,7 @@ db
 ```
 
 
-<a id="src-worker-commercial-orders-sources-ts-4383"></a>
+<a id="src-worker-commercial-orders-sources-ts-4388"></a>
 
 ### setSources · [worker/commercial-orders/sources.ts:94](../../src/worker/commercial-orders/sources.ts#L94)
 
@@ -1159,12 +1159,12 @@ db
 ```
 
 
-<a id="src-worker-commercial-orders-sources-ts-4698"></a>
+<a id="src-worker-commercial-orders-sources-ts-4703"></a>
 
 ### setSources · [worker/commercial-orders/sources.ts:102](../../src/worker/commercial-orders/sources.ts#L102)
 
 ```ts
 db.prepare(
-          `INSERT INTO order_sources VALUES(?,?,?,?) ON CONFLICT(line_id) DO UPDATE SET unit_id=excluded.unit_id,location_id=excluded.location_id,route=excluded.route`,
-        ).run(source.lineId, source.unitId, source.locationId, source.route)
+          `UPDATE commercial_lines SET source_unit_id=?,source_location_id=?,source_route=? WHERE id=?`,
+        ).run(source.unitId, source.locationId, source.route, source.lineId)
 ```

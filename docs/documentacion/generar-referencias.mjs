@@ -24,7 +24,7 @@ db.pragma('foreign_keys = ON');
 migrate(db);
 const escape = x => String(x ?? '—').replaceAll('|','\\|').replaceAll('\n',' ');
 const link = p => `[${p}](../../${p})`;
-const pre = title => `# ${title}\n\nReferencia generada desde el código del repositorio. Corte documental: 6 de diciembre de 2026. Esquema ${SCHEMA_VERSION}. No contiene datos del comercio.\n\n[Volver al índice](README.md)\n\n`;
+const pre = title => `# ${title}\n\nReferencia generada desde el código del repositorio. Esquema ${SCHEMA_VERSION}. No contiene datos del comercio.\n\n[Volver al índice](README.md)\n\n`;
 const tables = db.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
 let schema = pre('Diccionario completo de la base de datos');
 schema += `Se reconstruyeron las ${MIGRATIONS.length} migraciones en SQLite en memoria. Se documentan ${tables.length} tablas con columnas, claves foráneas, índices y DDL final. La fila PK muestra la posición dentro de una clave primaria compuesta. Un NOT NULL=No no implica que una PK admita nulos en todos los modos de SQLite; leer también el DDL.\n\n`;

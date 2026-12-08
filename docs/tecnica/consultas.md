@@ -1,6 +1,6 @@
 # Índice SQL
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Alcance de la búsqueda](datos.md)
 
@@ -13,7 +13,7 @@
 - [commercial-orders](sql-commercial-orders.md) · 90 llamadas
 - [control](sql-control.md) · 150 llamadas
 - [costs](sql-costs.md) · 9 llamadas
-- [customers](sql-customers.md) · 47 llamadas
+- [customers](sql-customers.md) · 46 llamadas
 - [db](sql-db.md) · 4 llamadas
 - [delivery-notes](sql-delivery-notes.md) · 31 llamadas
 - [drafts](sql-drafts.md) · 3 llamadas
@@ -46,8 +46,8 @@
 
 ### account_credits
 
-- Modifica [worker/customers/service.ts:339](sql-customers.md#src-worker-customers-service-ts-12588)
-- Lee [worker/features/service.ts:936](sql-features.md#src-worker-features-service-ts-37260)
+- Modifica [worker/customers/service.ts:351](sql-customers.md#src-worker-customers-service-ts-13324)
+- Lee [worker/features/service.ts:936](sql-features.md#src-worker-features-service-ts-37272)
 - Modifica [worker/supplier-accounts/service-v45-draft.ts:280](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-11505)
 - Modifica [worker/supplier-accounts/service.ts:197](sql-supplier-accounts.md#src-worker-supplier-accounts-service-ts-7954)
 
@@ -64,12 +64,12 @@
 - Lee [worker/accounts/installments.ts:259](sql-accounts.md#src-worker-accounts-installments-ts-11483)
 - Lee [worker/accounts/installments.ts:333](sql-accounts.md#src-worker-accounts-installments-ts-14666)
 - Lee [worker/application.ts:449](sql-application.md#src-worker-application-ts-17378)
-- Modifica [worker/customers/service.ts:494](sql-customers.md#src-worker-customers-service-ts-19209)
+- Modifica [worker/customers/service.ts:506](sql-customers.md#src-worker-customers-service-ts-19945)
 - Lee [worker/expenses/service.ts:73](sql-expenses.md#src-worker-expenses-service-ts-3235)
 - Lee [worker/expenses/service.ts:111](sql-expenses.md#src-worker-expenses-service-ts-4886)
 - Lee [worker/expenses/service.ts:355](sql-expenses.md#src-worker-expenses-service-ts-14945)
 - Modifica [worker/expenses/service.ts:411](sql-expenses.md#src-worker-expenses-service-ts-17306)
-- Lee [worker/features/service.ts:364](sql-features.md#src-worker-features-service-ts-13504)
+- Lee [worker/features/service.ts:364](sql-features.md#src-worker-features-service-ts-13516)
 - Lee [worker/funds/service.ts:32](sql-funds.md#src-worker-funds-service-ts-1188)
 - Lee [worker/funds/service.ts:117](sql-funds.md#src-worker-funds-service-ts-4484)
 - Lee [worker/funds/service.ts:292](sql-funds.md#src-worker-funds-service-ts-12297)
@@ -96,8 +96,8 @@
 - Lee [worker/accounts/installments.ts:259](sql-accounts.md#src-worker-accounts-installments-ts-11483)
 - Lee [worker/application.ts:438](sql-application.md#src-worker-application-ts-16899)
 - Lee [worker/application.ts:449](sql-application.md#src-worker-application-ts-17378)
-- Modifica [worker/customers/service.ts:468](sql-customers.md#src-worker-customers-service-ts-18307)
-- Modifica [worker/customers/service.ts:542](sql-customers.md#src-worker-customers-service-ts-21284)
+- Modifica [worker/customers/service.ts:480](sql-customers.md#src-worker-customers-service-ts-19043)
+- Modifica [worker/customers/service.ts:554](sql-customers.md#src-worker-customers-service-ts-22020)
 - Lee [worker/expenses/service.ts:73](sql-expenses.md#src-worker-expenses-service-ts-3235)
 - Lee [worker/expenses/service.ts:104](sql-expenses.md#src-worker-expenses-service-ts-4447)
 - Lee [worker/expenses/service.ts:111](sql-expenses.md#src-worker-expenses-service-ts-4886)
@@ -105,7 +105,7 @@
 - Modifica [worker/expenses/service.ts:186](sql-expenses.md#src-worker-expenses-service-ts-8255)
 - Lee [worker/expenses/service.ts:347](sql-expenses.md#src-worker-expenses-service-ts-14617)
 - Modifica [worker/expenses/service.ts:393](sql-expenses.md#src-worker-expenses-service-ts-16646)
-- Lee [worker/features/service.ts:364](sql-features.md#src-worker-features-service-ts-13504)
+- Lee [worker/features/service.ts:364](sql-features.md#src-worker-features-service-ts-13516)
 - Lee [worker/funds/service.ts:32](sql-funds.md#src-worker-funds-service-ts-1188)
 - Lee [worker/funds/service.ts:96](sql-funds.md#src-worker-funds-service-ts-3497)
 - Lee [worker/funds/service.ts:109](sql-funds.md#src-worker-funds-service-ts-4168)
@@ -208,8 +208,8 @@
 - Lee [worker/control/service.ts:55](sql-control.md#src-worker-control-service-ts-2459)
 - Lee [worker/control/service.ts:168](sql-control.md#src-worker-control-service-ts-6863)
 - Lee [worker/control/service.ts:220](sql-control.md#src-worker-control-service-ts-8798)
-- Lee [worker/features/service.ts:492](sql-features.md#src-worker-features-service-ts-17936)
-- Modifica [worker/features/service.ts:1104](sql-features.md#src-worker-features-service-ts-45220)
+- Lee [worker/features/service.ts:492](sql-features.md#src-worker-features-service-ts-17948)
+- Modifica [worker/features/service.ts:1104](sql-features.md#src-worker-features-service-ts-45232)
 - Lee [worker/funds/link-account-payment.ts:15](sql-funds.md#src-worker-funds-link-account-payment-ts-530)
 - Lee [worker/funds/link-sale-payment.ts:18](sql-funds.md#src-worker-funds-link-sale-payment-ts-684)
 - Lee [worker/plans/service.ts:84](sql-plans.md#src-worker-plans-service-ts-3110)
@@ -226,14 +226,17 @@
 - Lee [server/sales-export-snapshot.ts:30](sql-server.md#src-server-sales-export-snapshot-ts-799)
 - Modifica [worker/control/commercial.ts:633](sql-control.md#src-worker-control-commercial-ts-23984)
 - Lee [worker/delivery-notes/service.ts:357](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-16112)
-- Lee [worker/features/service.ts:488](sql-features.md#src-worker-features-service-ts-17762)
-- Modifica [worker/features/service.ts:1156](sql-features.md#src-worker-features-service-ts-47719)
+- Lee [worker/features/service.ts:488](sql-features.md#src-worker-features-service-ts-17774)
+- Modifica [worker/features/service.ts:1156](sql-features.md#src-worker-features-service-ts-47731)
 - Modifica [worker/operations/service.ts:44](sql-operations.md#src-worker-operations-service-ts-2148)
-- Lee [worker/operations/service.ts:145](sql-operations.md#src-worker-operations-service-ts-6450)
+- Lee [worker/operations/service.ts:143](sql-operations.md#src-worker-operations-service-ts-6448)
 - Lee [worker/receipts/service.ts:53](sql-receipts.md#src-worker-receipts-service-ts-1584)
 
 ### business_units
 
+- Lee [server/fiscal/service.ts:48](sql-server.md#src-server-fiscal-service-ts-2043)
+- Modifica [server/fiscal/service.ts:107](sql-server.md#src-server-fiscal-service-ts-4721)
+- Lee [server/fiscal/service.ts:253](sql-server.md#src-server-fiscal-service-ts-11346)
 - Lee [worker/auth/service.ts:244](sql-auth.md#src-worker-auth-service-ts-9834)
 - Lee [worker/business-units/service.ts:18](sql-business-units.md#src-worker-business-units-service-ts-569)
 - Modifica [worker/business-units/service.ts:63](sql-business-units.md#src-worker-business-units-service-ts-2509)
@@ -243,10 +246,6 @@
 - Lee [server/backups/service.ts:550](sql-server.md#src-server-backups-service-ts-20584)
 - Lee [worker/drafts.ts:9](sql-drafts.md#src-worker-drafts-ts-382)
 - Lee [worker/operations/cash.ts:177](sql-operations.md#src-worker-operations-cash-ts-6994)
-
-### collection_numbers
-
-- Lee [worker/customers/service.ts:687](sql-customers.md#src-worker-customers-service-ts-28015)
 
 ### commercial_allocations
 
@@ -265,8 +264,8 @@
 - Lee [worker/commercial-orders/queries.ts:92](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-5677)
 - Lee [worker/commercial-orders/reservations.ts:82](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-3441)
 - Modifica [worker/commercial-orders/reservations.ts:93](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-4108)
-- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7039)
-- Modifica [worker/commercial-orders/reservations.ts:238](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-10808)
+- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7044)
+- Modifica [worker/commercial-orders/reservations.ts:238](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-10813)
 - Lee [worker/commercial-orders/service.ts:45](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-1569)
 - Lee [worker/commercial-orders/service.ts:57](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-2190)
 - Lee [worker/commercial-orders/service.ts:63](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-2461)
@@ -300,9 +299,9 @@
 - Modifica [worker/commercial-orders/service.ts:492](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-21518)
 - Modifica [worker/commercial-orders/sources.ts:10](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-455)
 - Lee [worker/commercial-orders/sources.ts:16](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-811)
-- Modifica [worker/commercial-orders/sources.ts:60](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-2712)
-- Lee [worker/features/service.ts:330](sql-features.md#src-worker-features-service-ts-12543)
-- Lee [worker/features/service.ts:538](sql-features.md#src-worker-features-service-ts-19721)
+- Modifica [worker/commercial-orders/sources.ts:60](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-2717)
+- Lee [worker/features/service.ts:330](sql-features.md#src-worker-features-service-ts-12555)
+- Lee [worker/features/service.ts:538](sql-features.md#src-worker-features-service-ts-19733)
 - Lee [worker/sales/service.ts:422](sql-sales.md#src-worker-sales-service-ts-17279)
 
 ### commercial_lines
@@ -314,7 +313,8 @@
 - Lee [worker/commercial-orders/queries.ts:92](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-5677)
 - Lee [worker/commercial-orders/reservations.ts:13](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-577)
 - Lee [worker/commercial-orders/reservations.ts:82](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-3441)
-- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7039)
+- Lee [worker/commercial-orders/reservations.ts:169](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-6828)
+- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7044)
 - Lee [worker/commercial-orders/service.ts:48](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-1764)
 - Modifica [worker/commercial-orders/service.ts:129](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-4977)
 - Modifica [worker/commercial-orders/service.ts:268](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-11583)
@@ -328,11 +328,12 @@
 - Lee [worker/commercial-orders/service.ts:482](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-21128)
 - Lee [worker/commercial-orders/service.ts:487](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-21343)
 - Lee [worker/commercial-orders/sources.ts:26](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1319)
-- Lee [worker/commercial-orders/sources.ts:32](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1555)
-- Lee [worker/commercial-orders/sources.ts:38](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1781)
-- Lee [worker/commercial-orders/sources.ts:74](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-3361)
+- Lee [worker/commercial-orders/sources.ts:32](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1560)
+- Lee [worker/commercial-orders/sources.ts:38](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1786)
+- Lee [worker/commercial-orders/sources.ts:74](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-3366)
+- Modifica [worker/commercial-orders/sources.ts:102](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-4703)
 - Lee [worker/delivery-notes/service.ts:221](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-9473)
-- Lee [worker/features/service.ts:330](sql-features.md#src-worker-features-service-ts-12543)
+- Lee [worker/features/service.ts:330](sql-features.md#src-worker-features-service-ts-12555)
 - Lee [worker/sales/service.ts:431](sql-sales.md#src-worker-sales-service-ts-17746)
 - Lee [worker/stock/repository.ts:83](sql-stock.md#src-worker-stock-repository-ts-3254)
 
@@ -395,43 +396,42 @@ Sin coincidencias literales.
 
 ### customer_collection_allocations
 
-- Lee [worker/customers/service.ts:680](sql-customers.md#src-worker-customers-service-ts-27559)
+- Lee [worker/customers/service.ts:692](sql-customers.md#src-worker-customers-service-ts-28109)
 
 ### customer_collections
 
-- Lee [worker/customers/service.ts:374](sql-customers.md#src-worker-customers-service-ts-14220)
-- Lee [worker/customers/service.ts:609](sql-customers.md#src-worker-customers-service-ts-24791)
-- Lee [worker/customers/service.ts:661](sql-customers.md#src-worker-customers-service-ts-26927)
+- Lee [worker/customers/service.ts:386](sql-customers.md#src-worker-customers-service-ts-14956)
+- Lee [worker/customers/service.ts:621](sql-customers.md#src-worker-customers-service-ts-25514)
 
 ### customer_credits
 
-- Lee [worker/customers/service.ts:615](sql-customers.md#src-worker-customers-service-ts-25018)
+- Lee [worker/customers/service.ts:627](sql-customers.md#src-worker-customers-service-ts-25741)
 
 ### customer_receivables
 
 - Lee [worker/commercial-orders/queries.ts:37](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-2417)
-- Lee [worker/customers/service.ts:141](sql-customers.md#src-worker-customers-service-ts-4441)
-- Lee [worker/customers/service.ts:197](sql-customers.md#src-worker-customers-service-ts-6427)
-- Lee [worker/customers/service.ts:294](sql-customers.md#src-worker-customers-service-ts-11035)
-- Lee [worker/customers/service.ts:348](sql-customers.md#src-worker-customers-service-ts-13039)
-- Lee [worker/customers/service.ts:390](sql-customers.md#src-worker-customers-service-ts-15018)
-- Lee [worker/customers/service.ts:587](sql-customers.md#src-worker-customers-service-ts-23997)
-- Lee [worker/features/service.ts:1065](sql-features.md#src-worker-features-service-ts-43651)
+- Lee [worker/customers/service.ts:153](sql-customers.md#src-worker-customers-service-ts-5177)
+- Lee [worker/customers/service.ts:209](sql-customers.md#src-worker-customers-service-ts-7163)
+- Lee [worker/customers/service.ts:306](sql-customers.md#src-worker-customers-service-ts-11771)
+- Lee [worker/customers/service.ts:360](sql-customers.md#src-worker-customers-service-ts-13775)
+- Lee [worker/customers/service.ts:402](sql-customers.md#src-worker-customers-service-ts-15754)
+- Lee [worker/customers/service.ts:599](sql-customers.md#src-worker-customers-service-ts-24720)
+- Lee [worker/features/service.ts:1065](sql-features.md#src-worker-features-service-ts-43663)
 
 ### customers
 
 - Lee [server/excel.ts:290](sql-server.md#src-server-excel-ts-8708)
 - Lee [worker/commercial-orders/delivery.ts:72](sql-commercial-orders.md#src-worker-commercial-orders-delivery-ts-3531)
-- Lee [worker/customers/service.ts:99](sql-customers.md#src-worker-customers-service-ts-2864)
-- Lee [worker/customers/service.ts:137](sql-customers.md#src-worker-customers-service-ts-4242)
-- Lee [worker/customers/service.ts:176](sql-customers.md#src-worker-customers-service-ts-5707)
-- Lee [worker/customers/service.ts:188](sql-customers.md#src-worker-customers-service-ts-6113)
+- Lee [worker/customers/service.ts:111](sql-customers.md#src-worker-customers-service-ts-3600)
+- Lee [worker/customers/service.ts:149](sql-customers.md#src-worker-customers-service-ts-4978)
+- Lee [worker/customers/service.ts:188](sql-customers.md#src-worker-customers-service-ts-6443)
+- Lee [worker/customers/service.ts:200](sql-customers.md#src-worker-customers-service-ts-6849)
 
 ### delivery_notes
 
-- Lee [server/fiscal/service.ts:71](sql-server.md#src-server-fiscal-service-ts-2966)
-- Lee [server/fiscal/service.ts:81](sql-server.md#src-server-fiscal-service-ts-3452)
-- Lee [server/fiscal/service.ts:180](sql-server.md#src-server-fiscal-service-ts-8348)
+- Lee [server/fiscal/service.ts:71](sql-server.md#src-server-fiscal-service-ts-2967)
+- Lee [server/fiscal/service.ts:81](sql-server.md#src-server-fiscal-service-ts-3453)
+- Lee [server/fiscal/service.ts:180](sql-server.md#src-server-fiscal-service-ts-8304)
 - Lee [worker/commercial-orders/queries.ts:37](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-2417)
 - Lee [worker/delivery-notes/service.ts:94](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-3614)
 - Lee [worker/delivery-notes/service.ts:206](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-8446)
@@ -468,31 +468,25 @@ Sin coincidencias literales.
 - Modifica [worker/expenses/service.ts:332](sql-expenses.md#src-worker-expenses-service-ts-14011)
 - Modifica [worker/expenses/service.ts:416](sql-expenses.md#src-worker-expenses-service-ts-17511)
 - Lee [worker/expenses/service.ts:438](sql-expenses.md#src-worker-expenses-service-ts-18243)
-- Lee [worker/features/service.ts:949](sql-features.md#src-worker-features-service-ts-37784)
+- Lee [worker/features/service.ts:949](sql-features.md#src-worker-features-service-ts-37796)
 - Lee [worker/funds/service.ts:455](sql-funds.md#src-worker-funds-service-ts-18665)
 - Lee [worker/locations/service.ts:117](sql-locations.md#src-worker-locations-service-ts-4406)
 - Lee [worker/locations/service.ts:202](sql-locations.md#src-worker-locations-service-ts-10324)
 
 ### fiscal_invoices
 
-- Lee [server/fiscal/service.ts:54](sql-server.md#src-server-fiscal-service-ts-2288)
-- Lee [server/fiscal/service.ts:81](sql-server.md#src-server-fiscal-service-ts-3452)
-- Lee [server/fiscal/service.ts:102](sql-server.md#src-server-fiscal-service-ts-4502)
-- Lee [server/fiscal/service.ts:145](sql-server.md#src-server-fiscal-service-ts-6319)
-- Lee [server/fiscal/service.ts:154](sql-server.md#src-server-fiscal-service-ts-6875)
-- Modifica [server/fiscal/service.ts:202](sql-server.md#src-server-fiscal-service-ts-9088)
-- Lee [server/fiscal/service.ts:242](sql-server.md#src-server-fiscal-service-ts-10717)
-- Modifica [server/fiscal/service.ts:259](sql-server.md#src-server-fiscal-service-ts-11637)
-- Modifica [server/fiscal/service.ts:266](sql-server.md#src-server-fiscal-service-ts-11966)
-- Modifica [server/fiscal/service.ts:270](sql-server.md#src-server-fiscal-service-ts-12135)
+- Lee [server/fiscal/service.ts:54](sql-server.md#src-server-fiscal-service-ts-2289)
+- Lee [server/fiscal/service.ts:81](sql-server.md#src-server-fiscal-service-ts-3453)
+- Lee [server/fiscal/service.ts:102](sql-server.md#src-server-fiscal-service-ts-4503)
+- Lee [server/fiscal/service.ts:145](sql-server.md#src-server-fiscal-service-ts-6275)
+- Lee [server/fiscal/service.ts:154](sql-server.md#src-server-fiscal-service-ts-6831)
+- Modifica [server/fiscal/service.ts:202](sql-server.md#src-server-fiscal-service-ts-9044)
+- Lee [server/fiscal/service.ts:242](sql-server.md#src-server-fiscal-service-ts-10673)
+- Modifica [server/fiscal/service.ts:259](sql-server.md#src-server-fiscal-service-ts-11594)
+- Modifica [server/fiscal/service.ts:266](sql-server.md#src-server-fiscal-service-ts-11923)
+- Modifica [server/fiscal/service.ts:270](sql-server.md#src-server-fiscal-service-ts-12092)
 - Lee [worker/delivery-notes/service.ts:212](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-9087)
 - Lee [worker/sales/service.ts:787](sql-sales.md#src-worker-sales-service-ts-32157)
-
-### fiscal_profiles
-
-- Lee [server/fiscal/service.ts:48](sql-server.md#src-server-fiscal-service-ts-2043)
-- Modifica [server/fiscal/service.ts:107](sql-server.md#src-server-fiscal-service-ts-4720)
-- Lee [server/fiscal/service.ts:253](sql-server.md#src-server-fiscal-service-ts-11390)
 
 ### fund_accounts
 
@@ -567,7 +561,7 @@ Sin coincidencias literales.
 ### installment_adjustments
 
 - Modifica [worker/accounts/installments.ts:80](sql-accounts.md#src-worker-accounts-installments-ts-3230)
-- Lee [worker/customers/service.ts:312](sql-customers.md#src-worker-customers-service-ts-11634)
+- Lee [worker/customers/service.ts:324](sql-customers.md#src-worker-customers-service-ts-12370)
 
 ### installment_allocations
 
@@ -608,15 +602,15 @@ Sin coincidencias literales.
 ### inventory_lots
 
 - Lee [worker/commercial-orders/delivery.ts:111](sql-commercial-orders.md#src-worker-commercial-orders-delivery-ts-5533)
-- Lee [worker/commercial-orders/reservations.ts:203](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-8906)
+- Lee [worker/commercial-orders/reservations.ts:203](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-8911)
 - Lee [worker/control/operations.ts:259](sql-control.md#src-worker-control-operations-ts-10974)
 - Lee [worker/control/operations.ts:504](sql-control.md#src-worker-control-operations-ts-20009)
 - Modifica [worker/control/operations.ts:540](sql-control.md#src-worker-control-operations-ts-21530)
 - Lee [worker/control/operations.ts:611](sql-control.md#src-worker-control-operations-ts-24742)
 - Lee [worker/control/replenishment.ts:820](sql-control.md#src-worker-control-replenishment-ts-35385)
 - Lee [worker/delivery-notes/service.ts:127](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-5035)
-- Lee [worker/locations/service.ts:794](sql-locations.md#src-worker-locations-service-ts-37802)
-- Modifica [worker/locations/service.ts:838](sql-locations.md#src-worker-locations-service-ts-39851)
+- Lee [worker/locations/service.ts:794](sql-locations.md#src-worker-locations-service-ts-37673)
+- Modifica [worker/locations/service.ts:838](sql-locations.md#src-worker-locations-service-ts-39722)
 - Modifica [worker/lots/service.ts:32](sql-lots.md#src-worker-lots-service-ts-1214)
 - Modifica [worker/lots/service.ts:80](sql-lots.md#src-worker-lots-service-ts-3321)
 - Lee [worker/lots/service.ts:195](sql-lots.md#src-worker-lots-service-ts-7802)
@@ -635,8 +629,8 @@ Sin coincidencias literales.
 
 ### invoice_receipt_allocations
 
-- Lee [worker/features/service.ts:383](sql-features.md#src-worker-features-service-ts-14211)
-- Lee [worker/features/service.ts:398](sql-features.md#src-worker-features-service-ts-14811)
+- Lee [worker/features/service.ts:383](sql-features.md#src-worker-features-service-ts-14223)
+- Lee [worker/features/service.ts:398](sql-features.md#src-worker-features-service-ts-14823)
 - Lee [worker/purchases/service.ts:439](sql-purchases.md#src-worker-purchases-service-ts-16760)
 - Modifica [worker/supplier-accounts/service-v45-draft.ts:56](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-2265)
 - Lee [worker/supplier-invoices/matching.ts:23](sql-supplier-invoices.md#src-worker-supplier-invoices-matching-ts-946)
@@ -655,7 +649,7 @@ Sin coincidencias literales.
 ### location_inventory_balances
 
 - Lee [worker/commercial-orders/reservations.ts:13](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-577)
-- Lee [worker/commercial-orders/sources.ts:38](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1781)
+- Lee [worker/commercial-orders/sources.ts:38](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1786)
 - Lee [worker/control/commercial.ts:428](sql-control.md#src-worker-control-commercial-ts-14977)
 - Lee [worker/control/operations.ts:221](sql-control.md#src-worker-control-operations-ts-9503)
 - Lee [worker/control/replenishment.ts:811](sql-control.md#src-worker-control-replenishment-ts-35050)
@@ -668,15 +662,15 @@ Sin coincidencias literales.
 ### location_lot_balances
 
 - Lee [worker/application.ts:1167](sql-application.md#src-worker-application-ts-50500)
-- Lee [worker/commercial-orders/reservations.ts:203](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-8906)
+- Lee [worker/commercial-orders/reservations.ts:203](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-8911)
 - Lee [worker/control/operations.ts:259](sql-control.md#src-worker-control-operations-ts-10974)
 - Lee [worker/control/operations.ts:504](sql-control.md#src-worker-control-operations-ts-20009)
 - Modifica [worker/control/operations.ts:535](sql-control.md#src-worker-control-operations-ts-21319)
 - Lee [worker/control/operations.ts:611](sql-control.md#src-worker-control-operations-ts-24742)
 - Lee [worker/control/replenishment.ts:820](sql-control.md#src-worker-control-replenishment-ts-35385)
-- Lee [worker/locations/service.ts:764](sql-locations.md#src-worker-locations-service-ts-36426)
-- Modifica [worker/locations/service.ts:775](sql-locations.md#src-worker-locations-service-ts-36852)
-- Lee [worker/locations/service.ts:794](sql-locations.md#src-worker-locations-service-ts-37802)
+- Lee [worker/locations/service.ts:764](sql-locations.md#src-worker-locations-service-ts-36297)
+- Modifica [worker/locations/service.ts:775](sql-locations.md#src-worker-locations-service-ts-36723)
+- Lee [worker/locations/service.ts:794](sql-locations.md#src-worker-locations-service-ts-37673)
 - Lee [worker/lots/service.ts:117](sql-lots.md#src-worker-lots-service-ts-4416)
 - Modifica [worker/lots/service.ts:137](sql-lots.md#src-worker-lots-service-ts-5265)
 - Lee [worker/lots/service.ts:395](sql-lots.md#src-worker-lots-service-ts-16567)
@@ -708,12 +702,12 @@ Sin coincidencias literales.
 - Lee [worker/locations/service.ts:117](sql-locations.md#src-worker-locations-service-ts-4406)
 - Modifica [worker/locations/service.ts:239](sql-locations.md#src-worker-locations-service-ts-11948)
 - Modifica [worker/locations/service.ts:269](sql-locations.md#src-worker-locations-service-ts-13676)
-- Lee [worker/locations/service.ts:612](sql-locations.md#src-worker-locations-service-ts-29816)
-- Lee [worker/locations/service.ts:658](sql-locations.md#src-worker-locations-service-ts-32273)
-- Lee [worker/locations/service.ts:707](sql-locations.md#src-worker-locations-service-ts-34563)
+- Lee [worker/locations/service.ts:612](sql-locations.md#src-worker-locations-service-ts-29687)
+- Lee [worker/locations/service.ts:658](sql-locations.md#src-worker-locations-service-ts-32144)
+- Lee [worker/locations/service.ts:707](sql-locations.md#src-worker-locations-service-ts-34434)
 - Lee [worker/lots/service.ts:107](sql-lots.md#src-worker-lots-service-ts-4117)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
-- Lee [worker/operations/service.ts:104](sql-operations.md#src-worker-operations-service-ts-4738)
+- Lee [worker/operations/service.ts:104](sql-operations.md#src-worker-operations-service-ts-4793)
 - Lee [worker/prepared-orders/service.ts:143](sql-prepared-orders.md#src-worker-prepared-orders-service-ts-5384)
 - Lee [worker/stock/repository.ts:19](sql-stock.md#src-worker-stock-repository-ts-723)
 - Lee [worker/supplier-returns/service.ts:1019](sql-supplier-returns.md#src-worker-supplier-returns-service-ts-42577)
@@ -737,7 +731,7 @@ Sin coincidencias literales.
 ### lot_product_settings
 
 - Lee [worker/control/operations.ts:478](sql-control.md#src-worker-control-operations-ts-19061)
-- Lee [worker/locations/service.ts:782](sql-locations.md#src-worker-locations-service-ts-37284)
+- Lee [worker/locations/service.ts:782](sql-locations.md#src-worker-locations-service-ts-37155)
 - Lee [worker/lots/service.ts:147](sql-lots.md#src-worker-lots-service-ts-5648)
 - Lee [worker/lots/service.ts:157](sql-lots.md#src-worker-lots-service-ts-6068)
 - Lee [worker/lots/service.ts:229](sql-lots.md#src-worker-lots-service-ts-9346)
@@ -748,6 +742,10 @@ Sin coincidencias literales.
 
 - Lee [worker/notifications/service.ts:127](sql-notifications.md#src-worker-notifications-service-ts-5846)
 - Modifica [worker/notifications/service.ts:140](sql-notifications.md#src-worker-notifications-service-ts-6763)
+
+### numbered_customer_collections
+
+Sin coincidencias literales.
 
 ### obligation_installments
 
@@ -768,12 +766,12 @@ Sin coincidencias literales.
 - Modifica [worker/accounts/installments.ts:385](sql-accounts.md#src-worker-accounts-installments-ts-16775)
 - Lee [worker/accounts/installments.ts:454](sql-accounts.md#src-worker-accounts-installments-ts-19586)
 - Modifica [worker/accounts/installments.ts:460](sql-accounts.md#src-worker-accounts-installments-ts-19929)
-- Lee [worker/customers/service.ts:312](sql-customers.md#src-worker-customers-service-ts-11634)
+- Lee [worker/customers/service.ts:324](sql-customers.md#src-worker-customers-service-ts-12370)
 
 ### opening_balance_allocations
 
-- Modifica [worker/customers/service.ts:515](sql-customers.md#src-worker-customers-service-ts-20203)
-- Lee [worker/customers/service.ts:699](sql-customers.md#src-worker-customers-service-ts-28465)
+- Modifica [worker/customers/service.ts:527](sql-customers.md#src-worker-customers-service-ts-20939)
+- Lee [worker/customers/service.ts:711](sql-customers.md#src-worker-customers-service-ts-28910)
 - Modifica [worker/imports/opening-accounts.ts:411](sql-imports.md#src-worker-imports-opening-accounts-ts-17266)
 - Modifica [worker/supplier-accounts/service-v45-draft.ts:211](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-9060)
 - Lee [worker/supplier-accounts/service-v45-draft.ts:381](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-15748)
@@ -781,13 +779,13 @@ Sin coincidencias literales.
 ### opening_balances
 
 - Lee [worker/control/operations.ts:725](sql-control.md#src-worker-control-operations-ts-29966)
-- Lee [worker/customers/service.ts:149](sql-customers.md#src-worker-customers-service-ts-4696)
-- Lee [worker/customers/service.ts:205](sql-customers.md#src-worker-customers-service-ts-6913)
-- Lee [worker/customers/service.ts:427](sql-customers.md#src-worker-customers-service-ts-16707)
-- Modifica [worker/customers/service.ts:520](sql-customers.md#src-worker-customers-service-ts-20431)
-- Lee [worker/customers/service.ts:642](sql-customers.md#src-worker-customers-service-ts-25905)
-- Lee [worker/customers/service.ts:649](sql-customers.md#src-worker-customers-service-ts-26299)
-- Lee [worker/features/service.ts:350](sql-features.md#src-worker-features-service-ts-13134)
+- Lee [worker/customers/service.ts:161](sql-customers.md#src-worker-customers-service-ts-5432)
+- Lee [worker/customers/service.ts:217](sql-customers.md#src-worker-customers-service-ts-7649)
+- Lee [worker/customers/service.ts:439](sql-customers.md#src-worker-customers-service-ts-17443)
+- Modifica [worker/customers/service.ts:532](sql-customers.md#src-worker-customers-service-ts-21167)
+- Lee [worker/customers/service.ts:654](sql-customers.md#src-worker-customers-service-ts-26628)
+- Lee [worker/customers/service.ts:661](sql-customers.md#src-worker-customers-service-ts-27022)
+- Lee [worker/features/service.ts:350](sql-features.md#src-worker-features-service-ts-13146)
 - Modifica [worker/imports/opening-accounts.ts:95](sql-imports.md#src-worker-imports-opening-accounts-ts-3655)
 - Lee [worker/imports/opening-accounts.ts:164](sql-imports.md#src-worker-imports-opening-accounts-ts-6736)
 - Lee [worker/imports/opening-accounts.ts:170](sql-imports.md#src-worker-imports-opening-accounts-ts-7039)
@@ -810,7 +808,7 @@ Sin coincidencias literales.
 - Lee [worker/accounts/installments.ts:162](sql-accounts.md#src-worker-accounts-installments-ts-7073)
 - Lee [worker/accounts/installments.ts:207](sql-accounts.md#src-worker-accounts-installments-ts-9114)
 - Lee [worker/control/service.ts:122](sql-control.md#src-worker-control-service-ts-4978)
-- Lee [worker/customers/service.ts:81](sql-customers.md#src-worker-customers-service-ts-2301)
+- Lee [worker/customers/service.ts:93](sql-customers.md#src-worker-customers-service-ts-3037)
 - Lee [worker/imports/opening-accounts.ts:65](sql-imports.md#src-worker-imports-opening-accounts-ts-2404)
 - Lee [worker/imports/opening-accounts.ts:79](sql-imports.md#src-worker-imports-opening-accounts-ts-3001)
 - Modifica [worker/imports/opening-accounts.ts:120](sql-imports.md#src-worker-imports-opening-accounts-ts-4968)
@@ -828,7 +826,7 @@ Sin coincidencias literales.
 - Lee [worker/commercial-orders/reservations.ts:59](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-2479)
 - Modifica [worker/commercial-orders/reservations.ts:113](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-4944)
 - Lee [worker/commercial-orders/reservations.ts:152](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-6185)
-- Modifica [worker/commercial-orders/reservations.ts:247](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-11183)
+- Modifica [worker/commercial-orders/reservations.ts:247](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-11188)
 - Modifica [worker/control/operations.ts:458](sql-control.md#src-worker-control-operations-ts-18482)
 - Modifica [worker/control/operations.ts:524](sql-control.md#src-worker-control-operations-ts-20746)
 - Modifica [worker/lots/service.ts:290](sql-lots.md#src-worker-lots-service-ts-12228)
@@ -864,22 +862,16 @@ Sin coincidencias literales.
 - Lee [worker/supplier-returns/service.ts:1144](sql-supplier-returns.md#src-worker-supplier-returns-service-ts-48250)
 - Modifica [worker/supplier-returns/service.ts:1173](sql-supplier-returns.md#src-worker-supplier-returns-service-ts-49432)
 
-### order_sources
-
-- Lee [worker/commercial-orders/reservations.ts:169](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-6828)
-- Lee [worker/commercial-orders/sources.ts:26](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1319)
-- Modifica [worker/commercial-orders/sources.ts:102](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-4698)
-
 ### parties
 
 - Lee [worker/accounts/advances.ts:365](sql-accounts.md#src-worker-accounts-advances-ts-16728)
 - Lee [worker/commercial-orders/queries.ts:21](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-791)
 - Lee [worker/commercial-orders/queries.ts:92](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-5677)
 - Lee [worker/commercial-orders/service.ts:101](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-3900)
-- Modifica [worker/customers/service.ts:104](sql-customers.md#src-worker-customers-service-ts-3234)
-- Modifica [worker/customers/service.ts:118](sql-customers.md#src-worker-customers-service-ts-3688)
-- Modifica [worker/customers/service.ts:231](sql-customers.md#src-worker-customers-service-ts-8232)
-- Modifica [worker/customers/service.ts:253](sql-customers.md#src-worker-customers-service-ts-9057)
+- Modifica [worker/customers/service.ts:116](sql-customers.md#src-worker-customers-service-ts-3970)
+- Modifica [worker/customers/service.ts:130](sql-customers.md#src-worker-customers-service-ts-4424)
+- Modifica [worker/customers/service.ts:243](sql-customers.md#src-worker-customers-service-ts-8968)
+- Modifica [worker/customers/service.ts:265](sql-customers.md#src-worker-customers-service-ts-9793)
 - Lee [worker/expenses/service.ts:272](sql-expenses.md#src-worker-expenses-service-ts-11585)
 - Lee [worker/funds/service.ts:32](sql-funds.md#src-worker-funds-service-ts-1188)
 - Lee [worker/imports/opening-accounts.ts:308](sql-imports.md#src-worker-imports-opening-accounts-ts-13195)
@@ -968,7 +960,7 @@ Sin coincidencias literales.
 ### product_cost_states
 
 - Lee [worker/costs/service.ts:25](sql-costs.md#src-worker-costs-service-ts-883)
-- Lee [worker/locations/service.ts:354](sql-locations.md#src-worker-locations-service-ts-18108)
+- Lee [worker/locations/service.ts:354](sql-locations.md#src-worker-locations-service-ts-17979)
 
 ### product_labels
 
@@ -996,9 +988,9 @@ Sin coincidencias literales.
 - Lee [server/product-export-snapshot.ts:36](sql-server.md#src-server-product-export-snapshot-ts-1213)
 - Lee [worker/commercial-orders/delivery.ts:92](sql-commercial-orders.md#src-worker-commercial-orders-delivery-ts-4428)
 - Lee [worker/commercial-orders/queries.ts:30](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-1461)
-- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7039)
+- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7044)
 - Lee [worker/commercial-orders/service.ts:132](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-5194)
-- Lee [worker/commercial-orders/sources.ts:32](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1555)
+- Lee [worker/commercial-orders/sources.ts:32](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1560)
 - Lee [worker/control/commercial.ts:113](sql-control.md#src-worker-control-commercial-ts-3929)
 - Lee [worker/control/commercial.ts:428](sql-control.md#src-worker-control-commercial-ts-14977)
 - Lee [worker/control/commercial.ts:594](sql-control.md#src-worker-control-commercial-ts-22558)
@@ -1015,8 +1007,8 @@ Sin coincidencias literales.
 - Modifica [worker/costs/service.ts:207](sql-costs.md#src-worker-costs-service-ts-7485)
 - Modifica [worker/costs/service.ts:252](sql-costs.md#src-worker-costs-service-ts-8888)
 - Modifica [worker/costs/service.ts:284](sql-costs.md#src-worker-costs-service-ts-9855)
-- Lee [worker/features/service.ts:920](sql-features.md#src-worker-features-service-ts-36579)
-- Modifica [worker/features/service.ts:1151](sql-features.md#src-worker-features-service-ts-47530)
+- Lee [worker/features/service.ts:920](sql-features.md#src-worker-features-service-ts-36591)
+- Modifica [worker/features/service.ts:1151](sql-features.md#src-worker-features-service-ts-47542)
 - Lee [worker/locations/service.ts:76](sql-locations.md#src-worker-locations-service-ts-2891)
 - Lee [worker/locations/service.ts:80](sql-locations.md#src-worker-locations-service-ts-3073)
 - Lee [worker/locations/service.ts:117](sql-locations.md#src-worker-locations-service-ts-4406)
@@ -1068,7 +1060,7 @@ Sin coincidencias literales.
 - Lee [worker/control/replenishment.ts:847](sql-control.md#src-worker-control-replenishment-ts-37064)
 - Lee [worker/delivery-notes/service.ts:141](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-5699)
 - Lee [worker/delivery-notes/service.ts:229](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-9861)
-- Lee [worker/features/service.ts:383](sql-features.md#src-worker-features-service-ts-14211)
+- Lee [worker/features/service.ts:383](sql-features.md#src-worker-features-service-ts-14223)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
 - Modifica [worker/purchases/service.ts:301](sql-purchases.md#src-worker-purchases-service-ts-11670)
 - Lee [worker/purchases/service.ts:419](sql-purchases.md#src-worker-purchases-service-ts-16049)
@@ -1100,7 +1092,7 @@ Sin coincidencias literales.
 - Lee [worker/control/replenishment.ts:635](sql-control.md#src-worker-control-replenishment-ts-27422)
 - Lee [worker/control/replenishment.ts:847](sql-control.md#src-worker-control-replenishment-ts-37064)
 - Lee [worker/delivery-notes/service.ts:147](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-5962)
-- Lee [worker/features/service.ts:383](sql-features.md#src-worker-features-service-ts-14211)
+- Lee [worker/features/service.ts:383](sql-features.md#src-worker-features-service-ts-14223)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
 - Lee [worker/purchases/repository.ts:44](sql-purchases.md#src-worker-purchases-repository-ts-1289)
 - Lee [worker/purchases/repository.ts:143](sql-purchases.md#src-worker-purchases-repository-ts-5141)
@@ -1146,7 +1138,7 @@ Sin coincidencias literales.
 - Modifica [worker/operations/cash.ts:335](sql-operations.md#src-worker-operations-cash-ts-12586)
 - Lee [worker/operations/cash.ts:357](sql-operations.md#src-worker-operations-cash-ts-13446)
 - Modifica [worker/operations/cash.ts:365](sql-operations.md#src-worker-operations-cash-ts-13773)
-- Lee [worker/operations/service.ts:129](sql-operations.md#src-worker-operations-service-ts-5887)
+- Lee [worker/operations/service.ts:127](sql-operations.md#src-worker-operations-service-ts-5885)
 
 ### register_shifts
 
@@ -1208,7 +1200,7 @@ Sin coincidencias literales.
 - Lee [worker/control/replenishment.ts:658](sql-control.md#src-worker-control-replenishment-ts-28493)
 - Lee [worker/control/replenishment.ts:788](sql-control.md#src-worker-control-replenishment-ts-33804)
 - Lee [worker/delivery-notes/service.ts:229](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-9861)
-- Lee [worker/features/service.ts:1035](sql-features.md#src-worker-features-service-ts-42110)
+- Lee [worker/features/service.ts:1035](sql-features.md#src-worker-features-service-ts-42122)
 
 ### replenishment_product_rules
 
@@ -1245,16 +1237,16 @@ Sin coincidencias literales.
 
 ### sale_items
 
-- Lee [server/fiscal/service.ts:122](sql-server.md#src-server-fiscal-service-ts-5343)
+- Lee [server/fiscal/service.ts:122](sql-server.md#src-server-fiscal-service-ts-5299)
 - Lee [worker/commercial-orders/delivery.ts:92](sql-commercial-orders.md#src-worker-commercial-orders-delivery-ts-4428)
 - Modifica [worker/commercial-orders/delivery.ts:189](sql-commercial-orders.md#src-worker-commercial-orders-delivery-ts-8945)
 - Lee [worker/commercial-orders/delivery.ts:222](sql-commercial-orders.md#src-worker-commercial-orders-delivery-ts-10112)
 - Lee [worker/commercial-orders/queries.ts:30](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-1461)
 - Lee [worker/commercial-orders/queries.ts:37](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-2417)
-- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7039)
+- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7044)
 - Lee [worker/commercial-orders/service.ts:403](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-17442)
 - Lee [worker/commercial-orders/service.ts:439](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-19154)
-- Lee [worker/commercial-orders/sources.ts:74](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-3361)
+- Lee [worker/commercial-orders/sources.ts:74](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-3366)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
 - Modifica [worker/returns/service.ts:237](sql-returns.md#src-worker-returns-service-ts-9787)
 - Lee [worker/sales/service.ts:70](sql-sales.md#src-worker-sales-service-ts-3409)
@@ -1301,9 +1293,9 @@ Sin coincidencias literales.
 - Lee [worker/control/replenishment.ts:757](sql-control.md#src-worker-control-replenishment-ts-32444)
 - Lee [worker/control/replenishment.ts:772](sql-control.md#src-worker-control-replenishment-ts-32991)
 - Lee [worker/control/workspace.ts:296](sql-control.md#src-worker-control-workspace-ts-12414)
-- Lee [worker/customers/service.ts:587](sql-customers.md#src-worker-customers-service-ts-23997)
-- Lee [worker/customers/service.ts:615](sql-customers.md#src-worker-customers-service-ts-25018)
-- Lee [worker/customers/service.ts:680](sql-customers.md#src-worker-customers-service-ts-27559)
+- Lee [worker/customers/service.ts:599](sql-customers.md#src-worker-customers-service-ts-24720)
+- Lee [worker/customers/service.ts:627](sql-customers.md#src-worker-customers-service-ts-25741)
+- Lee [worker/customers/service.ts:692](sql-customers.md#src-worker-customers-service-ts-28109)
 - Lee [worker/delivery-notes/service.ts:134](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-5388)
 - Lee [worker/locations/service.ts:117](sql-locations.md#src-worker-locations-service-ts-4406)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
@@ -1385,7 +1377,7 @@ Sin coincidencias literales.
 
 ### sales
 
-- Lee [server/fiscal/service.ts:71](sql-server.md#src-server-fiscal-service-ts-2966)
+- Lee [server/fiscal/service.ts:71](sql-server.md#src-server-fiscal-service-ts-2967)
 - Modifica [server/runtime.ts:594](sql-server.md#src-server-runtime-ts-17876)
 - Lee [server/sales-export-snapshot.ts:55](sql-server.md#src-server-sales-export-snapshot-ts-1587)
 - Lee [worker/accounts/advances.ts:223](sql-accounts.md#src-worker-accounts-advances-ts-9756)
@@ -1401,14 +1393,14 @@ Sin coincidencias literales.
 - Lee [worker/commercial-orders/delivery.ts:222](sql-commercial-orders.md#src-worker-commercial-orders-delivery-ts-10112)
 - Lee [worker/commercial-orders/queries.ts:30](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-1461)
 - Lee [worker/commercial-orders/queries.ts:37](sql-commercial-orders.md#src-worker-commercial-orders-queries-ts-2417)
-- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7039)
+- Lee [worker/commercial-orders/reservations.ts:171](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-7044)
 - Lee [worker/commercial-orders/service.ts:403](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-17442)
 - Lee [worker/commercial-orders/service.ts:439](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-19154)
-- Lee [worker/commercial-orders/sources.ts:74](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-3361)
-- Modifica [worker/customers/service.ts:284](sql-customers.md#src-worker-customers-service-ts-10501)
-- Modifica [worker/customers/service.ts:321](sql-customers.md#src-worker-customers-service-ts-12064)
-- Modifica [worker/customers/service.ts:354](sql-customers.md#src-worker-customers-service-ts-13416)
-- Modifica [worker/customers/service.ts:499](sql-customers.md#src-worker-customers-service-ts-19431)
+- Lee [worker/commercial-orders/sources.ts:74](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-3366)
+- Modifica [worker/customers/service.ts:296](sql-customers.md#src-worker-customers-service-ts-11237)
+- Modifica [worker/customers/service.ts:333](sql-customers.md#src-worker-customers-service-ts-12800)
+- Modifica [worker/customers/service.ts:366](sql-customers.md#src-worker-customers-service-ts-14152)
+- Modifica [worker/customers/service.ts:511](sql-customers.md#src-worker-customers-service-ts-20167)
 - Lee [worker/delivery-notes/service.ts:94](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-3614)
 - Lee [worker/delivery-notes/service.ts:345](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-15684)
 - Lee [worker/delivery-notes/service.ts:363](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-16397)
@@ -1437,7 +1429,7 @@ Sin coincidencias literales.
 - Lee [server/backups/service.ts:241](sql-server.md#src-server-backups-service-ts-8754)
 - Lee [server/backups/service.ts:312](sql-server.md#src-server-backups-service-ts-11595)
 - Lee [worker/db/connection.ts:27](sql-db.md#src-worker-db-connection-ts-1305)
-- Lee [worker/features/service.ts:419](sql-features.md#src-worker-features-service-ts-15554)
+- Lee [worker/features/service.ts:419](sql-features.md#src-worker-features-service-ts-15566)
 - Lee [worker/index.ts:13](sql-index.md#src-worker-index-ts-589)
 
 ### stock_movements
@@ -1474,83 +1466,83 @@ Sin coincidencias literales.
 - Lee [worker/commercial-orders/reservations.ts:13](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-577)
 - Lee [worker/commercial-orders/reservations.ts:72](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-3048)
 - Modifica [worker/commercial-orders/reservations.ts:90](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-3969)
-- Lee [worker/commercial-orders/reservations.ts:203](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-8906)
-- Lee [worker/commercial-orders/reservations.ts:211](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-9593)
-- Lee [worker/commercial-orders/reservations.ts:221](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-10055)
-- Modifica [worker/commercial-orders/reservations.ts:229](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-10419)
-- Modifica [worker/commercial-orders/reservations.ts:233](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-10577)
+- Lee [worker/commercial-orders/reservations.ts:203](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-8911)
+- Lee [worker/commercial-orders/reservations.ts:211](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-9598)
+- Lee [worker/commercial-orders/reservations.ts:221](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-10060)
+- Modifica [worker/commercial-orders/reservations.ts:229](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-10424)
+- Modifica [worker/commercial-orders/reservations.ts:233](sql-commercial-orders.md#src-worker-commercial-orders-reservations-ts-10582)
 - Lee [worker/commercial-orders/service.ts:403](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-17442)
 - Lee [worker/commercial-orders/service.ts:482](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-21128)
 - Modifica [worker/commercial-orders/service.ts:487](sql-commercial-orders.md#src-worker-commercial-orders-service-ts-21343)
-- Lee [worker/commercial-orders/sources.ts:38](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1781)
-- Lee [worker/commercial-orders/sources.ts:94](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-4383)
-- Lee [worker/features/service.ts:316](sql-features.md#src-worker-features-service-ts-12183)
-- Lee [worker/features/service.ts:330](sql-features.md#src-worker-features-service-ts-12543)
-- Lee [worker/locations/service.ts:794](sql-locations.md#src-worker-locations-service-ts-37802)
+- Lee [worker/commercial-orders/sources.ts:38](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-1786)
+- Lee [worker/commercial-orders/sources.ts:94](sql-commercial-orders.md#src-worker-commercial-orders-sources-ts-4388)
+- Lee [worker/features/service.ts:316](sql-features.md#src-worker-features-service-ts-12195)
+- Lee [worker/features/service.ts:330](sql-features.md#src-worker-features-service-ts-12555)
+- Lee [worker/locations/service.ts:794](sql-locations.md#src-worker-locations-service-ts-37673)
 - Lee [worker/lots/service.ts:124](sql-lots.md#src-worker-lots-service-ts-4775)
 - Lee [worker/lots/service.ts:395](sql-lots.md#src-worker-lots-service-ts-16567)
 - Lee [worker/stock/repository.ts:83](sql-stock.md#src-worker-stock-repository-ts-3254)
 
 ### stock_transfer_events
 
-- Lee [worker/locations/service.ts:727](sql-locations.md#src-worker-locations-service-ts-35286)
-- Modifica [worker/locations/service.ts:747](sql-locations.md#src-worker-locations-service-ts-35936)
+- Lee [worker/locations/service.ts:727](sql-locations.md#src-worker-locations-service-ts-35157)
+- Modifica [worker/locations/service.ts:747](sql-locations.md#src-worker-locations-service-ts-35807)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
 
 ### stock_transfer_item_lots
 
-- Modifica [worker/locations/service.ts:813](sql-locations.md#src-worker-locations-service-ts-38880)
-- Lee [worker/locations/service.ts:822](sql-locations.md#src-worker-locations-service-ts-39190)
-- Modifica [worker/locations/service.ts:831](sql-locations.md#src-worker-locations-service-ts-39580)
-- Lee [worker/locations/service.ts:847](sql-locations.md#src-worker-locations-service-ts-40211)
+- Modifica [worker/locations/service.ts:813](sql-locations.md#src-worker-locations-service-ts-38751)
+- Lee [worker/locations/service.ts:822](sql-locations.md#src-worker-locations-service-ts-39061)
+- Modifica [worker/locations/service.ts:831](sql-locations.md#src-worker-locations-service-ts-39451)
+- Lee [worker/locations/service.ts:847](sql-locations.md#src-worker-locations-service-ts-40082)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
 
 ### stock_transfer_items
 
 - Lee [worker/control/replenishment.ts:802](sql-control.md#src-worker-control-replenishment-ts-34646)
 - Lee [worker/delivery-notes/service.ts:158](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-6476)
-- Modifica [worker/locations/service.ts:359](sql-locations.md#src-worker-locations-service-ts-18331)
-- Modifica [worker/locations/service.ts:446](sql-locations.md#src-worker-locations-service-ts-21985)
-- Lee [worker/locations/service.ts:667](sql-locations.md#src-worker-locations-service-ts-32780)
+- Modifica [worker/locations/service.ts:359](sql-locations.md#src-worker-locations-service-ts-18202)
+- Modifica [worker/locations/service.ts:446](sql-locations.md#src-worker-locations-service-ts-21856)
+- Lee [worker/locations/service.ts:667](sql-locations.md#src-worker-locations-service-ts-32651)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
 
 ### stock_transfer_request_balances
 
-- Lee [worker/features/service.ts:1049](sql-features.md#src-worker-features-service-ts-42733)
+- Lee [worker/features/service.ts:1049](sql-features.md#src-worker-features-service-ts-42745)
 - Lee [worker/locations/service.ts:259](sql-locations.md#src-worker-locations-service-ts-13067)
-- Lee [worker/locations/service.ts:620](sql-locations.md#src-worker-locations-service-ts-30453)
+- Lee [worker/locations/service.ts:620](sql-locations.md#src-worker-locations-service-ts-30324)
 
 ### stock_transfer_request_lines
 
-- Modifica [worker/locations/service.ts:580](sql-locations.md#src-worker-locations-service-ts-28272)
+- Modifica [worker/locations/service.ts:580](sql-locations.md#src-worker-locations-service-ts-28143)
 
 ### stock_transfer_requests
 
-- Lee [worker/features/service.ts:1049](sql-features.md#src-worker-features-service-ts-42733)
+- Lee [worker/features/service.ts:1049](sql-features.md#src-worker-features-service-ts-42745)
 - Lee [worker/locations/service.ts:259](sql-locations.md#src-worker-locations-service-ts-13067)
-- Lee [worker/locations/service.ts:562](sql-locations.md#src-worker-locations-service-ts-27046)
-- Modifica [worker/locations/service.ts:575](sql-locations.md#src-worker-locations-service-ts-27854)
-- Lee [worker/locations/service.ts:575](sql-locations.md#src-worker-locations-service-ts-27854)
-- Lee [worker/locations/service.ts:596](sql-locations.md#src-worker-locations-service-ts-28962)
-- Modifica [worker/locations/service.ts:605](sql-locations.md#src-worker-locations-service-ts-29472)
-- Lee [worker/locations/service.ts:612](sql-locations.md#src-worker-locations-service-ts-29816)
+- Lee [worker/locations/service.ts:562](sql-locations.md#src-worker-locations-service-ts-26917)
+- Modifica [worker/locations/service.ts:575](sql-locations.md#src-worker-locations-service-ts-27725)
+- Lee [worker/locations/service.ts:575](sql-locations.md#src-worker-locations-service-ts-27725)
+- Lee [worker/locations/service.ts:596](sql-locations.md#src-worker-locations-service-ts-28833)
+- Modifica [worker/locations/service.ts:605](sql-locations.md#src-worker-locations-service-ts-29343)
+- Lee [worker/locations/service.ts:612](sql-locations.md#src-worker-locations-service-ts-29687)
 
 ### stock_transfers
 
 - Lee [server/excel.ts:413](sql-server.md#src-server-excel-ts-12638)
 - Lee [worker/control/replenishment.ts:802](sql-control.md#src-worker-control-replenishment-ts-34646)
 - Lee [worker/delivery-notes/service.ts:163](sql-delivery-notes.md#src-worker-delivery-notes-service-ts-6765)
-- Lee [worker/features/service.ts:1053](sql-features.md#src-worker-features-service-ts-43126)
+- Lee [worker/features/service.ts:1053](sql-features.md#src-worker-features-service-ts-43138)
 - Lee [worker/locations/service.ts:117](sql-locations.md#src-worker-locations-service-ts-4406)
 - Lee [worker/locations/service.ts:221](sql-locations.md#src-worker-locations-service-ts-11316)
 - Lee [worker/locations/service.ts:259](sql-locations.md#src-worker-locations-service-ts-13067)
-- Lee [worker/locations/service.ts:330](sql-locations.md#src-worker-locations-service-ts-16925)
-- Modifica [worker/locations/service.ts:334](sql-locations.md#src-worker-locations-service-ts-17059)
-- Modifica [worker/locations/service.ts:481](sql-locations.md#src-worker-locations-service-ts-23475)
-- Modifica [worker/locations/service.ts:545](sql-locations.md#src-worker-locations-service-ts-26249)
-- Lee [worker/locations/service.ts:625](sql-locations.md#src-worker-locations-service-ts-30813)
-- Lee [worker/locations/service.ts:649](sql-locations.md#src-worker-locations-service-ts-31894)
-- Lee [worker/locations/service.ts:658](sql-locations.md#src-worker-locations-service-ts-32273)
+- Lee [worker/locations/service.ts:330](sql-locations.md#src-worker-locations-service-ts-16796)
+- Modifica [worker/locations/service.ts:334](sql-locations.md#src-worker-locations-service-ts-16930)
+- Modifica [worker/locations/service.ts:481](sql-locations.md#src-worker-locations-service-ts-23346)
+- Modifica [worker/locations/service.ts:545](sql-locations.md#src-worker-locations-service-ts-26120)
+- Lee [worker/locations/service.ts:625](sql-locations.md#src-worker-locations-service-ts-30684)
+- Lee [worker/locations/service.ts:649](sql-locations.md#src-worker-locations-service-ts-31765)
+- Lee [worker/locations/service.ts:658](sql-locations.md#src-worker-locations-service-ts-32144)
 - Lee [worker/lots/trace.ts:11](sql-lots.md#src-worker-lots-trace-ts-399)
 
 ### supplier_credits
@@ -1574,7 +1566,7 @@ Sin coincidencias literales.
 
 ### supplier_invoice_lines
 
-- Lee [worker/features/service.ts:398](sql-features.md#src-worker-features-service-ts-14811)
+- Lee [worker/features/service.ts:398](sql-features.md#src-worker-features-service-ts-14823)
 - Lee [worker/purchases/service.ts:439](sql-purchases.md#src-worker-purchases-service-ts-16760)
 - Modifica [worker/supplier-accounts/service-v45-draft.ts:50](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-1963)
 - Lee [worker/supplier-invoices/matching.ts:23](sql-supplier-invoices.md#src-worker-supplier-invoices-matching-ts-946)
@@ -1610,7 +1602,7 @@ Sin coincidencias literales.
 - Lee [worker/accounts/installments.ts:137](sql-accounts.md#src-worker-accounts-installments-ts-5919)
 - Lee [worker/accounts/installments.ts:177](sql-accounts.md#src-worker-accounts-installments-ts-7843)
 - Lee [worker/accounts/installments.ts:229](sql-accounts.md#src-worker-accounts-installments-ts-10109)
-- Lee [worker/features/service.ts:398](sql-features.md#src-worker-features-service-ts-14811)
+- Lee [worker/features/service.ts:398](sql-features.md#src-worker-features-service-ts-14823)
 - Modifica [worker/imports/opening-accounts.ts:101](sql-imports.md#src-worker-imports-opening-accounts-ts-3966)
 - Lee [worker/imports/opening-accounts.ts:174](sql-imports.md#src-worker-imports-opening-accounts-ts-7246)
 - Modifica [worker/imports/opening-accounts.ts:220](sql-imports.md#src-worker-imports-opening-accounts-ts-9441)
@@ -1653,7 +1645,7 @@ Sin coincidencias literales.
 
 ### supplier_payables
 
-- Lee [worker/features/service.ts:1079](sql-features.md#src-worker-features-service-ts-44214)
+- Lee [worker/features/service.ts:1079](sql-features.md#src-worker-features-service-ts-44226)
 - Lee [worker/purchases/repository.ts:44](sql-purchases.md#src-worker-purchases-repository-ts-1289)
 - Lee [worker/purchases/repository.ts:143](sql-purchases.md#src-worker-purchases-repository-ts-5141)
 - Lee [worker/supplier-accounts/service-v45-draft.ts:259](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-10818)
@@ -1695,7 +1687,7 @@ Sin coincidencias literales.
 
 ### supplier_return_credit_balances
 
-- Lee [worker/features/service.ts:299](sql-features.md#src-worker-features-service-ts-11702)
+- Lee [worker/features/service.ts:299](sql-features.md#src-worker-features-service-ts-11714)
 - Lee [worker/supplier-accounts/service-v45-draft.ts:426](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-17660)
 - Modifica [worker/supplier-returns/service.ts:274](sql-supplier-returns.md#src-worker-supplier-returns-service-ts-11652)
 - Lee [worker/supplier-returns/service.ts:300](sql-supplier-returns.md#src-worker-supplier-returns-service-ts-12787)
@@ -1728,7 +1720,7 @@ Sin coincidencias literales.
 ### supplier_return_settlements
 
 - Lee [server/excel.ts:676](sql-server.md#src-server-excel-ts-21048)
-- Lee [worker/features/service.ts:383](sql-features.md#src-worker-features-service-ts-14211)
+- Lee [worker/features/service.ts:383](sql-features.md#src-worker-features-service-ts-14223)
 - Lee [worker/lots/service.ts:66](sql-lots.md#src-worker-lots-service-ts-2326)
 - Lee [worker/supplier-accounts/service-v45-draft.ts:412](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-16888)
 - Lee [worker/supplier-accounts/service-v45-draft.ts:426](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-17660)
@@ -1755,7 +1747,7 @@ Sin coincidencias literales.
 ### supplier_returns
 
 - Lee [server/excel.ts:676](sql-server.md#src-server-excel-ts-21048)
-- Lee [worker/features/service.ts:299](sql-features.md#src-worker-features-service-ts-11702)
+- Lee [worker/features/service.ts:299](sql-features.md#src-worker-features-service-ts-11714)
 - Lee [worker/lots/service.ts:66](sql-lots.md#src-worker-lots-service-ts-2326)
 - Lee [worker/supplier-accounts/service-v45-draft.ts:412](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-16888)
 - Lee [worker/supplier-accounts/service-v45-draft.ts:426](sql-supplier-accounts.md#src-worker-supplier-accounts-service-v45-draft-ts-17660)
@@ -1799,8 +1791,6 @@ Sin coincidencias literales.
 - Lee [server/runtime.ts:217](sql-server.md#src-server-runtime-ts-5534)
 - Lee [worker/locations/service.ts:117](sql-locations.md#src-worker-locations-service-ts-4406)
 - Lee [worker/locations/service.ts:256](sql-locations.md#src-worker-locations-service-ts-12789)
-- Modifica [worker/locations/service.ts:298](sql-locations.md#src-worker-locations-service-ts-15217)
-- Modifica [worker/operations/service.ts:104](sql-operations.md#src-worker-operations-service-ts-4738)
 
 ### terminals
 
@@ -1809,11 +1799,13 @@ Sin coincidencias literales.
 - Lee [worker/control/workspace.ts:302](sql-control.md#src-worker-control-workspace-ts-12643)
 - Lee [worker/locations/service.ts:117](sql-locations.md#src-worker-locations-service-ts-4406)
 - Lee [worker/locations/service.ts:294](sql-locations.md#src-worker-locations-service-ts-15015)
+- Modifica [worker/locations/service.ts:298](sql-locations.md#src-worker-locations-service-ts-15217)
 - Lee [worker/notifications/service.ts:84](sql-notifications.md#src-worker-notifications-service-ts-3903)
 - Lee [worker/operations/cash.ts:65](sql-operations.md#src-worker-operations-cash-ts-2631)
 - Lee [worker/operations/service.ts:80](sql-operations.md#src-worker-operations-service-ts-3581)
 - Modifica [worker/operations/service.ts:95](sql-operations.md#src-worker-operations-service-ts-4321)
 - Modifica [worker/operations/service.ts:101](sql-operations.md#src-worker-operations-service-ts-4577)
+- Modifica [worker/operations/service.ts:104](sql-operations.md#src-worker-operations-service-ts-4793)
 
 ### user_operating_locations
 

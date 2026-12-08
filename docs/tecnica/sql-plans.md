@@ -1,6 +1,6 @@
 # Consultas · plans
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Buscar por tabla](consultas.md)
 
@@ -42,5 +42,5 @@ this.db
 ### featureAllowedByPlan · [worker/plans/service.ts:126](../../src/worker/plans/service.ts#L126)
 
 ```ts
-db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='commercial_plan'").get()
+db.prepare("SELECT 1 FROM sqlite_master WHERE type IN ('view','table') AND name='commercial_plan'").get()
 ```

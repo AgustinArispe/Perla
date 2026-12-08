@@ -1,6 +1,6 @@
 # Consultas · features
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Buscar por tabla](consultas.md)
 
@@ -10,12 +10,12 @@
 
 ```ts
 this.db
-      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='commercial_plan'")
+      .prepare("SELECT 1 FROM sqlite_master WHERE type IN ('view','table') AND name='commercial_plan'")
       .get()
 ```
 
 
-<a id="src-worker-features-service-ts-9705"></a>
+<a id="src-worker-features-service-ts-9717"></a>
 
 ### preview · [worker/features/service.ts:241](../../src/worker/features/service.ts#L241)
 
@@ -24,7 +24,7 @@ this.db.prepare(sql).get()
 ```
 
 
-<a id="src-worker-features-service-ts-11543"></a>
+<a id="src-worker-features-service-ts-11555"></a>
 
 ### pendingSupplierReturns · [worker/features/service.ts:293](../../src/worker/features/service.ts#L293)
 
@@ -35,7 +35,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-11702"></a>
+<a id="src-worker-features-service-ts-11714"></a>
 
 ### pendingSupplierReturns · [worker/features/service.ts:299](../../src/worker/features/service.ts#L299)
 
@@ -49,7 +49,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-12022"></a>
+<a id="src-worker-features-service-ts-12034"></a>
 
 ### pendingReservations · [worker/features/service.ts:310](../../src/worker/features/service.ts#L310)
 
@@ -60,7 +60,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-12183"></a>
+<a id="src-worker-features-service-ts-12195"></a>
 
 ### pendingReservations · [worker/features/service.ts:316](../../src/worker/features/service.ts#L316)
 
@@ -69,7 +69,7 @@ this.db.prepare('SELECT COUNT(*) n FROM stock_reservations WHERE quantity_base>0
 ```
 
 
-<a id="src-worker-features-service-ts-12380"></a>
+<a id="src-worker-features-service-ts-12392"></a>
 
 ### pendingCommercialOrders · [worker/features/service.ts:324](../../src/worker/features/service.ts#L324)
 
@@ -80,7 +80,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-12543"></a>
+<a id="src-worker-features-service-ts-12555"></a>
 
 ### pendingCommercialOrders · [worker/features/service.ts:330](../../src/worker/features/service.ts#L330)
 
@@ -97,7 +97,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-12975"></a>
+<a id="src-worker-features-service-ts-12987"></a>
 
 ### pendingOpenings · [worker/features/service.ts:344](../../src/worker/features/service.ts#L344)
 
@@ -108,7 +108,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-13134"></a>
+<a id="src-worker-features-service-ts-13146"></a>
 
 ### pendingOpenings · [worker/features/service.ts:350](../../src/worker/features/service.ts#L350)
 
@@ -117,7 +117,7 @@ this.db.prepare('SELECT COUNT(*) n FROM opening_balances WHERE balance_cents>0')
 ```
 
 
-<a id="src-worker-features-service-ts-13344"></a>
+<a id="src-worker-features-service-ts-13356"></a>
 
 ### pendingAdvances · [worker/features/service.ts:358](../../src/worker/features/service.ts#L358)
 
@@ -128,7 +128,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-13504"></a>
+<a id="src-worker-features-service-ts-13516"></a>
 
 ### pendingAdvances · [worker/features/service.ts:364](../../src/worker/features/service.ts#L364)
 
@@ -143,7 +143,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-14034"></a>
+<a id="src-worker-features-service-ts-14046"></a>
 
 ### pendingSeparateReceipts · [worker/features/service.ts:376](../../src/worker/features/service.ts#L376)
 
@@ -156,7 +156,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-14211"></a>
+<a id="src-worker-features-service-ts-14223"></a>
 
 ### pendingSeparateReceipts · [worker/features/service.ts:383](../../src/worker/features/service.ts#L383)
 
@@ -174,7 +174,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-14811"></a>
+<a id="src-worker-features-service-ts-14823"></a>
 
 ### pendingSupplierInvoices · [worker/features/service.ts:398](../../src/worker/features/service.ts#L398)
 
@@ -191,7 +191,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-15362"></a>
+<a id="src-worker-features-service-ts-15374"></a>
 
 ### schemaAvailability · [worker/features/service.ts:413](../../src/worker/features/service.ts#L413)
 
@@ -200,7 +200,7 @@ this.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()
 ```
 
 
-<a id="src-worker-features-service-ts-15554"></a>
+<a id="src-worker-features-service-ts-15566"></a>
 
 ### schemaAvailability · [worker/features/service.ts:419](../../src/worker/features/service.ts#L419)
 
@@ -209,7 +209,7 @@ this.db.prepare('SELECT version FROM schema_migrations').all()
 ```
 
 
-<a id="src-worker-features-service-ts-17762"></a>
+<a id="src-worker-features-service-ts-17774"></a>
 
 ### status · [worker/features/service.ts:488](../../src/worker/features/service.ts#L488)
 
@@ -218,7 +218,7 @@ this.db.prepare('SELECT features_revision FROM business_settings WHERE id=1').ge
 ```
 
 
-<a id="src-worker-features-service-ts-17936"></a>
+<a id="src-worker-features-service-ts-17948"></a>
 
 ### status · [worker/features/service.ts:492](../../src/worker/features/service.ts#L492)
 
@@ -229,7 +229,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-19721"></a>
+<a id="src-worker-features-service-ts-19733"></a>
 
 ### assertOperation · [worker/features/service.ts:538](../../src/worker/features/service.ts#L538)
 
@@ -238,7 +238,7 @@ this.db.prepare('SELECT 1 FROM commercial_documents LIMIT 1').get()
 ```
 
 
-<a id="src-worker-features-service-ts-35286"></a>
+<a id="src-worker-features-service-ts-35298"></a>
 
 ### change · [worker/features/service.ts:887](../../src/worker/features/service.ts#L887)
 
@@ -251,7 +251,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-36579"></a>
+<a id="src-worker-features-service-ts-36591"></a>
 
 ### change · [worker/features/service.ts:920](../../src/worker/features/service.ts#L920)
 
@@ -260,7 +260,7 @@ this.db.prepare('SELECT COUNT(*) n FROM products WHERE lots_enabled=1').get()
 ```
 
 
-<a id="src-worker-features-service-ts-37260"></a>
+<a id="src-worker-features-service-ts-37272"></a>
 
 ### change · [worker/features/service.ts:936](../../src/worker/features/service.ts#L936)
 
@@ -271,7 +271,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-37784"></a>
+<a id="src-worker-features-service-ts-37796"></a>
 
 ### change · [worker/features/service.ts:949](../../src/worker/features/service.ts#L949)
 
@@ -282,7 +282,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-42110"></a>
+<a id="src-worker-features-service-ts-42122"></a>
 
 ### change · [worker/features/service.ts:1035](../../src/worker/features/service.ts#L1035)
 
@@ -295,7 +295,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-42602"></a>
+<a id="src-worker-features-service-ts-42614"></a>
 
 ### change · [worker/features/service.ts:1048](../../src/worker/features/service.ts#L1048)
 
@@ -304,7 +304,7 @@ this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='view' AND name='stock_t
 ```
 
 
-<a id="src-worker-features-service-ts-42733"></a>
+<a id="src-worker-features-service-ts-42745"></a>
 
 ### change · [worker/features/service.ts:1049](../../src/worker/features/service.ts#L1049)
 
@@ -314,7 +314,7 @@ this.db.prepare(`SELECT 1 FROM stock_transfer_requests r JOIN stock_transfer_req
 ```
 
 
-<a id="src-worker-features-service-ts-43126"></a>
+<a id="src-worker-features-service-ts-43138"></a>
 
 ### change · [worker/features/service.ts:1053](../../src/worker/features/service.ts#L1053)
 
@@ -325,7 +325,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-43651"></a>
+<a id="src-worker-features-service-ts-43663"></a>
 
 ### change · [worker/features/service.ts:1065](../../src/worker/features/service.ts#L1065)
 
@@ -338,7 +338,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-44214"></a>
+<a id="src-worker-features-service-ts-44226"></a>
 
 ### change · [worker/features/service.ts:1079](../../src/worker/features/service.ts#L1079)
 
@@ -351,7 +351,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-45220"></a>
+<a id="src-worker-features-service-ts-45232"></a>
 
 ### change · [worker/features/service.ts:1104](../../src/worker/features/service.ts#L1104)
 
@@ -363,7 +363,7 @@ this.db.prepare(
 ```
 
 
-<a id="src-worker-features-service-ts-47530"></a>
+<a id="src-worker-features-service-ts-47542"></a>
 
 ### change · [worker/features/service.ts:1151](../../src/worker/features/service.ts#L1151)
 
@@ -376,7 +376,7 @@ this.db
 ```
 
 
-<a id="src-worker-features-service-ts-47719"></a>
+<a id="src-worker-features-service-ts-47731"></a>
 
 ### change · [worker/features/service.ts:1156](../../src/worker/features/service.ts#L1156)
 

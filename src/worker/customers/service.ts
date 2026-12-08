@@ -63,6 +63,18 @@ export class CustomerService {
     private readonly db: Database.Database,
     private readonly cash: CashService,
   ) {}
+  private collectionsSource?: string;
+  private collectionsWithNumbers(): string {
+    if (this.collectionsSource) return this.collectionsSource;
+    const schema = this.db.prepare(
+      "SELECT name FROM sqlite_schema WHERE name IN ('numbered_customer_collections','collection_numbers')",
+    ).pluck().get();
+    if (schema === 'numbered_customer_collections') this.collectionsSource = 'numbered_customer_collections';
+    else if (schema === 'collection_numbers') this.collectionsSource =
+      '(SELECT c.*,n.number FROM customer_collections c LEFT JOIN collection_numbers n ON n.payment_id=c.id)';
+    else this.collectionsSource = '(SELECT c.*,NULL AS number FROM customer_collections c)';
+    return this.collectionsSource;
+  }
   private hasOpenings(): boolean {
     return Boolean(
       this.db
@@ -555,9 +567,9 @@ export class CustomerService {
     const source =
       input.view === 'receipts'
         ? `
-      SELECT r.id,c.id customerId,c.name customer,r.business_date date,'REC '||printf('%08d',rn.number) document,r.amount_cents original,0 balance,null due
-      FROM customer_collections r JOIN collection_numbers rn ON rn.payment_id=r.id JOIN customers c ON c.id=r.customer_id
-      WHERE (? IS NULL OR r.method=?)
+      SELECT r.id,c.id customerId,c.name customer,r.business_date date,'REC '||printf('%08d',r.number) document,r.amount_cents original,0 balance,null due
+      FROM ${this.collectionsWithNumbers()} r JOIN customers c ON c.id=r.customer_id
+      WHERE r.number IS NOT NULL AND (? IS NULL OR r.method=?)
     `
         : `
       SELECT s.id,c.id customerId,c.name customer,s.business_date date,
@@ -656,16 +668,16 @@ export class CustomerService {
       credits,
     };
   }
-  private hasReceiptNumbers(){return Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE name='collection_numbers'").get())}
   private collection(id: string): CustomerCollection {
     const r = this.db
       .prepare(
-        'SELECT id,customer_id,business_date,method,amount_cents,note,actor_name,shift_id,created_at_utc FROM customer_collections WHERE id=?',
+        `SELECT * FROM ${this.collectionsWithNumbers()} WHERE id=?`,
       )
       .get(id) as
       | {
           id: string;
           customer_id: string;
+          number?: number | null;
           business_date: string;
           method: CustomerCollection['method'];
           amount_cents: number;
@@ -684,7 +696,7 @@ export class CustomerService {
         .all(id) as { sale_id: string; number: number; amount_cents: number }[]
     ).map((a) => ({ saleId: a.sale_id, saleNumber: a.number, amountCents: a.amount_cents }));
     return {
-      ...(this.hasReceiptNumbers()? {number:(this.db.prepare('SELECT number FROM collection_numbers WHERE payment_id=?').get(id) as {number:number}).number}:{}),
+      ...(r.number != null ? { number: r.number } : {}),
       id: r.id,
       customerId: r.customer_id,
       businessDate: r.business_date,

@@ -25,7 +25,7 @@ export function stockPlan(db: Database, id: string, actor: User): StockPlan {
   ).filter((l) => mayOperateLocation(actor, l.id));
   const sources = db
     .prepare(
-      `SELECT l.id lineId,o.location_id locationId,o.unit_id unitId,o.route FROM order_sources o JOIN commercial_lines l ON l.id=o.line_id WHERE l.document_id=?`,
+      `SELECT id lineId,source_location_id locationId,source_unit_id unitId,source_route route FROM commercial_lines WHERE document_id=? AND source_route IS NOT NULL`,
     )
     .all(id) as Source[];
   const tracked = (
@@ -100,8 +100,8 @@ export function setSources(
             'Liberá la reserva del otro depósito antes de cambiar el origen.',
           );
         db.prepare(
-          `INSERT INTO order_sources VALUES(?,?,?,?) ON CONFLICT(line_id) DO UPDATE SET unit_id=excluded.unit_id,location_id=excluded.location_id,route=excluded.route`,
-        ).run(source.lineId, source.unitId, source.locationId, source.route);
+          `UPDATE commercial_lines SET source_unit_id=?,source_location_id=?,source_route=? WHERE id=?`,
+        ).run(source.unitId, source.locationId, source.route, source.lineId);
       }
       recordAudit(db, actor, 'commercial.order.source', id);
       return { revision: revision + 1 };

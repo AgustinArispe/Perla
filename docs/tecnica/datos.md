@@ -19,7 +19,7 @@ El índice identifica llamadas a `prepare` y `exec` y menciones literales de tab
 | Despacho | `sale_items.commercial_line_id` → `commercial_lines.id` | `sale_id` conecta venta, remito y pases internos. Una línea admite varias entregas. |
 | Venta y devolución | `sales`, `sale_items`, `sale_payments` | `sale_orders` y `sale_returns` separan tipos. `sale_orders` representa ventas de caja. |
 | Deuda del cliente | `sales.debt_*` | `customer_receivables` expone saldo y vencimiento. `customer_collections` proyecta los pagos entrantes. |
-| Cobro aplicado | `account_payments`, `account_payment_allocations` | `collection_numbers.payment_id` da el número del recibo. Revisar créditos, cuotas y saldos iniciales cuando corresponda. |
+| Cobro aplicado | `account_payments`, `account_payment_allocations` | `account_payments.receipt_number` da el número del recibo. Revisar créditos, cuotas y saldos iniciales cuando corresponda. |
 | Factura emitida | `fiscal_invoices.source_id` → `sales.id` | Unicidad por origen y ambiente. La numeración también depende de CUIT, punto y tipo. `payload` guarda el JSON fiscal. |
 | Pedido al proveedor | `replenishment_orders`, `replenishment_order_lines` | `supplier_quotations.order_id` enlaza la cotización. `replenishment_receipts` permite seguir recepciones. |
 | Factura recibida | `supplier_invoices` y `supplier_invoice_lines` | `invoice_receipt_allocations` vincula línea facturada con `purchase_items.id`, cantidad e importe. En `supplier_payables` el alias histórico `purchase_id` es el ID de la factura. |
@@ -42,9 +42,8 @@ Ejecutar en una copia de lectura. Vincular `:ped` al UUID completo. La primera d
 ```sql
 SELECT l.position, l.product_name, l.unit, l.quantity_base,
        l.unit_price_cents, l.origin_line_id,
-       o.unit_id, o.location_id, o.route
+       l.source_unit_id, l.source_location_id, l.source_route
 FROM commercial_lines AS l
-LEFT JOIN order_sources AS o ON o.line_id = l.id
 WHERE l.document_id = :ped
 ORDER BY l.position;
 ```

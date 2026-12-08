@@ -123,7 +123,7 @@ export class CommercialPlanService {
 /** Missing plan schema is a legacy installation; its feature policy is unchanged. */
 export function featureAllowedByPlan(db: Database.Database, feature: FeatureKey): boolean {
   if (
-    !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='commercial_plan'").get()
+    !db.prepare("SELECT 1 FROM sqlite_master WHERE type IN ('view','table') AND name='commercial_plan'").get()
   )
     return true;
   return new CommercialPlanService(db).isAllowed(feature);

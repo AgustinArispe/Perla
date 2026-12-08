@@ -557,8 +557,8 @@ export class CatalogRepository {
         cursor.brandId !== input.brandId
       )
         throw new DomainError('VALIDATION', 'La búsqueda cambió; volvé a la primera página.');
-      after = ' AND (p.search_name>? OR (p.search_name=? AND p.id>?))';
-      pageParameters.push(cursor.name, cursor.name, cursor.id);
+      after = ' AND (p.search_name,p.id)>(?,?)';
+      pageParameters.push(cursor.name, cursor.id);
     }
     const rows = this.db
       .prepare(

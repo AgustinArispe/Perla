@@ -1,6 +1,6 @@
 # Tipos y estructuras compartidas
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 ## auth
 

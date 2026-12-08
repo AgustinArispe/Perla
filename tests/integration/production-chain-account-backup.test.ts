@@ -18,7 +18,7 @@ test('respaldo de cadena registrada conserva cuenta y permite seguir pagando tra
   const path = join(directory, 'active.sqlite');
   const db = openDatabase(path);
   try {
-    expect(SCHEMA_VERSION).toBe(64);
+    expect(SCHEMA_VERSION).toBe(65);
     const owner = new AuthService(db).bootstrap({
       name: 'Dueña',
       username: 'jefe',

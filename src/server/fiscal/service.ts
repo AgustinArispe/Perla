@@ -46,7 +46,7 @@ export class FiscalService {
     if (!['NACAR', 'DORADA', 'LEGACY'].includes(String(plan)) && !['view', 'pdf'].includes(action))
       throw new DomainError('FORBIDDEN', 'La facturación requiere Perla Blanca o Dorada.');
     const config = this.db
-      .prepare('SELECT config FROM fiscal_profiles WHERE unit_id=?')
+      .prepare('SELECT fiscal_config FROM business_units WHERE id=?')
       .pluck()
       .get(unit);
     const profile: Profile | null = config ? JSON.parse(String(config)) : null;
@@ -106,9 +106,9 @@ export class FiscalService {
         bad('Resolvé la autorización pendiente antes de cambiar la configuración.');
       this.db
         .prepare(
-          'INSERT INTO fiscal_profiles VALUES(?,?) ON CONFLICT(unit_id) DO UPDATE SET config=excluded.config',
+          'UPDATE business_units SET fiscal_config=? WHERE id=?',
         )
-        .run(unit, JSON.stringify(cfg));
+        .run(JSON.stringify(cfg), unit);
       return cfg;
     }
     if (action === 'pdf') {
@@ -251,7 +251,7 @@ export class FiscalService {
         if (JSON.stringify(current.payload) !== JSON.stringify(i) || current.state !== row.state)
           bad('El borrador cambió. Volvé a revisarlo.');
         const latest = this.db
-          .prepare('SELECT config FROM fiscal_profiles WHERE unit_id=?')
+          .prepare('SELECT fiscal_config FROM business_units WHERE id=?')
           .pluck()
           .get(unit);
         if (latest !== JSON.stringify(profile)) bad('Cambió la configuración fiscal.');

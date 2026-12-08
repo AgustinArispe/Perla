@@ -1,6 +1,6 @@
 # Consultas · operations
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Buscar por tabla](consultas.md)
 
@@ -442,34 +442,32 @@ this.db
 
 ```ts
 this.db
-                .prepare('INSERT INTO terminals VALUES (?,?,?,1,?,?)')
+                .prepare('INSERT INTO terminals(id,name,active,revision,created_at_utc,updated_at_utc) VALUES (?,?,?,1,?,?)')
                 .run(id, input.name, Number(input.active), now, now)
 ```
 
 
-<a id="src-worker-operations-service-ts-4738"></a>
+<a id="src-worker-operations-service-ts-4793"></a>
 
 ### execute · [worker/operations/service.ts:104](../../src/worker/operations/service.ts#L104)
 
 ```ts
-this.db.prepare(`INSERT INTO terminal_locations(terminal_id,location_id,updated_at_utc)
-              VALUES (?,(SELECT id FROM locations WHERE is_default=1),?)
-              ON CONFLICT(terminal_id) DO NOTHING`).run(id,now)
+this.db.prepare(`UPDATE terminals SET location_id=(SELECT id FROM locations WHERE is_default=1), location_updated_at=? WHERE id=? AND location_id IS NULL`).run(now,id)
 ```
 
 
-<a id="src-worker-operations-service-ts-5044"></a>
+<a id="src-worker-operations-service-ts-5042"></a>
 
-### execute · [worker/operations/service.ts:108](../../src/worker/operations/service.ts#L108)
+### execute · [worker/operations/service.ts:106](../../src/worker/operations/service.ts#L106)
 
 ```ts
 this.db.prepare(terminalSql + ' WHERE t.id=?').get(id)
 ```
 
 
-<a id="src-worker-operations-service-ts-5887"></a>
+<a id="src-worker-operations-service-ts-5885"></a>
 
-### execute · [worker/operations/service.ts:129](../../src/worker/operations/service.ts#L129)
+### execute · [worker/operations/service.ts:127](../../src/worker/operations/service.ts#L127)
 
 ```ts
 this.db
@@ -480,9 +478,9 @@ this.db
 ```
 
 
-<a id="src-worker-operations-service-ts-6450"></a>
+<a id="src-worker-operations-service-ts-6448"></a>
 
-### settings · [worker/operations/service.ts:145](../../src/worker/operations/service.ts#L145)
+### settings · [worker/operations/service.ts:143](../../src/worker/operations/service.ts#L143)
 
 ```ts
 this.db
@@ -493,9 +491,9 @@ this.db
 ```
 
 
-<a id="src-worker-operations-service-ts-8932"></a>
+<a id="src-worker-operations-service-ts-8930"></a>
 
-### page · [worker/operations/service.ts:212](../../src/worker/operations/service.ts#L212)
+### page · [worker/operations/service.ts:210](../../src/worker/operations/service.ts#L210)
 
 ```ts
 this.db

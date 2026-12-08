@@ -297,9 +297,9 @@ export class LocationTransferService {
     if (!terminal) throw new DomainError('NOT_FOUND', 'No se encontró la terminal activa.');
     this.db
       .prepare(
-        'INSERT INTO terminal_locations(terminal_id,location_id,updated_at_utc) VALUES (?,?,?) ON CONFLICT(terminal_id) DO UPDATE SET location_id=excluded.location_id,updated_at_utc=excluded.updated_at_utc',
+        'UPDATE terminals SET location_id=?,location_updated_at=? WHERE id=?',
       )
-      .run(input.terminalId, input.locationId, new Date().toISOString());
+      .run(input.locationId, new Date().toISOString(), input.terminalId);
     return location;
   }
 

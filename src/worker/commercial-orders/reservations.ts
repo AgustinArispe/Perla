@@ -166,7 +166,7 @@ export class DraftReservations {
             orderRevision: number;
           };
         }
-        if(this.db.prepare('SELECT 1 FROM order_sources WHERE line_id=? AND location_id<>?').get(lineId,locationId))
+        if(this.db.prepare('SELECT 1 FROM commercial_lines WHERE id=? AND source_location_id<>?').get(lineId,locationId))
           throw new DomainError('VALIDATION','Reservá en el depósito del pedido.');
         const line = this.db
           .prepare(

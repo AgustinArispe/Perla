@@ -162,7 +162,7 @@ it.each([31, 32, 33, 34])(
     INSERT INTO audit_events VALUES('audit','sales.return','return','owner','Owner','now');
     INSERT INTO control_audit_details VALUES('audit','SALE','sale','sales.update','{}','{"total":5000}','Ajuste','owner','Owner','now');
     INSERT INTO control_due_history VALUES('due','CUSTOMER','sale',NULL,'2026-10-31',2,'Vencimiento','owner','Owner','now');
-    INSERT INTO terminals VALUES('terminal','Terminal',1,1,'now','now');
+    INSERT INTO terminals(id,name,active,revision,created_at_utc,updated_at_utc) VALUES('terminal','Terminal',1,1,'now','now');
     INSERT INTO register_shifts(id,terminal_id,status,opening_cash_cents,opened_by,opened_at_utc,open_key,open_hash) VALUES('shift','terminal','OPEN',0,'owner','now','shift-key','hash');
     INSERT INTO control_cash_review_history VALUES('review','shift',1,'Revisión','owner','Owner','now');
     INSERT INTO checkout_drafts(id,owner_user_id,revision,body_json,updated_at_utc) VALUES('cart','owner',1,'{"lines":[]}','now');
@@ -304,7 +304,7 @@ it.each(['DETAIL', 'CASH_REVIEW', 'DUE_DATE'])(
       "INSERT INTO users(id,username,name,role,active,password_hash,revision,created_at_utc,updated_at_utc) VALUES('owner','owner','Owner','OWNER',1,'hash',1,'now','now')",
     );
     f.db().exec(`
-    INSERT INTO terminals VALUES('terminal','Terminal',1,1,'now','now');
+    INSERT INTO terminals(id,name,active,revision,created_at_utc,updated_at_utc) VALUES('terminal','Terminal',1,1,'now','now');
     INSERT INTO register_shifts(id,terminal_id,status,opening_cash_cents,opened_by,opened_at_utc,open_key,open_hash) VALUES('shift','terminal','OPEN',0,'owner','now','shift-key','hash');
     INSERT INTO sales(id,number,checkout_key,payload_hash,status,created_at_utc,business_date,local_month,subtotal_cents,discount_cents,total_cents,discount_json) VALUES('sale',1,'checkout','hash','COMPLETED','now','2026-10-02','2026-10',5000,0,5000,'{}');
   `);
@@ -576,7 +576,7 @@ it('rejects tampering, foreign keys, oversized imports and arbitrary paths', asy
   expect(() => f.service.download('../db.sqlite')).toThrow();
   f.db().pragma('foreign_keys=OFF');
   f.db().exec(
-    "INSERT INTO terminals VALUES('terminal','terminal',1,1,'now','now'); INSERT INTO register_shifts(id,terminal_id,status,opening_cash_cents,opened_by,opened_at_utc,open_key,open_hash) VALUES('shift','terminal','OPEN',0,'missing','now','key','hash')",
+    "INSERT INTO terminals(id,name,active,revision,created_at_utc,updated_at_utc) VALUES('terminal','terminal',1,1,'now','now'); INSERT INTO register_shifts(id,terminal_id,status,opening_cash_cents,opened_by,opened_at_utc,open_key,open_hash) VALUES('shift','terminal','OPEN',0,'missing','now','key','hash')",
   );
   await expect(f.service.create()).rejects.toThrow();
 });

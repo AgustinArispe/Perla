@@ -1,6 +1,6 @@
 # Consultas · locations
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Buscar por tabla](consultas.md)
 
@@ -220,13 +220,13 @@ this.db
 ```ts
 this.db
       .prepare(
-        'INSERT INTO terminal_locations(terminal_id,location_id,updated_at_utc) VALUES (?,?,?) ON CONFLICT(terminal_id) DO UPDATE SET location_id=excluded.location_id,updated_at_utc=excluded.updated_at_utc',
+        'UPDATE terminals SET location_id=?,location_updated_at=? WHERE id=?',
       )
-      .run(input.terminalId, input.locationId, new Date().toISOString())
+      .run(input.locationId, new Date().toISOString(), input.terminalId)
 ```
 
 
-<a id="src-worker-locations-service-ts-16925"></a>
+<a id="src-worker-locations-service-ts-16796"></a>
 
 ### dispatch · [worker/locations/service.ts:330](../../src/worker/locations/service.ts#L330)
 
@@ -235,7 +235,7 @@ this.db.prepare('SELECT COALESCE(MAX(number),0)+1 n FROM stock_transfers').get()
 ```
 
 
-<a id="src-worker-locations-service-ts-17059"></a>
+<a id="src-worker-locations-service-ts-16930"></a>
 
 ### dispatch · [worker/locations/service.ts:334](../../src/worker/locations/service.ts#L334)
 
@@ -248,7 +248,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-18108"></a>
+<a id="src-worker-locations-service-ts-17979"></a>
 
 ### dispatch · [worker/locations/service.ts:354](../../src/worker/locations/service.ts#L354)
 
@@ -261,7 +261,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-18331"></a>
+<a id="src-worker-locations-service-ts-18202"></a>
 
 ### dispatch · [worker/locations/service.ts:359](../../src/worker/locations/service.ts#L359)
 
@@ -284,7 +284,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-21985"></a>
+<a id="src-worker-locations-service-ts-21856"></a>
 
 ### receive · [worker/locations/service.ts:446](../../src/worker/locations/service.ts#L446)
 
@@ -295,7 +295,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-23475"></a>
+<a id="src-worker-locations-service-ts-23346"></a>
 
 ### receive · [worker/locations/service.ts:481](../../src/worker/locations/service.ts#L481)
 
@@ -308,7 +308,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-26249"></a>
+<a id="src-worker-locations-service-ts-26120"></a>
 
 ### cancel · [worker/locations/service.ts:545](../../src/worker/locations/service.ts#L545)
 
@@ -321,7 +321,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-27046"></a>
+<a id="src-worker-locations-service-ts-26917"></a>
 
 ### createRequest · [worker/locations/service.ts:562](../../src/worker/locations/service.ts#L562)
 
@@ -332,7 +332,7 @@ this.db.prepare(
 ```
 
 
-<a id="src-worker-locations-service-ts-27854"></a>
+<a id="src-worker-locations-service-ts-27725"></a>
 
 ### createRequest · [worker/locations/service.ts:575](../../src/worker/locations/service.ts#L575)
 
@@ -345,7 +345,7 @@ this.db.prepare(
 ```
 
 
-<a id="src-worker-locations-service-ts-28272"></a>
+<a id="src-worker-locations-service-ts-28143"></a>
 
 ### createRequest · [worker/locations/service.ts:580](../../src/worker/locations/service.ts#L580)
 
@@ -356,7 +356,7 @@ this.db.prepare(
 ```
 
 
-<a id="src-worker-locations-service-ts-28962"></a>
+<a id="src-worker-locations-service-ts-28833"></a>
 
 ### listRequests · [worker/locations/service.ts:596](../../src/worker/locations/service.ts#L596)
 
@@ -366,7 +366,7 @@ this.db.prepare(`SELECT id FROM stock_transfer_requests WHERE ${scope.sql} ORDER
 ```
 
 
-<a id="src-worker-locations-service-ts-29472"></a>
+<a id="src-worker-locations-service-ts-29343"></a>
 
 ### closeRequest · [worker/locations/service.ts:605](../../src/worker/locations/service.ts#L605)
 
@@ -377,7 +377,7 @@ this.db.prepare(
 ```
 
 
-<a id="src-worker-locations-service-ts-29816"></a>
+<a id="src-worker-locations-service-ts-29687"></a>
 
 ### requestDetail · [worker/locations/service.ts:612](../../src/worker/locations/service.ts#L612)
 
@@ -392,7 +392,7 @@ this.db.prepare(
 ```
 
 
-<a id="src-worker-locations-service-ts-30453"></a>
+<a id="src-worker-locations-service-ts-30324"></a>
 
 ### requestDetail · [worker/locations/service.ts:620](../../src/worker/locations/service.ts#L620)
 
@@ -405,7 +405,7 @@ this.db.prepare(
 ```
 
 
-<a id="src-worker-locations-service-ts-30813"></a>
+<a id="src-worker-locations-service-ts-30684"></a>
 
 ### requestDetail · [worker/locations/service.ts:625](../../src/worker/locations/service.ts#L625)
 
@@ -416,7 +416,7 @@ this.db.prepare(
 ```
 
 
-<a id="src-worker-locations-service-ts-31894"></a>
+<a id="src-worker-locations-service-ts-31765"></a>
 
 ### listTransfers · [worker/locations/service.ts:649](../../src/worker/locations/service.ts#L649)
 
@@ -427,7 +427,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-32273"></a>
+<a id="src-worker-locations-service-ts-32144"></a>
 
 ### detail · [worker/locations/service.ts:658](../../src/worker/locations/service.ts#L658)
 
@@ -440,7 +440,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-32780"></a>
+<a id="src-worker-locations-service-ts-32651"></a>
 
 ### detail · [worker/locations/service.ts:667](../../src/worker/locations/service.ts#L667)
 
@@ -453,7 +453,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-34563"></a>
+<a id="src-worker-locations-service-ts-34434"></a>
 
 ### location · [worker/locations/service.ts:707](../../src/worker/locations/service.ts#L707)
 
@@ -466,7 +466,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-35286"></a>
+<a id="src-worker-locations-service-ts-35157"></a>
 
 ### replay · [worker/locations/service.ts:727](../../src/worker/locations/service.ts#L727)
 
@@ -477,7 +477,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-35936"></a>
+<a id="src-worker-locations-service-ts-35807"></a>
 
 ### event · [worker/locations/service.ts:747](../../src/worker/locations/service.ts#L747)
 
@@ -500,7 +500,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-36426"></a>
+<a id="src-worker-locations-service-ts-36297"></a>
 
 ### changeLot · [worker/locations/service.ts:764](../../src/worker/locations/service.ts#L764)
 
@@ -513,7 +513,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-36852"></a>
+<a id="src-worker-locations-service-ts-36723"></a>
 
 ### changeLot · [worker/locations/service.ts:775](../../src/worker/locations/service.ts#L775)
 
@@ -526,7 +526,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-37284"></a>
+<a id="src-worker-locations-service-ts-37155"></a>
 
 ### dispatchLots · [worker/locations/service.ts:782](../../src/worker/locations/service.ts#L782)
 
@@ -537,7 +537,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-37802"></a>
+<a id="src-worker-locations-service-ts-37673"></a>
 
 ### dispatchLots · [worker/locations/service.ts:794](../../src/worker/locations/service.ts#L794)
 
@@ -550,7 +550,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-38880"></a>
+<a id="src-worker-locations-service-ts-38751"></a>
 
 ### dispatchLots · [worker/locations/service.ts:813](../../src/worker/locations/service.ts#L813)
 
@@ -563,7 +563,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-39190"></a>
+<a id="src-worker-locations-service-ts-39061"></a>
 
 ### receiveLots · [worker/locations/service.ts:822](../../src/worker/locations/service.ts#L822)
 
@@ -576,7 +576,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-39580"></a>
+<a id="src-worker-locations-service-ts-39451"></a>
 
 ### receiveLots · [worker/locations/service.ts:831](../../src/worker/locations/service.ts#L831)
 
@@ -589,7 +589,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-39851"></a>
+<a id="src-worker-locations-service-ts-39722"></a>
 
 ### receiveLots · [worker/locations/service.ts:838](../../src/worker/locations/service.ts#L838)
 
@@ -602,7 +602,7 @@ this.db
 ```
 
 
-<a id="src-worker-locations-service-ts-40211"></a>
+<a id="src-worker-locations-service-ts-40082"></a>
 
 ### restoreLots · [worker/locations/service.ts:847](../../src/worker/locations/service.ts#L847)
 

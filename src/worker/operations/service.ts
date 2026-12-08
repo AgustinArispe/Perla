@@ -99,11 +99,9 @@ export class OperationsService {
                 .run(input.name, Number(input.active), now, id);
             } else
               this.db
-                .prepare('INSERT INTO terminals VALUES (?,?,?,1,?,?)')
+                .prepare('INSERT INTO terminals(id,name,active,revision,created_at_utc,updated_at_utc) VALUES (?,?,?,1,?,?)')
                 .run(id, input.name, Number(input.active), now, now);
-            this.db.prepare(`INSERT INTO terminal_locations(terminal_id,location_id,updated_at_utc)
-              VALUES (?,(SELECT id FROM locations WHERE is_default=1),?)
-              ON CONFLICT(terminal_id) DO NOTHING`).run(id,now);
+            this.db.prepare(`UPDATE terminals SET location_id=(SELECT id FROM locations WHERE is_default=1), location_updated_at=? WHERE id=? AND location_id IS NULL`).run(now,id);
             recordAudit(this.db, actor, operation, id);
             const row = this.db.prepare(terminalSql + ' WHERE t.id=?').get(id) as Record<
               string,

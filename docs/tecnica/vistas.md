@@ -1,8 +1,8 @@
 # Vistas y disparadores
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
-## Vistas (38)
+## Vistas (41)
 
 ### audit_actions
 
@@ -30,6 +30,13 @@ CREATE VIEW commercial_allocations AS
  LEFT JOIN (SELECT i.commercial_line_id,sum(i.quantity_base) delivered FROM sale_items i JOIN sales s ON s.id=i.sale_id WHERE s.document_type='SALE' AND s.status IN ('COMPLETED','VOIDED') GROUP BY i.commercial_line_id) s ON s.commercial_line_id=child.id
  LEFT JOIN (SELECT line_id,sum(quantity_base) reserved FROM stock_reservations GROUP BY line_id) r ON r.line_id=child.id
  WHERE child.origin_line_id IS NOT NULL GROUP BY child.origin_line_id
+```
+
+### commercial_plan
+
+`id`, `plan`, `revision`, `updated_at_utc`
+```sql
+CREATE VIEW commercial_plan AS SELECT id,plan,plan_revision AS revision,plan_updated_at AS updated_at_utc FROM business_settings
 ```
 
 ### commercial_settings
@@ -129,6 +136,15 @@ CREATE VIEW lot_operations AS SELECT operation_key,payload_hash,kind,result_json
 `product_id`, `enabled`, `reconciled`, `revision`, `updated_at_utc`, `actor_user_id`, `actor_name`
 ```sql
 CREATE VIEW lot_product_settings AS SELECT id product_id,lots_enabled enabled,lots_reconciled reconciled,lots_revision revision,lots_updated_at_utc updated_at_utc,lots_actor_user_id actor_user_id,lots_actor_name actor_name FROM products WHERE lots_revision IS NOT NULL
+```
+
+### numbered_customer_collections
+
+`id`, `operation_key`, `payload_hash`, `customer_id`, `business_date`, `method`, `amount_cents`, `note`, `actor_user_id`, `actor_name`, `shift_id`, `register_movement_id`, `created_at_utc`, `number`
+```sql
+CREATE VIEW numbered_customer_collections AS SELECT id,operation_key,payload_hash,party_id AS customer_id,business_date,
+  method,amount_cents,note,actor_user_id,actor_name,shift_id,register_movement_id,created_at_utc,receipt_number AS number
+  FROM account_payments WHERE direction='IN' AND advance_parent_id IS NULL AND is_advance=0
 ```
 
 ### price_change_applications
@@ -295,7 +311,15 @@ CREATE VIEW supplier_payments AS SELECT p.id,p.operation_key,p.payload_hash,p.pa
 CREATE VIEW suppliers AS SELECT id,name,search_name,phone,contact_name,address,notes,active,revision,created_at_utc,updated_at_utc FROM parties WHERE is_supplier=1
 ```
 
-## Disparadores (106)
+### terminal_locations
+
+`terminal_id`, `location_id`, `updated_at_utc`
+```sql
+CREATE VIEW terminal_locations AS SELECT id AS terminal_id,location_id,location_updated_at AS updated_at_utc
+  FROM terminals WHERE location_id IS NOT NULL
+```
+
+## Disparadores (114)
 
 ### account_allocation_document_insert
 
@@ -444,6 +468,15 @@ CREATE TRIGGER commercial_effective_price AFTER UPDATE OF price_cents ON product
 WHEN OLD.price_cents<>NEW.price_cents BEGIN
  INSERT INTO commercial_price_events(product_id,before_cents,after_cents,created_at_utc)
  VALUES(NEW.id,OLD.price_cents,NEW.price_cents,NEW.updated_at_utc);
+END
+```
+
+### commercial_plan_update
+
+Sobre `commercial_plan`
+```sql
+CREATE TRIGGER commercial_plan_update INSTEAD OF UPDATE ON commercial_plan BEGIN
+  UPDATE business_settings SET plan=NEW.plan,plan_revision=NEW.revision,plan_updated_at=NEW.updated_at_utc WHERE id=OLD.id;
 END
 ```
 
@@ -601,9 +634,10 @@ END
 Sobre `account_payments`
 ```sql
 CREATE TRIGGER number_customer_receipt AFTER INSERT ON account_payments
-WHEN NEW.direction='IN' AND NEW.party_id IS NOT NULL AND NEW.is_advance=0 AND NEW.advance_parent_id IS NULL
-BEGIN
-  INSERT INTO collection_numbers(payment_id) VALUES(NEW.id);
+WHEN NEW.direction='IN' AND NEW.party_id IS NOT NULL AND NEW.is_advance=0 AND NEW.advance_parent_id IS NULL BEGIN
+  UPDATE account_payments SET receipt_number=(
+    SELECT coalesce(max(receipt_number),0)+1 FROM account_payments WHERE receipt_number IS NOT NULL
+  ) WHERE id=NEW.id;
 END
 ```
 
@@ -895,6 +929,67 @@ Sobre `products`
 CREATE TRIGGER products_presentation_barcode_update BEFORE UPDATE OF barcode,internal_barcode ON products
 WHEN EXISTS(SELECT 1 FROM product_presentations WHERE barcode=NEW.barcode OR barcode=NEW.internal_barcode)
 BEGIN SELECT RAISE(ABORT,'Código ya utilizado por una presentación'); END
+```
+
+### protect_assigned_terminal_id
+
+Sobre `terminals`
+```sql
+CREATE TRIGGER protect_assigned_terminal_id BEFORE UPDATE OF id ON terminals
+WHEN OLD.location_id IS NOT NULL AND OLD.id<>NEW.id BEGIN SELECT RAISE(ABORT,'La terminal tiene una ubicación asignada.'); END
+```
+
+### protect_configured_unit
+
+Sobre `business_units`
+```sql
+CREATE TRIGGER protect_configured_unit BEFORE DELETE ON business_units WHEN OLD.fiscal_config IS NOT NULL BEGIN
+  SELECT RAISE(ABORT,'La unidad tiene un perfil fiscal.');
+END
+```
+
+### protect_configured_unit_id
+
+Sobre `business_units`
+```sql
+CREATE TRIGGER protect_configured_unit_id BEFORE UPDATE OF id ON business_units
+WHEN OLD.fiscal_config IS NOT NULL AND OLD.id<>NEW.id BEGIN SELECT RAISE(ABORT,'La unidad tiene un perfil fiscal.'); END
+```
+
+### protect_numbered_payment
+
+Sobre `account_payments`
+```sql
+CREATE TRIGGER protect_numbered_payment BEFORE DELETE ON account_payments WHEN OLD.receipt_number IS NOT NULL BEGIN
+  SELECT RAISE(ABORT,'El pago tiene un recibo numerado.');
+END
+```
+
+### protect_receipt_identity
+
+Sobre `account_payments`
+```sql
+CREATE TRIGGER protect_receipt_identity BEFORE UPDATE OF id,receipt_number ON account_payments
+WHEN OLD.receipt_number IS NOT NULL AND (OLD.receipt_number IS NOT NEW.receipt_number OR OLD.id<>NEW.id) BEGIN
+  SELECT RAISE(ABORT,'El número del recibo es inmutable.');
+END
+```
+
+### protect_sourced_line
+
+Sobre `commercial_lines`
+```sql
+CREATE TRIGGER protect_sourced_line BEFORE DELETE ON commercial_lines WHEN OLD.source_route IS NOT NULL BEGIN
+  SELECT RAISE(ABORT,'El renglón tiene un origen asignado.');
+END
+```
+
+### protect_sourced_line_id
+
+Sobre `commercial_lines`
+```sql
+CREATE TRIGGER protect_sourced_line_id BEFORE UPDATE OF id ON commercial_lines
+WHEN OLD.source_route IS NOT NULL AND OLD.id<>NEW.id BEGIN SELECT RAISE(ABORT,'El renglón tiene un origen asignado.'); END
 ```
 
 ### purchase_debt_owner_immutable

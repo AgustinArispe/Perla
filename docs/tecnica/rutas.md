@@ -1,6 +1,6 @@
 # Índice de 246 rutas HTTP
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 | Operación | Método y ruta |
 |---|---|

@@ -1,6 +1,6 @@
 # Referencia de rutas, permisos, filtros y contratos
 
-Referencia generada desde el código del repositorio. Corte documental: 6 de diciembre de 2026. Esquema 64. No contiene datos del comercio.
+Referencia generada desde el código del repositorio. Esquema 65. No contiene datos del comercio.
 
 [Volver al índice](README.md)
 

@@ -1,6 +1,6 @@
 # Contratos P-Z
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Cómo leer las entradas y respuestas](contratos.md) · [Buscar ruta](rutas.md)
 
@@ -3860,7 +3860,7 @@ Métodos y retornos de la rama · [ServerRuntime.saleContext](salidas.md#src-ser
 }
 ```
 
-Métodos y retornos de la rama · [FeatureService.status](salidas.md#src-worker-features-service-ts-17366) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [FeatureService.status](salidas.md#src-worker-features-service-ts-17378) · [Tipos de retorno](salidas.md)
 
 [shared/operations.ts:24](../../src/shared/operations.ts#L24) · [worker/operations/service.ts:32](../../src/worker/operations/service.ts#L32) · [renderer/App.tsx:318](../../src/renderer/App.tsx#L318) · [renderer/features/accounts/AdvancesPanel.tsx:56](../../src/renderer/features/accounts/AdvancesPanel.tsx#L56) · [renderer/features/auth/UserList.tsx:291](../../src/renderer/features/auth/UserList.tsx#L291) · [renderer/features/control/AgendaPanel.tsx:50](../../src/renderer/features/control/AgendaPanel.tsx#L50) · [renderer/features/funds/PaymentAccountSelector.tsx:26](../../src/renderer/features/funds/PaymentAccountSelector.tsx#L26) · [renderer/features/products/ProductList.tsx:79](../../src/renderer/features/products/ProductList.tsx#L79) · [renderer/features/purchases/SupplierReturnCreditsPanel.tsx:35](../../src/renderer/features/purchases/SupplierReturnCreditsPanel.tsx#L35) · [renderer/features/settings/FeaturesPanel.tsx:100](../../src/renderer/features/settings/FeaturesPanel.tsx#L100) · [renderer/features/settings/SettingsPage.tsx:62](../../src/renderer/features/settings/SettingsPage.tsx#L62)
 
@@ -4055,7 +4055,7 @@ Métodos y retornos de la rama · [FeatureService.status](salidas.md#src-worker-
 }
 ```
 
-Métodos y retornos de la rama · [FeatureService.preview](salidas.md#src-worker-features-service-ts-1520) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [FeatureService.preview](salidas.md#src-worker-features-service-ts-1532) · [Tipos de retorno](salidas.md)
 
 [shared/operations.ts:25](../../src/shared/operations.ts#L25) · [worker/operations/service.ts:34](../../src/worker/operations/service.ts#L34) · [renderer/features/settings/FeaturesPanel.tsx:140](../../src/renderer/features/settings/FeaturesPanel.tsx#L140)
 
@@ -4250,7 +4250,7 @@ Métodos y retornos de la rama · [FeatureService.preview](salidas.md#src-worker
 }
 ```
 
-Métodos y retornos de la rama · [FeatureService.change](salidas.md#src-worker-features-service-ts-24232) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [FeatureService.change](salidas.md#src-worker-features-service-ts-24244) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:18](../../src/renderer/features/audit/operation-labels.ts#L18) · [shared/operations.ts:26](../../src/shared/operations.ts#L26) · [worker/features/service.ts:1161](../../src/worker/features/service.ts#L1161) · [worker/operations/service.ts:36](../../src/worker/operations/service.ts#L36) · [renderer/App.tsx:318](../../src/renderer/App.tsx#L318) · [renderer/features/accounts/AdvancesPanel.tsx:56](../../src/renderer/features/accounts/AdvancesPanel.tsx#L56) · [renderer/features/auth/UserList.tsx:291](../../src/renderer/features/auth/UserList.tsx#L291) · [renderer/features/control/AgendaPanel.tsx:50](../../src/renderer/features/control/AgendaPanel.tsx#L50) · [renderer/features/funds/PaymentAccountSelector.tsx:26](../../src/renderer/features/funds/PaymentAccountSelector.tsx#L26) · [renderer/features/products/ProductList.tsx:79](../../src/renderer/features/products/ProductList.tsx#L79) · [renderer/features/purchases/SupplierReturnCreditsPanel.tsx:35](../../src/renderer/features/purchases/SupplierReturnCreditsPanel.tsx#L35) · [renderer/features/settings/FeaturesPanel.tsx:100](../../src/renderer/features/settings/FeaturesPanel.tsx#L100) · [renderer/features/settings/SettingsPage.tsx:62](../../src/renderer/features/settings/SettingsPage.tsx#L62)
 
@@ -4273,7 +4273,7 @@ Métodos y retornos de la rama · [FeatureService.change](salidas.md#src-worker-
 }
 ```
 
-Métodos y retornos de la rama · [OperationsService.settings](salidas.md#src-worker-operations-service-ts-6413) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [OperationsService.settings](salidas.md#src-worker-operations-service-ts-6411) · [Tipos de retorno](salidas.md)
 
 [server/excel.ts:1202](../../src/server/excel.ts#L1202) · [server/runtime.ts:411](../../src/server/runtime.ts#L411) · [shared/operations.ts:23](../../src/shared/operations.ts#L23) · [worker/operations/service.ts:30](../../src/worker/operations/service.ts#L30) · [renderer/features/checkout/Checkout.tsx:75](../../src/renderer/features/checkout/Checkout.tsx#L75) · [renderer/features/settings/SettingsPage.tsx:327](../../src/renderer/features/settings/SettingsPage.tsx#L327)
 
@@ -4332,7 +4332,7 @@ Métodos y retornos de la rama · [OperationsService.settings](salidas.md#src-wo
 }
 ```
 
-Métodos y retornos de la rama · [OperationsService.settings](salidas.md#src-worker-operations-service-ts-6413) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [OperationsService.settings](salidas.md#src-worker-operations-service-ts-6411) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:17](../../src/renderer/features/audit/operation-labels.ts#L17) · [renderer/features/settings/SettingsPage.tsx:321](../../src/renderer/features/settings/SettingsPage.tsx#L321) · [shared/operations.ts:27](../../src/shared/operations.ts#L27) · [worker/operations/service.ts:38](../../src/worker/operations/service.ts#L38) · [renderer/features/checkout/Checkout.tsx:75](../../src/renderer/features/checkout/Checkout.tsx#L75) · [renderer/features/settings/SettingsPage.tsx:327](../../src/renderer/features/settings/SettingsPage.tsx#L327)
 
@@ -4364,7 +4364,7 @@ Métodos y retornos de la rama · [OperationsService.settings](salidas.md#src-wo
 }
 ```
 
-[shared/operations.ts:58](../../src/shared/operations.ts#L58) · [worker/operations/service.ts:123](../../src/worker/operations/service.ts#L123)
+[shared/operations.ts:58](../../src/shared/operations.ts#L58) · [worker/operations/service.ts:121](../../src/worker/operations/service.ts#L121)
 
 <a id="shifts-list"></a>
 
@@ -4420,9 +4420,9 @@ Métodos y retornos de la rama · [OperationsService.settings](salidas.md#src-wo
 }
 ```
 
-Métodos y retornos de la rama · [OperationsService.page](salidas.md#src-worker-operations-service-ts-6894) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [OperationsService.page](salidas.md#src-worker-operations-service-ts-6892) · [Tipos de retorno](salidas.md)
 
-[server/excel.ts:358](../../src/server/excel.ts#L358) · [shared/operations.ts:59](../../src/shared/operations.ts#L59) · [worker/control/workspace.ts:27](../../src/worker/control/workspace.ts#L27) · [worker/operations/service.ts:136](../../src/worker/operations/service.ts#L136)
+[server/excel.ts:358](../../src/server/excel.ts#L358) · [shared/operations.ts:59](../../src/shared/operations.ts#L59) · [worker/control/workspace.ts:27](../../src/worker/control/workspace.ts#L27) · [worker/operations/service.ts:134](../../src/worker/operations/service.ts#L134)
 
 <a id="stock-count"></a>
 
@@ -7443,7 +7443,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [LocationTransferService.cancel](salidas.md#src-worker-locations-service-ts-23990) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [LocationTransferService.cancel](salidas.md#src-worker-locations-service-ts-23861) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:54](../../src/renderer/features/audit/operation-labels.ts#L54) · [shared/requests.ts:446](../../src/shared/requests.ts#L446) · [worker/application.ts:1314](../../src/worker/application.ts#L1314) · [worker/features/service.ts:638](../../src/worker/features/service.ts#L638) · [renderer/web-client.ts:285](../../src/renderer/web-client.ts#L285)
 
@@ -7481,7 +7481,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [LocationTransferService.closeRequest](salidas.md#src-worker-locations-service-ts-29184) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [LocationTransferService.closeRequest](salidas.md#src-worker-locations-service-ts-29055) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:59](../../src/renderer/features/audit/operation-labels.ts#L59) · [shared/requests.ts:441](../../src/shared/requests.ts#L441) · [worker/application.ts:1302](../../src/worker/application.ts#L1302) · [worker/features/service.ts:640](../../src/worker/features/service.ts#L640) · [renderer/web-client.ts:280](../../src/renderer/web-client.ts#L280)
 
@@ -7513,7 +7513,7 @@ Métodos y retornos de la rama · [LocationTransferService.closeRequest](salidas
 }
 ```
 
-Métodos y retornos de la rama · [LocationTransferService.detail](salidas.md#src-worker-locations-service-ts-32207) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [LocationTransferService.detail](salidas.md#src-worker-locations-service-ts-32078) · [Tipos de retorno](salidas.md)
 
 [server/excel.ts:419](../../src/server/excel.ts#L419) · [shared/requests.ts:443](../../src/shared/requests.ts#L443) · [worker/application.ts:1306](../../src/worker/application.ts#L1306) · [worker/features/service.ts:636](../../src/worker/features/service.ts#L636)
 
@@ -7593,7 +7593,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [LocationTransferService.dispatch](salidas.md#src-worker-locations-service-ts-15559) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [LocationTransferService.dispatch](salidas.md#src-worker-locations-service-ts-15430) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:60](../../src/renderer/features/audit/operation-labels.ts#L60) · [shared/requests.ts:444](../../src/shared/requests.ts#L444) · [worker/application.ts:1310](../../src/worker/application.ts#L1310) · [renderer/web-client.ts:283](../../src/renderer/web-client.ts#L283)
 
@@ -7633,7 +7633,7 @@ Métodos y retornos de la rama · [LocationTransferService.dispatch](salidas.md#
 }
 ```
 
-Métodos y retornos de la rama · [LocationTransferService.listTransfers](salidas.md#src-worker-locations-service-ts-31632) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [LocationTransferService.listTransfers](salidas.md#src-worker-locations-service-ts-31503) · [Tipos de retorno](salidas.md)
 
 [server/excel.ts:411](../../src/server/excel.ts#L411) · [shared/requests.ts:442](../../src/shared/requests.ts#L442) · [worker/application.ts:1304](../../src/worker/application.ts#L1304) · [worker/control/workspace.ts:23](../../src/worker/control/workspace.ts#L23) · [worker/features/service.ts:635](../../src/worker/features/service.ts#L635) · [renderer/web-client.ts:283](../../src/renderer/web-client.ts#L283)
 
@@ -7697,7 +7697,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [LocationTransferService.receive](salidas.md#src-worker-locations-service-ts-20273) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [LocationTransferService.receive](salidas.md#src-worker-locations-service-ts-20144) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:53](../../src/renderer/features/audit/operation-labels.ts#L53) · [shared/requests.ts:445](../../src/shared/requests.ts#L445) · [worker/application.ts:1312](../../src/worker/application.ts#L1312) · [worker/features/service.ts:637](../../src/worker/features/service.ts#L637) · [renderer/web-client.ts:284](../../src/renderer/web-client.ts#L284)
 
@@ -7772,7 +7772,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [LocationTransferService.createRequest](salidas.md#src-worker-locations-service-ts-26799) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [LocationTransferService.createRequest](salidas.md#src-worker-locations-service-ts-26670) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:58](../../src/renderer/features/audit/operation-labels.ts#L58) · [shared/requests.ts:440](../../src/shared/requests.ts#L440) · [worker/application.ts:1300](../../src/worker/application.ts#L1300) · [renderer/web-client.ts:279](../../src/renderer/web-client.ts#L279)
 
@@ -7795,7 +7795,7 @@ Métodos y retornos de la rama · [LocationTransferService.createRequest](salida
 }
 ```
 
-Métodos y retornos de la rama · [LocationTransferService.listRequests](salidas.md#src-worker-locations-service-ts-28848) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [LocationTransferService.listRequests](salidas.md#src-worker-locations-service-ts-28719) · [Tipos de retorno](salidas.md)
 
 [shared/requests.ts:439](../../src/shared/requests.ts#L439) · [worker/application.ts:1298](../../src/worker/application.ts#L1298) · [worker/features/service.ts:639](../../src/worker/features/service.ts#L639) · [renderer/web-client.ts:279](../../src/renderer/web-client.ts#L279)
 

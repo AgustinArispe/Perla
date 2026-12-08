@@ -1,6 +1,6 @@
 # Inventario de código, dependencias, comandos y pruebas
 
-Referencia generada desde el código del repositorio. Corte documental: 6 de diciembre de 2026. Esquema 64. No contiene datos del comercio.
+Referencia generada desde el código del repositorio. Esquema 65. No contiene datos del comercio.
 
 [Volver al índice](README.md)
 
@@ -99,7 +99,7 @@ Paquete: `perla-negra-pos`. Producto: Perla Negra POS. Versión: 0.1.0. Node: `>
 |---|---|
 | exceljs | `{"uuid":"11.1.1"}` |
 
-## Archivos de implementación (413)
+## Archivos de implementación (414)
 
 Inventario de TS, TSX, CSS, SQL y HTML. Se excluyen artefactos compilados, imágenes y tipografías.
 
@@ -400,9 +400,9 @@ Inventario de TS, TSX, CSS, SQL y HTML. Se excluyen artefactos compilados, imág
 - [src/worker/control/service.ts](../../src/worker/control/service.ts) — 281 líneas.
 - [src/worker/control/workspace.ts](../../src/worker/control/workspace.ts) — 339 líneas.
 - [src/worker/costs/service.ts](../../src/worker/costs/service.ts) — 332 líneas.
-- [src/worker/customers/service.ts](../../src/worker/customers/service.ts) — 708 líneas.
+- [src/worker/customers/service.ts](../../src/worker/customers/service.ts) — 720 líneas.
 - [src/worker/db/connection.ts](../../src/worker/db/connection.ts) — 58 líneas.
-- [src/worker/db/migrations.ts](../../src/worker/db/migrations.ts) — 233 líneas.
+- [src/worker/db/migrations.ts](../../src/worker/db/migrations.ts) — 235 líneas.
 - [src/worker/db/migrations/002_products.sql](../../src/worker/db/migrations/002_products.sql) — 42 líneas.
 - [src/worker/db/migrations/003_inventory.sql](../../src/worker/db/migrations/003_inventory.sql) — 25 líneas.
 - [src/worker/db/migrations/004_sales.sql](../../src/worker/db/migrations/004_sales.sql) — 47 líneas.
@@ -463,6 +463,7 @@ Inventario de TS, TSX, CSS, SQL y HTML. Se excluyen artefactos compilados, imág
 - [src/worker/db/migrations/062_order_sources.sql](../../src/worker/db/migrations/062_order_sources.sql) — 24 líneas.
 - [src/worker/db/migrations/063_product_vat.sql](../../src/worker/db/migrations/063_product_vat.sql) — 11 líneas.
 - [src/worker/db/migrations/064_document_lists.sql](../../src/worker/db/migrations/064_document_lists.sql) — 6 líneas.
+- [src/worker/db/migrations/065_entity_extensions.sql](../../src/worker/db/migrations/065_entity_extensions.sql) — 74 líneas.
 - [src/worker/delivery-notes/service.ts](../../src/worker/delivery-notes/service.ts) — 467 líneas.
 - [src/worker/drafts.ts](../../src/worker/drafts.ts) — 62 líneas.
 - [src/worker/expenses/service.ts](../../src/worker/expenses/service.ts) — 466 líneas.
@@ -488,7 +489,7 @@ Inventario de TS, TSX, CSS, SQL y HTML. Se excluyen artefactos compilados, imág
 - [src/worker/notifications/service.ts](../../src/worker/notifications/service.ts) — 149 líneas.
 - [src/worker/operations/cash.ts](../../src/worker/operations/cash.ts) — 393 líneas.
 - [src/worker/operations/export.ts](../../src/worker/operations/export.ts) — 59 líneas.
-- [src/worker/operations/service.ts](../../src/worker/operations/service.ts) — 236 líneas.
+- [src/worker/operations/service.ts](../../src/worker/operations/service.ts) — 234 líneas.
 - [src/worker/plans/service.ts](../../src/worker/plans/service.ts) — 131 líneas.
 - [src/worker/prepared-orders/service.ts](../../src/worker/prepared-orders/service.ts) — 292 líneas.
 - [src/worker/pricing/price-lists.ts](../../src/worker/pricing/price-lists.ts) — 276 líneas.
@@ -517,7 +518,7 @@ Inventario de TS, TSX, CSS, SQL y HTML. Se excluyen artefactos compilados, imág
 - [src/worker/supplier-invoices/service.ts](../../src/worker/supplier-invoices/service.ts) — 1091 líneas.
 - [src/worker/supplier-returns/service.ts](../../src/worker/supplier-returns/service.ts) — 1258 líneas.
 
-## Archivos de pruebas (231)
+## Archivos de pruebas (232)
 
 Los títulos son declaraciones estáticas encontradas en el código. No representan un conteo de casos ejecutados: existen parametrizaciones, bucles y selecciones por proyecto. Este inventario no certifica aprobación de pruebas en la fecha de documentación.
 
@@ -873,6 +874,12 @@ Ver casos y parametrizaciones en el archivo enlazado.
 - compra, devolución y entrega reservada comparten stock con todos los módulos
 - las migraciones propuestas se aplican juntas sin violar integridad
 - factura, cuotas, anticipo y cierre concilian con todas las migraciones borrador
+
+### tests/integration/entity-extensions-migration.test.ts
+
+[tests/integration/entity-extensions-migration.test.ts](../../tests/integration/entity-extensions-migration.test.ts)
+
+- v65 conserva las cinco relaciones, los recibos numerados y el saldo reservado
 
 ### tests/integration/excel-exports.test.ts
 

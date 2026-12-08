@@ -1,6 +1,6 @@
 # Consultas · server
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Buscar por tabla](consultas.md)
 
@@ -397,12 +397,12 @@ this.db.prepare('SELECT plan FROM commercial_plan WHERE id=1').pluck()
 
 ```ts
 this.db
-      .prepare('SELECT config FROM fiscal_profiles WHERE unit_id=?')
+      .prepare('SELECT fiscal_config FROM business_units WHERE id=?')
       .pluck()
 ```
 
 
-<a id="src-server-fiscal-service-ts-2288"></a>
+<a id="src-server-fiscal-service-ts-2289"></a>
 
 ### execute · [server/fiscal/service.ts:54](../../src/server/fiscal/service.ts#L54)
 
@@ -413,7 +413,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-2966"></a>
+<a id="src-server-fiscal-service-ts-2967"></a>
 
 ### execute · [server/fiscal/service.ts:71](../../src/server/fiscal/service.ts#L71)
 
@@ -430,7 +430,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-3452"></a>
+<a id="src-server-fiscal-service-ts-3453"></a>
 
 ### execute · [server/fiscal/service.ts:81](../../src/server/fiscal/service.ts#L81)
 
@@ -453,7 +453,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-4502"></a>
+<a id="src-server-fiscal-service-ts-4503"></a>
 
 ### execute · [server/fiscal/service.ts:102](../../src/server/fiscal/service.ts#L102)
 
@@ -464,20 +464,20 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-4720"></a>
+<a id="src-server-fiscal-service-ts-4721"></a>
 
 ### execute · [server/fiscal/service.ts:107](../../src/server/fiscal/service.ts#L107)
 
 ```ts
 this.db
         .prepare(
-          'INSERT INTO fiscal_profiles VALUES(?,?) ON CONFLICT(unit_id) DO UPDATE SET config=excluded.config',
+          'UPDATE business_units SET fiscal_config=? WHERE id=?',
         )
-        .run(unit, JSON.stringify(cfg))
+        .run(JSON.stringify(cfg), unit)
 ```
 
 
-<a id="src-server-fiscal-service-ts-5343"></a>
+<a id="src-server-fiscal-service-ts-5299"></a>
 
 ### execute · [server/fiscal/service.ts:122](../../src/server/fiscal/service.ts#L122)
 
@@ -490,7 +490,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-5710"></a>
+<a id="src-server-fiscal-service-ts-5666"></a>
 
 ### execute · [server/fiscal/service.ts:128](../../src/server/fiscal/service.ts#L128)
 
@@ -499,7 +499,7 @@ this.db.prepare(sourceSql + ' WHERE ' + sourceValid + ' AND id=?').get(unit, id)
 ```
 
 
-<a id="src-server-fiscal-service-ts-6319"></a>
+<a id="src-server-fiscal-service-ts-6275"></a>
 
 ### execute · [server/fiscal/service.ts:145](../../src/server/fiscal/service.ts#L145)
 
@@ -510,7 +510,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-6875"></a>
+<a id="src-server-fiscal-service-ts-6831"></a>
 
 ### execute · [server/fiscal/service.ts:154](../../src/server/fiscal/service.ts#L154)
 
@@ -523,7 +523,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-8222"></a>
+<a id="src-server-fiscal-service-ts-8178"></a>
 
 ### execute · [server/fiscal/service.ts:179](../../src/server/fiscal/service.ts#L179)
 
@@ -532,7 +532,7 @@ this.db.prepare(saleCommercialOrigins).all(sourceSaleId)
 ```
 
 
-<a id="src-server-fiscal-service-ts-8348"></a>
+<a id="src-server-fiscal-service-ts-8304"></a>
 
 ### execute · [server/fiscal/service.ts:180](../../src/server/fiscal/service.ts#L180)
 
@@ -541,7 +541,7 @@ this.db.prepare("SELECT id,number FROM delivery_notes WHERE sale_id=? AND status
 ```
 
 
-<a id="src-server-fiscal-service-ts-9088"></a>
+<a id="src-server-fiscal-service-ts-9044"></a>
 
 ### execute · [server/fiscal/service.ts:202](../../src/server/fiscal/service.ts#L202)
 
@@ -564,7 +564,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-10717"></a>
+<a id="src-server-fiscal-service-ts-10673"></a>
 
 ### execute · [server/fiscal/service.ts:242](../../src/server/fiscal/service.ts#L242)
 
@@ -577,18 +577,18 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-11390"></a>
+<a id="src-server-fiscal-service-ts-11346"></a>
 
 ### execute · [server/fiscal/service.ts:253](../../src/server/fiscal/service.ts#L253)
 
 ```ts
 this.db
-          .prepare('SELECT config FROM fiscal_profiles WHERE unit_id=?')
+          .prepare('SELECT fiscal_config FROM business_units WHERE id=?')
           .pluck()
 ```
 
 
-<a id="src-server-fiscal-service-ts-11637"></a>
+<a id="src-server-fiscal-service-ts-11594"></a>
 
 ### execute · [server/fiscal/service.ts:259](../../src/server/fiscal/service.ts#L259)
 
@@ -599,7 +599,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-11966"></a>
+<a id="src-server-fiscal-service-ts-11923"></a>
 
 ### execute · [server/fiscal/service.ts:266](../../src/server/fiscal/service.ts#L266)
 
@@ -610,7 +610,7 @@ this.db
 ```
 
 
-<a id="src-server-fiscal-service-ts-12135"></a>
+<a id="src-server-fiscal-service-ts-12092"></a>
 
 ### execute · [server/fiscal/service.ts:270](../../src/server/fiscal/service.ts#L270)
 

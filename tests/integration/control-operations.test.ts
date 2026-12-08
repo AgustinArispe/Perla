@@ -425,7 +425,7 @@ test('caja conserva faltantes/sobrantes al revisar y supervisor no obtiene agreg
       terminalId = randomUUID(),
       now = new Date().toISOString();
     f.db
-      .prepare('INSERT INTO terminals VALUES (?,?,1,1,?,?)')
+      .prepare('INSERT INTO terminals(id,name,active,revision,created_at_utc,updated_at_utc) VALUES (?,?,1,1,?,?)')
       .run(terminalId, 'Caja prueba', now, now);
     const a = cash.open(
       { terminalId, openingCashCents: 10000, operationKey: randomUUID() },

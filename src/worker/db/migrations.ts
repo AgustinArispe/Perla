@@ -1,3 +1,4 @@
+import entityExtensions from './migrations/065_entity_extensions.sql?raw';
 import documentLists from './migrations/064_document_lists.sql?raw';
 import productVat from './migrations/063_product_vat.sql?raw';
 import orderSources from './migrations/062_order_sources.sql?raw';
@@ -149,6 +150,7 @@ export const MIGRATIONS: Migration[] = [
   {version:62,sql:orderSources},
   {version:63,sql:productVat},
   {version:64,sql:documentLists},
+  { version: 65, sql: entityExtensions },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
 const rawChecksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

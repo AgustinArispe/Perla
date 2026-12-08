@@ -1,6 +1,6 @@
 # Validaciones internas de Control
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 ## src/worker/control/commercial.ts
 

@@ -1,6 +1,6 @@
 # Contratos A-C
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Cómo leer las entradas y respuestas](contratos.md) · [Buscar ruta](rutas.md)
 
@@ -54,9 +54,9 @@
 }
 ```
 
-Métodos y retornos de la rama · [OperationsService.page](salidas.md#src-worker-operations-service-ts-6894) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [OperationsService.page](salidas.md#src-worker-operations-service-ts-6892) · [Tipos de retorno](salidas.md)
 
-[server/excel.ts:377](../../src/server/excel.ts#L377) · [shared/operations.ts:66](../../src/shared/operations.ts#L66) · [worker/control/workspace.ts:29](../../src/worker/control/workspace.ts#L29) · [worker/operations/service.ts:138](../../src/worker/operations/service.ts#L138)
+[server/excel.ts:377](../../src/server/excel.ts#L377) · [shared/operations.ts:66](../../src/shared/operations.ts#L66) · [worker/control/workspace.ts:29](../../src/worker/control/workspace.ts#L29) · [worker/operations/service.ts:136](../../src/worker/operations/service.ts#L136)
 
 <a id="auth-changepassword"></a>
 
@@ -513,7 +513,7 @@ Métodos y retornos de la rama · [BusinessUnitService.status](salidas.md#src-wo
 
 Métodos y retornos de la rama · [CashService.close](salidas.md#src-worker-operations-cash-ts-6428) · [Tipos de retorno](salidas.md)
 
-[renderer/features/audit/operation-labels.ts:6](../../src/renderer/features/audit/operation-labels.ts#L6) · [server/runtime.ts:534](../../src/server/runtime.ts#L534) · [shared/operations.ts:50](../../src/shared/operations.ts#L50) · [worker/operations/cash.ts:197](../../src/worker/operations/cash.ts#L197) · [worker/operations/service.ts:119](../../src/worker/operations/service.ts#L119) · [renderer/features/register/RegisterGate.tsx:137](../../src/renderer/features/register/RegisterGate.tsx#L137)
+[renderer/features/audit/operation-labels.ts:6](../../src/renderer/features/audit/operation-labels.ts#L6) · [server/runtime.ts:534](../../src/server/runtime.ts#L534) · [shared/operations.ts:50](../../src/shared/operations.ts#L50) · [worker/operations/cash.ts:197](../../src/worker/operations/cash.ts#L197) · [worker/operations/service.ts:117](../../src/worker/operations/service.ts#L117) · [renderer/features/register/RegisterGate.tsx:137](../../src/renderer/features/register/RegisterGate.tsx#L137)
 
 <a id="cash-current"></a>
 
@@ -545,7 +545,7 @@ Métodos y retornos de la rama · [CashService.close](salidas.md#src-worker-oper
 
 Métodos y retornos de la rama · [CashService.current](salidas.md#src-worker-operations-cash-ts-2073) · [Tipos de retorno](salidas.md)
 
-[shared/operations.ts:48](../../src/shared/operations.ts#L48) · [worker/operations/service.ts:115](../../src/worker/operations/service.ts#L115) · [renderer/features/accounts/CollectionsPage.tsx:231](../../src/renderer/features/accounts/CollectionsPage.tsx#L231)
+[shared/operations.ts:48](../../src/shared/operations.ts#L48) · [worker/operations/service.ts:113](../../src/worker/operations/service.ts#L113) · [renderer/features/accounts/CollectionsPage.tsx:231](../../src/renderer/features/accounts/CollectionsPage.tsx#L231)
 
 <a id="cash-movement"></a>
 
@@ -603,7 +603,7 @@ Métodos y retornos de la rama · [CashService.current](salidas.md#src-worker-op
 
 Métodos y retornos de la rama · [CashService.movement](salidas.md#src-worker-operations-cash-ts-7986) · [Tipos de retorno](salidas.md)
 
-[renderer/features/audit/operation-labels.ts:7](../../src/renderer/features/audit/operation-labels.ts#L7) · [shared/operations.ts:51](../../src/shared/operations.ts#L51) · [worker/operations/cash.ts:239](../../src/worker/operations/cash.ts#L239) · [worker/operations/service.ts:121](../../src/worker/operations/service.ts#L121) · [renderer/features/register/RegisterGate.tsx:142](../../src/renderer/features/register/RegisterGate.tsx#L142)
+[renderer/features/audit/operation-labels.ts:7](../../src/renderer/features/audit/operation-labels.ts#L7) · [shared/operations.ts:51](../../src/shared/operations.ts#L51) · [worker/operations/cash.ts:239](../../src/worker/operations/cash.ts#L239) · [worker/operations/service.ts:119](../../src/worker/operations/service.ts#L119) · [renderer/features/register/RegisterGate.tsx:142](../../src/renderer/features/register/RegisterGate.tsx#L142)
 
 <a id="cash-open"></a>
 
@@ -647,7 +647,7 @@ Métodos y retornos de la rama · [CashService.movement](salidas.md#src-worker-o
 
 Métodos y retornos de la rama · [CashService.open](salidas.md#src-worker-operations-cash-ts-4430) · [Tipos de retorno](salidas.md)
 
-[renderer/features/audit/operation-labels.ts:5](../../src/renderer/features/audit/operation-labels.ts#L5) · [server/runtime.ts:534](../../src/server/runtime.ts#L534) · [shared/operations.ts:49](../../src/shared/operations.ts#L49) · [worker/operations/cash.ts:140](../../src/worker/operations/cash.ts#L140) · [worker/operations/service.ts:117](../../src/worker/operations/service.ts#L117) · [renderer/features/register/RegisterGate.tsx:135](../../src/renderer/features/register/RegisterGate.tsx#L135)
+[renderer/features/audit/operation-labels.ts:5](../../src/renderer/features/audit/operation-labels.ts#L5) · [server/runtime.ts:534](../../src/server/runtime.ts#L534) · [shared/operations.ts:49](../../src/shared/operations.ts#L49) · [worker/operations/cash.ts:140](../../src/worker/operations/cash.ts#L140) · [worker/operations/service.ts:115](../../src/worker/operations/service.ts#L115) · [renderer/features/register/RegisterGate.tsx:135](../../src/renderer/features/register/RegisterGate.tsx#L135)
 
 <a id="checkout-calculateweight"></a>
 
@@ -1761,7 +1761,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [setSources](salidas.md#src-worker-commercial-orders-sources-ts-2535) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [setSources](salidas.md#src-worker-commercial-orders-sources-ts-2540) · [Tipos de retorno](salidas.md)
 
 [shared/requests.ts:207](../../src/shared/requests.ts#L207) · [worker/application.ts:458](../../src/worker/application.ts#L458) · [renderer/features/commercial-orders/StockOrigin.tsx:74](../../src/renderer/features/commercial-orders/StockOrigin.tsx#L74)
 
@@ -2584,9 +2584,9 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [CustomerService.collect](salidas.md#src-worker-customers-service-ts-13976) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [CustomerService.collect](salidas.md#src-worker-customers-service-ts-14712) · [Tipos de retorno](salidas.md)
 
-[renderer/features/audit/operation-labels.ts:39](../../src/renderer/features/audit/operation-labels.ts#L39) · [shared/requests.ts:418](../../src/shared/requests.ts#L418) · [worker/application.ts:1286](../../src/worker/application.ts#L1286) · [worker/customers/service.ts:549](../../src/worker/customers/service.ts#L549) · [renderer/web-client.ts:268](../../src/renderer/web-client.ts#L268)
+[renderer/features/audit/operation-labels.ts:39](../../src/renderer/features/audit/operation-labels.ts#L39) · [shared/requests.ts:418](../../src/shared/requests.ts#L418) · [worker/application.ts:1286](../../src/worker/application.ts#L1286) · [worker/customers/service.ts:561](../../src/worker/customers/service.ts#L561) · [renderer/web-client.ts:268](../../src/renderer/web-client.ts#L268)
 
 <a id="customeraccounts-detail"></a>
 
@@ -2618,7 +2618,7 @@ Métodos y retornos de la rama · [CustomerService.collect](salidas.md#src-worke
 }
 ```
 
-Métodos y retornos de la rama · [CustomerService.detail](salidas.md#src-worker-customers-service-ts-23376) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [CustomerService.detail](salidas.md#src-worker-customers-service-ts-24099) · [Tipos de retorno](salidas.md)
 
 [server/excel.ts:513](../../src/server/excel.ts#L513) · [shared/requests.ts:417](../../src/shared/requests.ts#L417) · [worker/application.ts:1282](../../src/worker/application.ts#L1282) · [worker/control/workspace.ts:24](../../src/worker/control/workspace.ts#L24)
 
@@ -2676,7 +2676,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [CustomerService.register](salidas.md#src-worker-customers-service-ts-21666) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [CustomerService.register](salidas.md#src-worker-customers-service-ts-22402) · [Tipos de retorno](salidas.md)
 
 [shared/requests.ts:416](../../src/shared/requests.ts#L416) · [worker/application.ts:1281](../../src/worker/application.ts#L1281) · [renderer/web-client.ts:266](../../src/renderer/web-client.ts#L266)
 
@@ -3098,7 +3098,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [CustomerService.get](salidas.md#src-worker-customers-service-ts-4198) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [CustomerService.get](salidas.md#src-worker-customers-service-ts-4934) · [Tipos de retorno](salidas.md)
 
 [server/excel.ts:313](../../src/server/excel.ts#L313) · [shared/requests.ts:412](../../src/shared/requests.ts#L412) · [worker/application.ts:1264](../../src/worker/application.ts#L1264)
 
@@ -3175,7 +3175,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [CustomerService.save](salidas.md#src-worker-customers-service-ts-2603) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [CustomerService.save](salidas.md#src-worker-customers-service-ts-3339) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:37](../../src/renderer/features/audit/operation-labels.ts#L37) · [shared/requests.ts:413](../../src/shared/requests.ts#L413) · [worker/application.ts:1268](../../src/worker/application.ts#L1268) · [renderer/web-client.ts:261](../../src/renderer/web-client.ts#L261)
 
@@ -3218,7 +3218,7 @@ Métodos y retornos de la rama · [CustomerService.save](salidas.md#src-worker-c
 }
 ```
 
-Métodos y retornos de la rama · [CustomerService.search](salidas.md#src-worker-customers-service-ts-4977) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [CustomerService.search](salidas.md#src-worker-customers-service-ts-5713) · [Tipos de retorno](salidas.md)
 
 [server/excel.ts:285](../../src/server/excel.ts#L285) · [shared/requests.ts:411](../../src/shared/requests.ts#L411) · [worker/application.ts:1262](../../src/worker/application.ts#L1262) · [renderer/web-client.ts:261](../../src/renderer/web-client.ts#L261)
 
@@ -3260,7 +3260,7 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [CustomerService.setActive](salidas.md#src-worker-customers-service-ts-8593) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [CustomerService.setActive](salidas.md#src-worker-customers-service-ts-9329) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:62](../../src/renderer/features/audit/operation-labels.ts#L62) · [shared/requests.ts:415](../../src/shared/requests.ts#L415) · [worker/application.ts:1279](../../src/worker/application.ts#L1279) · [renderer/web-client.ts:262](../../src/renderer/web-client.ts#L262)
 
@@ -3308,6 +3308,6 @@ r.body ?? null
 }
 ```
 
-Métodos y retornos de la rama · [CustomerService.setCredit](salidas.md#src-worker-customers-service-ts-7633) · [Tipos de retorno](salidas.md)
+Métodos y retornos de la rama · [CustomerService.setCredit](salidas.md#src-worker-customers-service-ts-8369) · [Tipos de retorno](salidas.md)
 
 [renderer/features/audit/operation-labels.ts:38](../../src/renderer/features/audit/operation-labels.ts#L38) · [shared/requests.ts:414](../../src/shared/requests.ts#L414) · [worker/application.ts:1277](../../src/worker/application.ts#L1277) · [renderer/web-client.ts:263](../../src/renderer/web-client.ts#L263)

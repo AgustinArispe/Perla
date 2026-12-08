@@ -1,10 +1,10 @@
 # Diccionario completo de la base de datos
 
-Referencia generada desde el código del repositorio. Corte documental: 6 de diciembre de 2026. Esquema 64. No contiene datos del comercio.
+Referencia generada desde el código del repositorio. Esquema 65. No contiene datos del comercio.
 
 [Volver al índice](README.md)
 
-Se reconstruyeron las 63 migraciones en SQLite en memoria. Se documentan 100 tablas con columnas, claves foráneas, índices y DDL final. La fila PK muestra la posición dentro de una clave primaria compuesta. Un NOT NULL=No no implica que una PK admita nulos en todos los modos de SQLite; leer también el DDL.
+Se reconstruyeron las 64 migraciones en SQLite en memoria. Se documentan 95 tablas con columnas, claves foráneas, índices y DDL final. La fila PK muestra la posición dentro de una clave primaria compuesta. Un NOT NULL=No no implica que una PK admita nulos en todos los modos de SQLite; leer también el DDL.
 
 - [account_credits](#account-credits)
 - [account_payment_allocations](#account-payment-allocations)
@@ -17,10 +17,8 @@ Se reconstruyeron las 63 migraciones en SQLite en memoria. Se documentan 100 tab
 - [business_features](#business-features)
 - [business_settings](#business-settings)
 - [business_units](#business-units)
-- [collection_numbers](#collection-numbers)
 - [commercial_documents](#commercial-documents)
 - [commercial_lines](#commercial-lines)
-- [commercial_plan](#commercial-plan)
 - [commercial_price_events](#commercial-price-events)
 - [commercial_price_reviews](#commercial-price-reviews)
 - [control_count_lines](#control-count-lines)
@@ -29,7 +27,6 @@ Se reconstruyeron las 63 migraciones en SQLite en memoria. Se documentan 100 tab
 - [drafts](#drafts)
 - [expenses](#expenses)
 - [fiscal_invoices](#fiscal-invoices)
-- [fiscal_profiles](#fiscal-profiles)
 - [fund_accounts](#fund-accounts)
 - [fund_movements](#fund-movements)
 - [import_batches](#import-batches)
@@ -50,7 +47,6 @@ Se reconstruyeron las 63 migraciones en SQLite en memoria. Se documentan 100 tab
 - [opening_balances](#opening-balances)
 - [opening_credit_allocations](#opening-credit-allocations)
 - [operation_results](#operation-results)
-- [order_sources](#order-sources)
 - [parties](#parties)
 - [prepared_orders](#prepared-orders)
 - [price_change_batches](#price-change-batches)
@@ -101,7 +97,6 @@ Se reconstruyeron las 63 migraciones en SQLite en memoria. Se documentan 100 tab
 - [supplier_return_lines](#supplier-return-lines)
 - [supplier_return_settlements](#supplier-return-settlements)
 - [supplier_returns](#supplier-returns)
-- [terminal_locations](#terminal-locations)
 - [terminals](#terminals)
 - [user_operating_locations](#user-operating-locations)
 - [users](#users)
@@ -224,6 +219,7 @@ Nombre SQL: `account_payments`.
 | refund_movement_id | TEXT | No | — | — |
 | is_advance | INTEGER | Sí | 0 | — |
 | advance_parent_id | TEXT | No | — | — |
+| receipt_number | INTEGER | No | — | — |
 
 **Relaciones**
 
@@ -237,6 +233,7 @@ Nombre SQL: `account_payments`.
 
 **Índices**
 
+- `account_receipt_number`: único; columnas: receipt_number; parcial. SQL: `CREATE UNIQUE INDEX account_receipt_number ON account_payments(receipt_number) WHERE receipt_number IS NOT NULL`
 - `fund_unlinked_payments_date`: no único; columnas: business_date, id; parcial. SQL: `CREATE INDEX fund_unlinked_payments_date ON account_payments(business_date DESC,id DESC) WHERE method<>'CASH'`
 - `account_payments_advance_page`: no único; columnas: party_id, direction, created_at_utc, id; parcial. SQL: `CREATE INDEX account_payments_advance_page ON account_payments(party_id,direction,created_at_utc DESC,id DESC) WHERE is_advance=1`
 - `account_payments_advance_party`: no único; columnas: party_id, direction, id; parcial. SQL: `CREATE INDEX account_payments_advance_party ON account_payments(party_id,direction,id) WHERE is_advance=1`
@@ -256,7 +253,8 @@ CREATE TABLE "account_payments" (
  amount_cents INTEGER NOT NULL CHECK(amount_cents BETWEEN 1 AND 9999999999), note TEXT,
  actor_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT, actor_name TEXT NOT NULL,
  shift_id TEXT REFERENCES register_shifts(id) ON DELETE RESTRICT, register_movement_id TEXT,
- created_at_utc TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('IN','OUT')), refund_operation_key TEXT, refund_payload_hash TEXT, refund_business_date TEXT, refund_reason TEXT, refund_actor_user_id TEXT REFERENCES users(id), refund_shift_id TEXT REFERENCES register_shifts(id), refund_movement_id TEXT REFERENCES register_movements(id), is_advance INTEGER NOT NULL DEFAULT 0 CHECK(is_advance IN (0,1)), advance_parent_id TEXT REFERENCES account_payments(id) ON DELETE RESTRICT,
+ created_at_utc TEXT NOT NULL, direction TEXT NOT NULL CHECK(direction IN ('IN','OUT')), refund_operation_key TEXT, refund_payload_hash TEXT, refund_business_date TEXT, refund_reason TEXT, refund_actor_user_id TEXT REFERENCES users(id), refund_shift_id TEXT REFERENCES register_shifts(id), refund_movement_id TEXT REFERENCES register_movements(id), is_advance INTEGER NOT NULL DEFAULT 0 CHECK(is_advance IN (0,1)), advance_parent_id TEXT REFERENCES account_payments(id) ON DELETE RESTRICT, receipt_number INTEGER CHECK (
+  receipt_number IS NULL OR (direction='IN' AND party_id IS NOT NULL AND is_advance=0 AND advance_parent_id IS NULL)),
  UNIQUE(direction,operation_key), CHECK(direction='OUT' OR party_id IS NOT NULL),
  CHECK((method='CASH' AND shift_id IS NOT NULL) OR (method<>'CASH' AND shift_id IS NULL))
 ) STRICT;
@@ -473,6 +471,9 @@ Nombre SQL: `business_settings`.
 | margin_basis_points | INTEGER | Sí | 2000 | — |
 | stale_days | INTEGER | Sí | 60 | — |
 | commercial_revision | INTEGER | Sí | 1 | — |
+| plan | TEXT | Sí | 'LEGACY' | — |
+| plan_revision | INTEGER | Sí | 1 | — |
+| plan_updated_at | TEXT | Sí | '' | — |
 
 **Relaciones**
 
@@ -489,7 +490,8 @@ CREATE TABLE business_settings (
  id INTEGER PRIMARY KEY CHECK(id=1), business_name TEXT NOT NULL, currency TEXT NOT NULL CHECK(currency='ARS'),
  payment_methods_json TEXT NOT NULL CHECK(json_valid(payment_methods_json)), revision INTEGER NOT NULL CHECK(revision>0),
  updated_at_utc TEXT NOT NULL
-, features_revision INTEGER NOT NULL DEFAULT 1 CHECK(features_revision>0), margin_basis_points INTEGER NOT NULL DEFAULT 2000, stale_days INTEGER NOT NULL DEFAULT 60, commercial_revision INTEGER NOT NULL DEFAULT 1) STRICT;
+, features_revision INTEGER NOT NULL DEFAULT 1 CHECK(features_revision>0), margin_basis_points INTEGER NOT NULL DEFAULT 2000, stale_days INTEGER NOT NULL DEFAULT 60, commercial_revision INTEGER NOT NULL DEFAULT 1, plan TEXT NOT NULL DEFAULT 'LEGACY'
+  CHECK(plan IN ('LEGACY','NEGRA','NACAR','DORADA')), plan_revision INTEGER NOT NULL DEFAULT 1 CHECK(plan_revision>0), plan_updated_at TEXT NOT NULL DEFAULT '') STRICT;
 ```
 
 ## business-units
@@ -502,6 +504,7 @@ Nombre SQL: `business_units`.
 | name | TEXT | Sí | — | — |
 | secondary | INTEGER | Sí | — | — |
 | revision | INTEGER | Sí | 1 | — |
+| fiscal_config | TEXT | No | — | — |
 
 **Relaciones**
 
@@ -520,33 +523,7 @@ CREATE TABLE business_units (
  name TEXT NOT NULL CHECK(length(name) BETWEEN 2 AND 100),
  secondary INTEGER NOT NULL UNIQUE CHECK(secondary IN (0,1)),
  revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0)
-) STRICT;
-```
-
-## collection-numbers
-
-Nombre SQL: `collection_numbers`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| number | INTEGER | No | — | 1 |
-| payment_id | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `payment_id` → `account_payments.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-
-**Índices**
-
-- `sqlite_autoindex_collection_numbers_1`: único; columnas: payment_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE collection_numbers (
-  number INTEGER PRIMARY KEY,
-  payment_id TEXT NOT NULL UNIQUE REFERENCES account_payments(id) ON DELETE RESTRICT
-) STRICT;
+, fiscal_config TEXT CHECK(fiscal_config IS NULL OR json_valid(fiscal_config))) STRICT;
 ```
 
 ## commercial-documents
@@ -623,9 +600,14 @@ Nombre SQL: `commercial_lines`.
 | unit_price_cents | INTEGER | Sí | — | — |
 | origin_line_id | TEXT | No | — | — |
 | presentation | TEXT | No | — | — |
+| source_unit_id | TEXT | No | — | — |
+| source_location_id | TEXT | No | — | — |
+| source_route | TEXT | No | — | — |
 
 **Relaciones**
 
+- `source_location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
+- `source_unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `origin_line_id` → `commercial_lines.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `product_id` → `products.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
 - `document_id` → `commercial_documents.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
@@ -634,7 +616,6 @@ Nombre SQL: `commercial_lines`.
 
 - `commercial_line_origin`: no único; columnas: origin_line_id; completo. SQL: `CREATE INDEX commercial_line_origin ON commercial_lines(origin_line_id)`
 - `commercial_lines_product`: no único; columnas: product_id, id; completo. SQL: `CREATE INDEX commercial_lines_product ON commercial_lines(product_id,id)`
-- `commercial_lines_document`: no único; columnas: document_id, position; completo. SQL: `CREATE INDEX commercial_lines_document ON commercial_lines(document_id,position)`
 - `sqlite_autoindex_commercial_lines_2`: único; columnas: document_id, position; completo.
 - `sqlite_autoindex_commercial_lines_1`: único; columnas: id; completo.
 
@@ -644,38 +625,10 @@ Nombre SQL: `commercial_lines`.
 CREATE TABLE commercial_lines (
  id TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES commercial_documents(id), position INTEGER NOT NULL,
  product_id TEXT NOT NULL REFERENCES products(id), product_name TEXT NOT NULL, unit TEXT NOT NULL,
- quantity_base INTEGER NOT NULL CHECK(quantity_base>0), unit_price_cents INTEGER NOT NULL CHECK(unit_price_cents>=0), origin_line_id TEXT REFERENCES commercial_lines(id), presentation TEXT,
+ quantity_base INTEGER NOT NULL CHECK(quantity_base>0), unit_price_cents INTEGER NOT NULL CHECK(unit_price_cents>=0), origin_line_id TEXT REFERENCES commercial_lines(id), presentation TEXT, source_unit_id TEXT REFERENCES business_units(id), source_location_id TEXT REFERENCES locations(id), source_route TEXT CHECK(
+  (source_route IS NULL AND source_unit_id IS NULL AND source_location_id IS NULL) OR
+  (source_route IS NOT NULL AND source_route IN ('REM','RDT') AND source_unit_id IS NOT NULL AND source_location_id IS NOT NULL)),
  UNIQUE(document_id,position)
-) STRICT;
-```
-
-## commercial-plan
-
-Nombre SQL: `commercial_plan`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| id | INTEGER | No | — | 1 |
-| plan | TEXT | Sí | — | — |
-| revision | INTEGER | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-Sin claves foráneas declaradas.
-
-**Índices**
-
-Sin índices adicionales.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE commercial_plan (
-  id INTEGER PRIMARY KEY CHECK(id=1),
-  plan TEXT NOT NULL CHECK(plan IN ('LEGACY','NEGRA','NACAR','DORADA')),
-  revision INTEGER NOT NULL CHECK(revision>0),
-  updated_at_utc TEXT NOT NULL
 ) STRICT;
 ```
 
@@ -1064,29 +1017,6 @@ CREATE TABLE fiscal_invoices(
  cae TEXT, expires TEXT,message TEXT,actor_id TEXT NOT NULL REFERENCES users(id),
  UNIQUE(source_id,environment), UNIQUE(environment,cuit,point,type,number)
 ) STRICT;
-```
-
-## fiscal-profiles
-
-Nombre SQL: `fiscal_profiles`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| unit_id | TEXT | Sí | — | 1 |
-| config | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-
-**Índices**
-
-- `sqlite_autoindex_fiscal_profiles_1`: único; columnas: unit_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE fiscal_profiles(unit_id TEXT PRIMARY KEY REFERENCES business_units(id), config TEXT NOT NULL CHECK(json_valid(config))) STRICT;
 ```
 
 ## fund-accounts
@@ -1909,38 +1839,6 @@ CREATE TABLE operation_results (
  scope TEXT NOT NULL CHECK(scope IN ('LOTS','CONTROL')),operation_key TEXT NOT NULL,payload_hash TEXT NOT NULL,
  kind TEXT CHECK(kind IN ('RECEIPT','ALLOCATION','RECONCILIATION','VOID')),result_json TEXT NOT NULL CHECK(json_valid(result_json)),created_at_utc TEXT NOT NULL,
  PRIMARY KEY(scope,operation_key),CHECK(scope<>'LOTS' OR kind IS NOT NULL)
-) STRICT;
-```
-
-## order-sources
-
-Nombre SQL: `order_sources`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| line_id | TEXT | Sí | — | 1 |
-| unit_id | TEXT | Sí | — | — |
-| location_id | TEXT | Sí | — | — |
-| route | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-- `unit_id` → `business_units.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-- `line_id` → `commercial_lines.id`; al actualizar: NO ACTION; al borrar: NO ACTION.
-
-**Índices**
-
-- `sqlite_autoindex_order_sources_1`: único; columnas: line_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE order_sources (
- line_id TEXT PRIMARY KEY REFERENCES commercial_lines(id),
- unit_id TEXT NOT NULL REFERENCES business_units(id),
- location_id TEXT NOT NULL REFERENCES locations(id),
- route TEXT NOT NULL CHECK(route IN ('REM','RDT'))
 ) STRICT;
 ```
 
@@ -3654,6 +3552,7 @@ Nombre SQL: `stock_reservations`.
 
 **Índices**
 
+- `stock_reservations_line`: no único; columnas: line_id; completo. SQL: `CREATE INDEX stock_reservations_line ON stock_reservations(line_id)`
 - `stock_reservations_location_lot`: no único; columnas: location_id, lot_id; parcial. SQL: `CREATE INDEX stock_reservations_location_lot ON stock_reservations(location_id,lot_id) WHERE lot_id IS NOT NULL`
 - `stock_reservations_line_location_lot`: único; columnas: line_id, location_id, lot_id; parcial. SQL: `CREATE UNIQUE INDEX stock_reservations_line_location_lot ON stock_reservations(line_id,location_id,lot_id) WHERE lot_id IS NOT NULL`
 - `stock_reservations_line_location_unassigned`: único; columnas: line_id, location_id; parcial. SQL: `CREATE UNIQUE INDEX stock_reservations_line_location_unassigned ON stock_reservations(line_id,location_id) WHERE lot_id IS NULL`
@@ -4389,35 +4288,6 @@ CREATE TABLE supplier_returns (
 ) STRICT;
 ```
 
-## terminal-locations
-
-Nombre SQL: `terminal_locations`.
-
-| Columna | Tipo | NOT NULL | Predeterminado | PK |
-|---|---|---|---|---|
-| terminal_id | TEXT | Sí | — | 1 |
-| location_id | TEXT | Sí | — | — |
-| updated_at_utc | TEXT | Sí | — | — |
-
-**Relaciones**
-
-- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
-- `terminal_id` → `terminals.id`; al actualizar: NO ACTION; al borrar: CASCADE.
-
-**Índices**
-
-- `sqlite_autoindex_terminal_locations_1`: único; columnas: terminal_id; completo.
-
-**Definición efectiva**
-
-```sql
-CREATE TABLE terminal_locations (
-  terminal_id TEXT PRIMARY KEY NOT NULL REFERENCES terminals(id) ON DELETE CASCADE,
-  location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE RESTRICT,
-  updated_at_utc TEXT NOT NULL
-) STRICT;
-```
-
 ## terminals
 
 Nombre SQL: `terminals`.
@@ -4430,10 +4300,12 @@ Nombre SQL: `terminals`.
 | revision | INTEGER | Sí | — | — |
 | created_at_utc | TEXT | Sí | — | — |
 | updated_at_utc | TEXT | Sí | — | — |
+| location_id | TEXT | No | — | — |
+| location_updated_at | TEXT | No | — | — |
 
 **Relaciones**
 
-Sin claves foráneas declaradas.
+- `location_id` → `locations.id`; al actualizar: NO ACTION; al borrar: RESTRICT.
 
 **Índices**
 
@@ -4446,7 +4318,7 @@ Sin claves foráneas declaradas.
 CREATE TABLE terminals (
  id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL UNIQUE, active INTEGER NOT NULL CHECK(active IN (0,1)),
  revision INTEGER NOT NULL CHECK(revision>0), created_at_utc TEXT NOT NULL, updated_at_utc TEXT NOT NULL
-) STRICT;
+, location_id TEXT REFERENCES locations(id) ON DELETE RESTRICT, location_updated_at TEXT CHECK((location_updated_at IS NULL)=(location_id IS NULL))) STRICT;
 ```
 
 ## user-operating-locations
@@ -4625,3 +4497,4 @@ CREATE TABLE weekly_snapshots (
 | 62 | ALTER TABLE commercial_documents ADD COLUMN selling_unit_id TEXT REFERENCES business_units(id) |
 | 63 | ALTER TABLE products ADD COLUMN vat_rate_id INTEGER CHECK(vat_rate_id IN (3,4,5,6,8,9)) |
 | 64 | CREATE INDEX sales_fiscal_sources ON sales(business_unit_id, created_at_utc DESC, id DESC) WHERE status IN ('CONFIRMED','COMPLETED') AND total_cents>0 |
+| 65 | ALTER TABLE business_settings ADD COLUMN plan TEXT NOT NULL DEFAULT 'LEGACY'   CHECK(plan IN ('LEGACY','NEGRA','NACAR','DORADA')) |

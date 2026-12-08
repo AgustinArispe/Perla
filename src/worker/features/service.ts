@@ -26,7 +26,7 @@ export class FeatureService {
 
   private planService(): CommercialPlanService | null {
     const available = this.db
-      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='commercial_plan'")
+      .prepare("SELECT 1 FROM sqlite_master WHERE type IN ('view','table') AND name='commercial_plan'")
       .get();
     return available ? new CommercialPlanService(this.db) : null;
   }

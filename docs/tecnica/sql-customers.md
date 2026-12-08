@@ -1,12 +1,23 @@
 # Consultas · customers
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Buscar por tabla](consultas.md)
 
-<a id="src-worker-customers-service-ts-1909"></a>
+<a id="src-worker-customers-service-ts-2013"></a>
 
-### hasOpenings · [worker/customers/service.ts:68](../../src/worker/customers/service.ts#L68)
+### collectionsWithNumbers · [worker/customers/service.ts:69](../../src/worker/customers/service.ts#L69)
+
+```ts
+this.db.prepare(
+      "SELECT name FROM sqlite_schema WHERE name IN ('numbered_customer_collections','collection_numbers')",
+    ).pluck()
+```
+
+
+<a id="src-worker-customers-service-ts-2645"></a>
+
+### hasOpenings · [worker/customers/service.ts:80](../../src/worker/customers/service.ts#L80)
 
 ```ts
 this.db
@@ -15,9 +26,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-2121"></a>
+<a id="src-worker-customers-service-ts-2857"></a>
 
-### assertNoOpeningCredit · [worker/customers/service.ts:74](../../src/worker/customers/service.ts#L74)
+### assertNoOpeningCredit · [worker/customers/service.ts:86](../../src/worker/customers/service.ts#L86)
 
 ```ts
 this.db
@@ -28,9 +39,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-2301"></a>
+<a id="src-worker-customers-service-ts-3037"></a>
 
-### assertNoOpeningCredit · [worker/customers/service.ts:81](../../src/worker/customers/service.ts#L81)
+### assertNoOpeningCredit · [worker/customers/service.ts:93](../../src/worker/customers/service.ts#L93)
 
 ```ts
 this.db
@@ -41,18 +52,18 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-2864"></a>
+<a id="src-worker-customers-service-ts-3600"></a>
 
-### save · [worker/customers/service.ts:99](../../src/worker/customers/service.ts#L99)
+### save · [worker/customers/service.ts:111](../../src/worker/customers/service.ts#L111)
 
 ```ts
 this.db.prepare('SELECT revision FROM customers WHERE id=?').get(id)
 ```
 
 
-<a id="src-worker-customers-service-ts-3234"></a>
+<a id="src-worker-customers-service-ts-3970"></a>
 
-### save · [worker/customers/service.ts:104](../../src/worker/customers/service.ts#L104)
+### save · [worker/customers/service.ts:116](../../src/worker/customers/service.ts#L116)
 
 ```ts
 this.db
@@ -71,9 +82,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-3688"></a>
+<a id="src-worker-customers-service-ts-4424"></a>
 
-### save · [worker/customers/service.ts:118](../../src/worker/customers/service.ts#L118)
+### save · [worker/customers/service.ts:130](../../src/worker/customers/service.ts#L130)
 
 ```ts
 this.db
@@ -93,18 +104,18 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-4242"></a>
+<a id="src-worker-customers-service-ts-4978"></a>
 
-### get · [worker/customers/service.ts:137](../../src/worker/customers/service.ts#L137)
+### get · [worker/customers/service.ts:149](../../src/worker/customers/service.ts#L149)
 
 ```ts
 this.db.prepare('SELECT * FROM customers WHERE id=?').get(id)
 ```
 
 
-<a id="src-worker-customers-service-ts-4441"></a>
+<a id="src-worker-customers-service-ts-5177"></a>
 
-### get · [worker/customers/service.ts:141](../../src/worker/customers/service.ts#L141)
+### get · [worker/customers/service.ts:153](../../src/worker/customers/service.ts#L153)
 
 ```ts
 this.db
@@ -115,9 +126,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-4696"></a>
+<a id="src-worker-customers-service-ts-5432"></a>
 
-### get · [worker/customers/service.ts:149](../../src/worker/customers/service.ts#L149)
+### get · [worker/customers/service.ts:161](../../src/worker/customers/service.ts#L161)
 
 ```ts
 this.db
@@ -128,9 +139,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-5707"></a>
+<a id="src-worker-customers-service-ts-6443"></a>
 
-### search · [worker/customers/service.ts:176](../../src/worker/customers/service.ts#L176)
+### search · [worker/customers/service.ts:188](../../src/worker/customers/service.ts#L188)
 
 ```ts
 this.db
@@ -147,9 +158,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-6113"></a>
+<a id="src-worker-customers-service-ts-6849"></a>
 
-### search · [worker/customers/service.ts:188](../../src/worker/customers/service.ts#L188)
+### search · [worker/customers/service.ts:200](../../src/worker/customers/service.ts#L200)
 
 ```ts
 this.db
@@ -160,9 +171,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-6427"></a>
+<a id="src-worker-customers-service-ts-7163"></a>
 
-### search · [worker/customers/service.ts:197](../../src/worker/customers/service.ts#L197)
+### search · [worker/customers/service.ts:209](../../src/worker/customers/service.ts#L209)
 
 ```ts
 this.db
@@ -173,9 +184,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-6913"></a>
+<a id="src-worker-customers-service-ts-7649"></a>
 
-### search · [worker/customers/service.ts:205](../../src/worker/customers/service.ts#L205)
+### search · [worker/customers/service.ts:217](../../src/worker/customers/service.ts#L217)
 
 ```ts
 this.db
@@ -186,9 +197,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-8232"></a>
+<a id="src-worker-customers-service-ts-8968"></a>
 
-### setCredit · [worker/customers/service.ts:231](../../src/worker/customers/service.ts#L231)
+### setCredit · [worker/customers/service.ts:243](../../src/worker/customers/service.ts#L243)
 
 ```ts
 this.db
@@ -204,9 +215,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-9057"></a>
+<a id="src-worker-customers-service-ts-9793"></a>
 
-### setActive · [worker/customers/service.ts:253](../../src/worker/customers/service.ts#L253)
+### setActive · [worker/customers/service.ts:265](../../src/worker/customers/service.ts#L265)
 
 ```ts
 this.db
@@ -217,9 +228,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-10501"></a>
+<a id="src-worker-customers-service-ts-11237"></a>
 
-### recordSale · [worker/customers/service.ts:284](../../src/worker/customers/service.ts#L284)
+### recordSale · [worker/customers/service.ts:296](../../src/worker/customers/service.ts#L296)
 
 ```ts
 this.db
@@ -230,9 +241,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-11035"></a>
+<a id="src-worker-customers-service-ts-11771"></a>
 
-### reverseSale · [worker/customers/service.ts:294](../../src/worker/customers/service.ts#L294)
+### reverseSale · [worker/customers/service.ts:306](../../src/worker/customers/service.ts#L306)
 
 ```ts
 this.db
@@ -243,9 +254,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-11456"></a>
+<a id="src-worker-customers-service-ts-12192"></a>
 
-### reverseSale · [worker/customers/service.ts:307](../../src/worker/customers/service.ts#L307)
+### reverseSale · [worker/customers/service.ts:319](../../src/worker/customers/service.ts#L319)
 
 ```ts
 this.db
@@ -254,9 +265,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-11634"></a>
+<a id="src-worker-customers-service-ts-12370"></a>
 
-### reverseSale · [worker/customers/service.ts:312](../../src/worker/customers/service.ts#L312)
+### reverseSale · [worker/customers/service.ts:324](../../src/worker/customers/service.ts#L324)
 
 ```ts
 this.db
@@ -267,9 +278,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-12064"></a>
+<a id="src-worker-customers-service-ts-12800"></a>
 
-### reverseSale · [worker/customers/service.ts:321](../../src/worker/customers/service.ts#L321)
+### reverseSale · [worker/customers/service.ts:333](../../src/worker/customers/service.ts#L333)
 
 ```ts
 this.db
@@ -280,9 +291,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-12267"></a>
+<a id="src-worker-customers-service-ts-13003"></a>
 
-### reverseSale · [worker/customers/service.ts:327](../../src/worker/customers/service.ts#L327)
+### reverseSale · [worker/customers/service.ts:339](../../src/worker/customers/service.ts#L339)
 
 ```ts
 this.db
@@ -293,9 +304,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-12588"></a>
+<a id="src-worker-customers-service-ts-13324"></a>
 
-### reverseSale · [worker/customers/service.ts:339](../../src/worker/customers/service.ts#L339)
+### reverseSale · [worker/customers/service.ts:351](../../src/worker/customers/service.ts#L351)
 
 ```ts
 this.db
@@ -306,9 +317,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-13039"></a>
+<a id="src-worker-customers-service-ts-13775"></a>
 
-### applyReturn · [worker/customers/service.ts:348](../../src/worker/customers/service.ts#L348)
+### applyReturn · [worker/customers/service.ts:360](../../src/worker/customers/service.ts#L360)
 
 ```ts
 this.db
@@ -317,9 +328,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-13416"></a>
+<a id="src-worker-customers-service-ts-14152"></a>
 
-### applyReturn · [worker/customers/service.ts:354](../../src/worker/customers/service.ts#L354)
+### applyReturn · [worker/customers/service.ts:366](../../src/worker/customers/service.ts#L366)
 
 ```ts
 this.db
@@ -330,9 +341,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-13701"></a>
+<a id="src-worker-customers-service-ts-14437"></a>
 
-### applyReturn · [worker/customers/service.ts:360](../../src/worker/customers/service.ts#L360)
+### applyReturn · [worker/customers/service.ts:372](../../src/worker/customers/service.ts#L372)
 
 ```ts
 this.db
@@ -343,9 +354,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-14220"></a>
+<a id="src-worker-customers-service-ts-14956"></a>
 
-### collect · [worker/customers/service.ts:374](../../src/worker/customers/service.ts#L374)
+### collect · [worker/customers/service.ts:386](../../src/worker/customers/service.ts#L386)
 
 ```ts
 this.db
@@ -354,9 +365,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-15018"></a>
+<a id="src-worker-customers-service-ts-15754"></a>
 
-### collect · [worker/customers/service.ts:390](../../src/worker/customers/service.ts#L390)
+### collect · [worker/customers/service.ts:402](../../src/worker/customers/service.ts#L402)
 
 ```ts
 this.db
@@ -367,9 +378,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-16707"></a>
+<a id="src-worker-customers-service-ts-17443"></a>
 
-### collect · [worker/customers/service.ts:427](../../src/worker/customers/service.ts#L427)
+### collect · [worker/customers/service.ts:439](../../src/worker/customers/service.ts#L439)
 
 ```ts
 this.db
@@ -380,9 +391,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-18307"></a>
+<a id="src-worker-customers-service-ts-19043"></a>
 
-### collect · [worker/customers/service.ts:468](../../src/worker/customers/service.ts#L468)
+### collect · [worker/customers/service.ts:480](../../src/worker/customers/service.ts#L480)
 
 ```ts
 this.db
@@ -406,9 +417,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-18969"></a>
+<a id="src-worker-customers-service-ts-19705"></a>
 
-### collect · [worker/customers/service.ts:487](../../src/worker/customers/service.ts#L487)
+### collect · [worker/customers/service.ts:499](../../src/worker/customers/service.ts#L499)
 
 ```ts
 this.db
@@ -419,9 +430,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-19209"></a>
+<a id="src-worker-customers-service-ts-19945"></a>
 
-### collect · [worker/customers/service.ts:494](../../src/worker/customers/service.ts#L494)
+### collect · [worker/customers/service.ts:506](../../src/worker/customers/service.ts#L506)
 
 ```ts
 this.db
@@ -432,9 +443,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-19431"></a>
+<a id="src-worker-customers-service-ts-20167"></a>
 
-### collect · [worker/customers/service.ts:499](../../src/worker/customers/service.ts#L499)
+### collect · [worker/customers/service.ts:511](../../src/worker/customers/service.ts#L511)
 
 ```ts
 this.db
@@ -445,9 +456,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-20203"></a>
+<a id="src-worker-customers-service-ts-20939"></a>
 
-### collect · [worker/customers/service.ts:515](../../src/worker/customers/service.ts#L515)
+### collect · [worker/customers/service.ts:527](../../src/worker/customers/service.ts#L527)
 
 ```ts
 this.db
@@ -458,9 +469,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-20431"></a>
+<a id="src-worker-customers-service-ts-21167"></a>
 
-### collect · [worker/customers/service.ts:520](../../src/worker/customers/service.ts#L520)
+### collect · [worker/customers/service.ts:532](../../src/worker/customers/service.ts#L532)
 
 ```ts
 this.db
@@ -471,9 +482,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-21284"></a>
+<a id="src-worker-customers-service-ts-22020"></a>
 
-### collect · [worker/customers/service.ts:542](../../src/worker/customers/service.ts#L542)
+### collect · [worker/customers/service.ts:554](../../src/worker/customers/service.ts#L554)
 
 ```ts
 this.db
@@ -484,9 +495,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-23066"></a>
+<a id="src-worker-customers-service-ts-23789"></a>
 
-### register · [worker/customers/service.ts:576](../../src/worker/customers/service.ts#L576)
+### register · [worker/customers/service.ts:588](../../src/worker/customers/service.ts#L588)
 
 ```ts
 this.db
@@ -497,18 +508,18 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-23484"></a>
+<a id="src-worker-customers-service-ts-24207"></a>
 
-### detail · [worker/customers/service.ts:584](../../src/worker/customers/service.ts#L584)
+### detail · [worker/customers/service.ts:596](../../src/worker/customers/service.ts#L596)
 
 ```ts
 this.db.prepare("SELECT count(*) n FROM sqlite_master WHERE name IN ('fiscal_invoices','delivery_notes')").get()
 ```
 
 
-<a id="src-worker-customers-service-ts-23997"></a>
+<a id="src-worker-customers-service-ts-24720"></a>
 
-### detail · [worker/customers/service.ts:587](../../src/worker/customers/service.ts#L587)
+### detail · [worker/customers/service.ts:599](../../src/worker/customers/service.ts#L599)
 
 ```ts
 this.db
@@ -519,9 +530,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-24791"></a>
+<a id="src-worker-customers-service-ts-25514"></a>
 
-### detail · [worker/customers/service.ts:609](../../src/worker/customers/service.ts#L609)
+### detail · [worker/customers/service.ts:621](../../src/worker/customers/service.ts#L621)
 
 ```ts
 this.db
@@ -532,9 +543,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-25018"></a>
+<a id="src-worker-customers-service-ts-25741"></a>
 
-### detail · [worker/customers/service.ts:615](../../src/worker/customers/service.ts#L615)
+### detail · [worker/customers/service.ts:627](../../src/worker/customers/service.ts#L627)
 
 ```ts
 this.db
@@ -545,9 +556,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-25905"></a>
+<a id="src-worker-customers-service-ts-26628"></a>
 
-### detail · [worker/customers/service.ts:642](../../src/worker/customers/service.ts#L642)
+### detail · [worker/customers/service.ts:654](../../src/worker/customers/service.ts#L654)
 
 ```ts
 this.db
@@ -558,9 +569,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-26299"></a>
+<a id="src-worker-customers-service-ts-27022"></a>
 
-### detail · [worker/customers/service.ts:649](../../src/worker/customers/service.ts#L649)
+### detail · [worker/customers/service.ts:661](../../src/worker/customers/service.ts#L661)
 
 ```ts
 this.db
@@ -571,31 +582,22 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-26771"></a>
+<a id="src-worker-customers-service-ts-27518"></a>
 
-### hasReceiptNumbers · [worker/customers/service.ts:659](../../src/worker/customers/service.ts#L659)
-
-```ts
-this.db.prepare("SELECT 1 FROM sqlite_master WHERE name='collection_numbers'").get()
-```
-
-
-<a id="src-worker-customers-service-ts-26927"></a>
-
-### collection · [worker/customers/service.ts:661](../../src/worker/customers/service.ts#L661)
+### collection · [worker/customers/service.ts:672](../../src/worker/customers/service.ts#L672)
 
 ```ts
 this.db
       .prepare(
-        'SELECT id,customer_id,business_date,method,amount_cents,note,actor_name,shift_id,created_at_utc FROM customer_collections WHERE id=?',
+        `SELECT * FROM ${this.collectionsWithNumbers()} WHERE id=?`,
       )
       .get(id)
 ```
 
 
-<a id="src-worker-customers-service-ts-27559"></a>
+<a id="src-worker-customers-service-ts-28109"></a>
 
-### collection · [worker/customers/service.ts:680](../../src/worker/customers/service.ts#L680)
+### collection · [worker/customers/service.ts:692](../../src/worker/customers/service.ts#L692)
 
 ```ts
 this.db
@@ -606,18 +608,9 @@ this.db
 ```
 
 
-<a id="src-worker-customers-service-ts-28015"></a>
+<a id="src-worker-customers-service-ts-28910"></a>
 
-### collection · [worker/customers/service.ts:687](../../src/worker/customers/service.ts#L687)
-
-```ts
-this.db.prepare('SELECT number FROM collection_numbers WHERE payment_id=?').get(id)
-```
-
-
-<a id="src-worker-customers-service-ts-28465"></a>
-
-### collection · [worker/customers/service.ts:699](../../src/worker/customers/service.ts#L699)
+### collection · [worker/customers/service.ts:711](../../src/worker/customers/service.ts#L711)
 
 ```ts
 this.db

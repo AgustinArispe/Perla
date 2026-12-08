@@ -1,6 +1,6 @@
 # Perla · Parte I · Referencia técnica
 
-Para quien recibe el repositorio, investiga un incidente o tiene que cambiar una función. Corte del 6 de diciembre de 2026. Describe la implementación local, incluidas funciones por permiso, plan y compatibilidad. La presencia de una ruta o tabla no garantiza que aparezca en el menú de una instalación.
+Para quien recibe el repositorio, investiga un incidente o tiene que cambiar una función. Corte del 8 de diciembre de 2026. Describe la implementación local, incluidas funciones por permiso, plan y compatibilidad. La presencia de una ruta o tabla no garantiza que aparezca en el menú de una instalación.
 
 ## Lectura en orden
 
@@ -17,8 +17,9 @@ Para quien recibe el repositorio, investiga un incidente o tiene que cambiar una
 
 | Si conocés… | Empezá por… |
 |---|---|
-| Una tabla o columna | [100 tablas con tipos, claves, índices y DDL](../documentacion/referencia-base-datos.md) |
-| Un nombre SQL que no aparece entre las tablas | [38 vistas y 106 disparadores](vistas.md) |
+| Una oportunidad de simplificación o rendimiento | [Auditoría del esquema v64, tabla por tabla](auditoria-esquema-v64.md) |
+| Una tabla o columna | [95 tablas con tipos, claves, índices y DDL](../documentacion/referencia-base-datos.md) |
+| Un nombre SQL que no aparece entre las tablas | [41 vistas y 114 disparadores](vistas.md) |
 | El dato que cambia | [Consultas por tabla y por servicio, con parámetros](consultas.md) |
 | Una URL o el nombre de una operación | [246 rutas con adaptadores y esquemas de entrada](rutas.md) |
 | El método que produce la respuesta | [Retornos](salidas.md), [tipos compartidos](tipos.md) y [validadores](validadores.md) |

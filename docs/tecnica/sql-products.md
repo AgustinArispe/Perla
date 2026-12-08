@@ -1,6 +1,6 @@
 # Consultas · products
 
-[Índice técnico](README.md) · Referencia generada · SQLite 64
+[Índice técnico](README.md) · Referencia generada · SQLite 65
 
 [Buscar por tabla](consultas.md)
 
@@ -500,7 +500,7 @@ this.db
 ```
 
 
-<a id="src-worker-products-repository-ts-22087"></a>
+<a id="src-worker-products-repository-ts-22051"></a>
 
 ### search · [worker/products/repository.ts:563](../../src/worker/products/repository.ts#L563)
 
