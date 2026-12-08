@@ -14,7 +14,7 @@ jobs:
       - run: npm ci
       - run: npm run postinstall
       - run: npm run check
-      - run: npm audit --omit=dev
+      - run: npm audit
       - run: npx playwright install chromium
       - run: npm run test:web
       - run: npm run test:e2e
@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose build check
-      - run: docker compose --profile tools run --rm check
+      - run: docker compose --profile tools run --rm -e CI=true check
   api:
     runs-on: ubuntu-latest
     steps:
