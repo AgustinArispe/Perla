@@ -23,7 +23,7 @@ test('Caja no consulta órdenes preparadas cuando el agregado está desactivado'
   });
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Módulos' })).toBeVisible();
-  await page.getByRole('button', { name: 'Atender en caja' }).click();
+  await page.getByRole('button', { name: 'Caja', exact: true }).click();
   await page.getByRole('combobox', { name: 'Terminal', exact: true }).selectOption({ label: 'Caja rendimiento' });
   let requests = 0;
   page.on('request', request => { if (request.url().includes('/api/v1/prepared-orders?')) requests++; });

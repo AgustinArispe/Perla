@@ -23,8 +23,8 @@ test('recepción multilot y trazabilidad por lote', async ({ page }) => {
   expect(setup).toBeTruthy();
   await page.reload();
   await openModule(page, 'Compras');
-  await page.getByRole('button', { name: 'Recibir', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Proveedor', exact: true }).fill('Proveedor lotes');
+  await page.getByRole('textbox', { name: 'Proveedor', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Buscar en resultados' }).fill('Proveedor lotes');
   await page.getByRole('listbox', { name: 'Proveedor', exact: true }).getByRole('option').first().click();
   const scanner = page.getByPlaceholder('Escanear código + Enter');
   await scanner.fill('7799999012345');

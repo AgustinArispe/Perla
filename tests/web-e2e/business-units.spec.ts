@@ -21,7 +21,7 @@ test('BiEmpresa opcional: configurar, asignar usuario, cobrar identificado y con
   await expect(page.locator('.app-shell')).not.toHaveAttribute('data-business-unit', /./);
   await openModule(page, 'Configuración');
   await expect(page.getByRole('tab', { name: 'BiEmpresa', exact: true })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
+  await page.getByRole('tab', { name: 'Agregados', exact: true }).click();
   await page.getByRole('switch', { name: 'BiEmpresa · unidades operativas', exact: true }).click();
   await page.getByRole('button', { name: 'Aplicar cambios', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmar cambios', exact: true }).click();

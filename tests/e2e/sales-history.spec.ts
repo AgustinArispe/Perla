@@ -1,3 +1,4 @@
+import { openModule } from '../web-e2e/navigation-helper';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -51,8 +52,7 @@ test('Caja con scanner, peso, descuento y mixto conecta Histórico y stock', asy
       }
       return ids;
     });
-    await expect(page.getByRole('button', { name: 'Caja', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Caja', exact: true }).click();
+    await openModule(page, 'Caja');
     const scan = page.getByLabel('Escanear código', { exact: true });
     await expect(scan).toBeFocused();
     for (let i = 0; i < 2; i++) {
@@ -76,9 +76,9 @@ test('Caja con scanner, peso, descuento y mixto conecta Histórico y stock', asy
     await discount.getByLabel('Valor del descuento', { exact: true }).fill('10');
     await discount.getByRole('button', { name: 'Aplicar descuento', exact: true }).click();
     await page.keyboard.press('F8');
-    const payment = page.getByRole('dialog');
+    const payment = page.getByRole('dialog', { name: 'Cobrar venta' });
     await expect(payment.getByRole('heading', { name: 'Cobrar venta', exact: true })).toBeVisible();
-    await payment.getByRole('button', { name: 'Dividir pago', exact: true }).click();
+    await payment.getByRole('button', { name: 'Agregar otro medio', exact: true }).click();
     await payment.getByLabel('Importe aplicado 1', { exact: true }).fill('1718');
     await payment.getByLabel('Efectivo recibido 1', { exact: true }).fill('2000');
     await payment.getByLabel('Medio de pago 2', { exact: true }).selectOption('DEBIT');
@@ -115,7 +115,7 @@ test('Caja con scanner, peso, descuento y mixto conecta Histórico y stock', asy
       });
       if (!saved.ok) throw new Error(saved.error.message);
     }, ids[1]!);
-    await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+    await openModule(page, 'Historial de ventas');
     await page.getByLabel('Desde', { exact: true }).fill('2099-01-01');
     await expect(page.getByRole('button', { name: 'Ver venta 1', exact: true })).not.toBeVisible();
     await page.getByLabel('Desde', { exact: true }).fill('');
@@ -140,7 +140,7 @@ test('Caja con scanner, peso, descuento y mixto conecta Histórico y stock', asy
     ]);
     if (!process.env.BOCHA_E2E_EXECUTABLE) await page.screenshot({ path: 'tmp/sales-history.png' });
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Caja', exact: true }).click();
+    await openModule(page, 'Caja');
     await expect(scan).toBeFocused();
     for (let i = 0; i < 100; i++) {
       await page.keyboard.type('00123');
@@ -154,11 +154,11 @@ test('Caja con scanner, peso, descuento y mixto conecta Histórico y stock', asy
     await page.keyboard.press('Escape');
     await expect(scan).toBeFocused();
     await page.getByRole('button', { name: 'Cambiar cantidad de Leche', exact: true }).click();
-    await page.getByRole('dialog').getByLabel('Cantidad', { exact: true }).fill('3');
+    await page.getByLabel('Cantidad de Leche', { exact: true }).fill('3');
     await page.keyboard.press('Enter');
     await expect(scan).toBeFocused();
-    await page.getByRole('button', { name: 'Productos', exact: true }).click();
-    await page.getByRole('button', { name: 'Caja', exact: true }).click();
+    await openModule(page, 'Productos');
+    await openModule(page, 'Caja');
     await page.getByRole('button', { name: 'Recuperar carrito', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Cambiar cantidad de Leche', exact: true }),

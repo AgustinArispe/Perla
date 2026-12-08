@@ -64,23 +64,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test('carga de Inicio y catálogo; conserva los datos durante una actualización', async ({
-  page,
-}, info) => {
-  const home = gate();
-  let updating = false;
-  let updateRequested = false;
-  const refresh = gate();
-  await page.route('**/api/v1/control', async (route) => {
-    const payload = route.request().postDataJSON();
-    if (payload.area === 'workspace' && payload.action === 'home') {
-      if (updating) {
-        updateRequested = true;
-        await refresh.pending;
-      } else await home.pending;
-    }
-    await route.continue();
-  });
+test('el menú de inicio sigue disponible mientras carga el catálogo', async ({ page }) => {
   const products = gate();
   await page.route('**/api/v1/products?*', async (route) => {
     await products.pending;
@@ -91,31 +75,13 @@ test('carga de Inicio y catálogo; conserva los datos durante una actualización
     await page.getByLabel('Usuario', { exact: true }).fill('jefe');
     await page.getByLabel('Contraseña', { exact: true }).fill('Prueba-Web-Bocha-2026!');
     await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
-    const summary = page.getByRole('status', { name: 'Preparando el resumen de tu negocio…' });
-    await expect(summary).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Módulos' })).toBeVisible();
-    await page.screenshot({
-      path: info.outputPath('home-loading.png'),
-      fullPage: true,
-      animations: 'disabled',
-    });
-    home.release();
-    await expect(page.getByLabel('Ventas de hoy y de la semana')).toBeVisible();
-    await expect(summary).toHaveCount(0);
-    updating = true;
-    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
-    await expect.poll(() => updateRequested).toBe(true);
-    await expect(page.getByLabel('Ventas de hoy y de la semana')).toBeVisible();
-    await expect(summary).toHaveCount(0);
-    refresh.release();
+    await expect(page.getByRole('navigation', { name: 'Menú de inicio' })).toBeVisible();
     await openModule(page, 'Productos');
     const catalog = page.getByRole('status', { name: 'Cargando catálogo…' });
     await expect(catalog).toBeVisible();
     products.release();
     await expect(catalog).toHaveCount(0);
   } finally {
-    home.release();
-    refresh.release();
     products.release();
   }
 });

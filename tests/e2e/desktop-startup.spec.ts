@@ -1,3 +1,4 @@
+import { openModule } from '../web-e2e/navigation-helper';
 import { signIn } from './auth-helper';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,6 +27,7 @@ test('abre el escritorio con SQLite en worker y renderer aislado', async () => {
         await application.context().setOffline(true);
         const page = await application.firstWindow();
         await signIn(page);
+    await openModule(page, 'Productos');
         await expect(page.getByText('Base de datos conectada', { exact: true })).toBeVisible();
         expect(
           await page.evaluate(() => typeof (globalThis as { require?: unknown }).require),
@@ -35,7 +37,7 @@ test('abre el escritorio con SQLite en worker y renderer aislado', async () => {
         if (!result.ok) throw new Error(result.error.message);
         expect(result.value.database).toBe('ready');
         expect(result.value.environment).toBe('test');
-        expect(result.value.schemaVersion).toBe(23);
+        expect(result.value.schemaVersion).toBe(65);
         if (attempt === 0) {
           const saved = await page.evaluate(() =>
             window.bocha!.products.save({
@@ -73,6 +75,9 @@ test('abre el escritorio con SQLite en worker y renderer aislado', async () => {
           'checkout',
           'stock',
           'lots',
+          'preparedOrders',
+          'businessUnits',
+          'deliveryNotes',
           'receipts',
           'suppliers',
           'supplierAccounts',

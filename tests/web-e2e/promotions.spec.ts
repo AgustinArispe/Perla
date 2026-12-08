@@ -19,7 +19,7 @@ test('web real: crea una promoción responsive y cotiza el ahorro', async ({ pag
   await dialog.getByRole('button', { name: 'Guardar producto', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await openModule(page, 'Configuración');
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
+  await page.getByRole('tab', { name: 'Agregados', exact: true }).click();
   const promotionSwitch = page.getByRole('switch', { name: 'Promociones', exact: true });
   if ((await promotionSwitch.getAttribute('aria-checked')) !== 'true') {
     await promotionSwitch.click();
@@ -51,7 +51,7 @@ test('web real: crea una promoción responsive y cotiza el ahorro', async ({ pag
   await page.screenshot({ path: 'tmp/frontend-promocion-mobile.png', fullPage: true });
   await dialog.getByRole('button', { name: 'Activar promoción', exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(page.locator('.promotion-card')).toContainText('Semana del langostino');
+  await expect(page.locator('.promotion-card').filter({ hasText: 'Semana del langostino' })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 720 });
   await openModule(page, 'Caja');
   await page.locator('.register-setup select').selectOption({ label: terminalName });

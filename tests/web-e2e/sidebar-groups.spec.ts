@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './isolated-server';
 import { openModule } from './navigation-helper';
 
 async function login(page: Page, username = 'jefe') {
@@ -6,7 +7,7 @@ async function login(page: Page, username = 'jefe') {
   await page.getByLabel('Usuario', { exact: true }).fill(username);
   await page.getByLabel('Contraseña', { exact: true }).fill('Prueba-Web-Bocha-2026!');
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Módulos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Qué necesitás hacer|Elegir terminal|Caja/ }).first()).toBeVisible();
 }
 
 test('finalizar cierre de facturas muestra pendientes antes de confirmar', async ({ page }) => {
@@ -162,7 +163,7 @@ test('Plan y agregados tiene acceso propio y explica las funciones fuera del pla
   await expect(row).toContainText('Incluida desde Perla Dorada');
   await expect(row.getByRole('switch')).toBeDisabled();
   await page.getByRole('button', { name: 'Comparar planes' }).click();
-  await expect(page.getByRole('dialog', { name: 'Planes de Perla' })).toContainText('facturación fiscal no está disponible');
+  await expect(page.getByRole('dialog', { name: 'Planes de Perla' })).toContainText('La emisión fiscal requiere configurar el emisor en ARCA');
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).last().click();
   await page.getByLabel('Buscar herramientas').fill('devoluciones a proveedores');
   const closing = page.locator('.feature-row').filter({ hasText: 'Devoluciones a proveedores' });
@@ -230,7 +231,7 @@ test('sidebar reorganizado: Inicio directo, categorías cerradas, subopciones y 
   await login(page);
   const nav = page.getByRole('navigation', { name: 'Módulos' });
   await expect(page.locator('.app-shell')).not.toHaveClass(/sidebar-collapsed/);
-  await expect(nav.getByRole('button', { name: /^Desplegar sección/ })).toHaveCount(4);
+  await expect(nav.getByRole('button', { name: /^Desplegar sección/ })).toHaveCount(5);
   await expect(nav.getByRole('button', { name: 'Inicio', exact: true })).toBeVisible();
   await expect(nav.locator('.nav-item')).toHaveCount(1);
   await expect(nav.locator('.sidebar-subitem')).toHaveCount(0);
@@ -252,13 +253,13 @@ test('sidebar reorganizado: Inicio directo, categorías cerradas, subopciones y 
   await expand.press('Enter');
   await nav.getByRole('button', { name: 'Productos: Revisión', exact: true }).click();
   await expect(page.locator('.app-shell')).toHaveAttribute('data-module', 'Revisión');
-  await nav.getByRole('button', { name: 'Colapsar sección Mercadería', exact: true }).click();
+  await nav.getByRole('button', { name: 'Colapsar sección Stock', exact: true }).click();
   await expect(
-    nav.getByRole('button', { name: 'Desplegar sección Mercadería', exact: true }),
+    nav.getByRole('button', { name: 'Desplegar sección Stock', exact: true }),
   ).toContainText('Productos · Revisión');
   await page.getByRole('button', { name: 'Colapsar menú', exact: true }).click();
-  await expect(nav.getByRole('button', { name: /^Abrir sección/ })).toHaveCount(4);
-  await nav.getByRole('button', { name: 'Abrir sección Ventas y caja', exact: true }).click();
+  await expect(nav.getByRole('button', { name: /^Abrir sección/ })).toHaveCount(5);
+  await nav.getByRole('button', { name: 'Abrir sección Cobranzas', exact: true }).click();
   await expect(page.locator('.app-shell')).not.toHaveClass(/sidebar-collapsed/);
   await nav.getByRole('button', { name: 'Turnos', exact: true }).click();
   await nav.getByRole('button', { name: 'Turnos: Diferencias de caja', exact: true }).click();
@@ -271,11 +272,11 @@ test('sidebar reorganizado: Inicio directo, categorías cerradas, subopciones y 
   await expect(nav.getByRole('button', { name: 'Copias de seguridad', exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('sidebar-desktop.png') });
   await page.reload();
-  await expect(nav.getByRole('button', { name: /^Desplegar sección/ })).toHaveCount(4);
+  await expect(nav.getByRole('button', { name: /^Desplegar sección/ })).toHaveCount(5);
   await expect(nav.locator('.sidebar-subitem')).toHaveCount(0);
 });
 
-test('Stock agrupa reposición y pedidos sin mezclarlos con la recepción de compras', async ({
+test('Stock muestra existencias y Compras separa los pedidos, la recepción y los proveedores', async ({
   page,
 }) => {
   await login(page);
@@ -286,19 +287,19 @@ test('Stock agrupa reposición y pedidos sin mezclarlos con la recepción de com
   await expect(
     nav.getByRole('button', { name: 'Stock: Existencias', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
-  await nav.getByRole('button', { name: 'Stock: Pedidos a proveedores', exact: true }).click();
+  await openModule(page, 'Pedidos a proveedores');
   await expect(
-    nav.getByRole('button', { name: 'Stock: Pedidos a proveedores', exact: true }),
+    nav.getByRole('button', { name: 'Pedidos a proveedores', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('button', { name: 'Descargar pedidos', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Órdenes de compra' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pedidos a proveedores' })).toBeVisible();
   await expect(page.getByText('Todavía no hay órdenes de compra.', { exact: false })).toBeVisible();
   await openModule(page, 'Compras');
-  await expect(nav.getByRole('button', { name: 'Compras: Recibir', exact: true })).toHaveAttribute(
+  await expect(nav.getByRole('button', { name: 'Recibir mercadería', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   );
-  await nav.getByRole('button', { name: 'Compras: Proveedores', exact: true }).click();
+  await openModule(page, 'Proveedores');
   await expect(page.locator('.app-shell')).toHaveAttribute('data-module', 'Proveedores');
 });
 
@@ -374,7 +375,7 @@ test('subcategorías en móvil: expandir no navega y elegir una tarea cierra el 
   await page.setViewportSize({ width: 390, height: 844 });
   const nav = page.getByRole('navigation', { name: 'Módulos' });
   await page.getByRole('button', { name: 'Expandir menú', exact: true }).click();
-  await nav.getByRole('button', { name: 'Desplegar sección Mercadería', exact: true }).click();
+  await nav.getByRole('button', { name: 'Desplegar sección Stock', exact: true }).click();
   await nav.getByRole('button', { name: 'Mostrar opciones de Stock', exact: true }).click();
   await expect(nav).toBeVisible();
   await expect(page.locator('.app-shell')).toHaveAttribute('data-module', 'Inicio');

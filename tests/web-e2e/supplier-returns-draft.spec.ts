@@ -46,7 +46,7 @@ test('recibe mercadería y registra una devolución con saldo a favor', async ({
   await panel.getByRole('button', { name: 'Exportar recuperos pendientes' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
   await openModule(page, 'Configuración');
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
+  await page.getByRole('tab', { name: 'Agregados', exact: true }).click();
   await page.getByRole('switch', { name: 'Devoluciones a proveedores' }).click();
   await page.getByRole('button', { name: 'Aplicar cambios', exact: true }).click();
   await page.getByRole('button', { name: 'Poner devoluciones en cierre' }).click();
@@ -99,7 +99,7 @@ test('recibe mercadería y registra una devolución con saldo a favor', async ({
   await panel.getByRole('button', { name: 'Vincular reposición' }).click();
   await expect(panel.getByText('Devolución · CLOSED')).toBeVisible();
   await openModule(page, 'Configuración');
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
+  await page.getByRole('tab', { name: 'Agregados', exact: true }).click();
   await page.getByRole('switch', { name: 'Devoluciones a proveedores' }).click();
   await page.getByRole('button', { name: 'Aplicar cambios', exact: true }).click();
   await page

@@ -32,7 +32,7 @@ test('promoción permite definir precio de paquete independiente y volver a edit
   });
   expect(created.ok, JSON.stringify(created)).toBe(true);
   await openModule(page, 'Configuración');
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
+  await page.getByRole('tab', { name: 'Agregados', exact: true }).click();
   const promotionSwitch = page.getByRole('switch', { name: 'Promociones', exact: true });
   if ((await promotionSwitch.getAttribute('aria-checked')) !== 'true') {
     await promotionSwitch.click();

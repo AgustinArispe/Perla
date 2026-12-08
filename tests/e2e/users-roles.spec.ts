@@ -1,3 +1,4 @@
+import { openModule } from '../web-e2e/navigation-helper';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -25,7 +26,7 @@ test('jefe crea perfiles, vendedor sólo ve Caja y supervisor gestiona sin dashb
       ),
     ).toMatchObject({ ok: false, error: { code: 'UNAUTHENTICATED' } });
     await signIn(page);
-    await page.getByRole('button', { name: 'Usuarios', exact: true }).click();
+    await openModule(page, 'Usuarios');
     await page.getByRole('button', { name: 'Crear usuario', exact: true }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('Nombre', { exact: true }).fill('Cajero');
@@ -50,6 +51,7 @@ test('jefe crea perfiles, vendedor sólo ve Caja y supervisor gestiona sin dashb
     expect(await page.evaluate(() => Object.keys(window.bocha!.auth))).not.toContain(
       'sessionToken',
     );
+    await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await page.getByLabel('Usuario', { exact: true }).fill('cajero');
     await page.getByLabel('Contraseña', { exact: true }).fill(testPassword);
@@ -71,12 +73,13 @@ test('jefe crea perfiles, vendedor sólo ve Caja y supervisor gestiona sin dashb
       }),
     );
     expect(denied).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await page.getByLabel('Usuario', { exact: true }).fill('supervisor');
     await page.getByLabel('Contraseña', { exact: true }).fill(testPassword);
     await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Productos', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Stock', exact: true })).toBeEnabled();
+    await expect(page.getByRole('heading', { name: '¿Qué necesitás hacer?', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Existencias', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Resumen mensual', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Usuarios', exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => window.bocha!.users.list())).toMatchObject({

@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -39,8 +39,10 @@ const server = spawn(process.execPath, ['dist/api/index.cjs'], {
   stdio: ['ignore', 'ignore', 'inherit'],
 });
 const stop = () => server.kill();
+process.on('disconnect', stop);
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 server.on('exit', (code) => {
+  rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
   process.exitCode = code ?? 0;
 });

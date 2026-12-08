@@ -8,7 +8,7 @@ test('web real: recibe una compra y conserva su detalle histórico', async ({ pa
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
 
   await openModule(page, 'Configuración');
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
+  await page.getByRole('tab', { name: 'Agregados', exact: true }).click();
   await page.getByRole('switch', { name: 'Proveedores y compras' }).click();
   await page.getByRole('switch', { name: 'Cuenta de proveedores' }).click();
   await page.getByRole('switch', { name: 'Costos y rentabilidad' }).click();
@@ -47,13 +47,13 @@ test('web real: recibe una compra y conserva su detalle histórico', async ({ pa
   await expect(page.getByRole('dialog')).not.toBeVisible();
 
   await openModule(page, 'Compras');
-  await page.getByRole('button', { name: 'Recibir', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Proveedor', exact: true }).fill('Puerto del Sur');
+  await page.getByRole('textbox', { name: 'Proveedor', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Buscar en resultados' }).fill('Puerto del Sur');
   await expect(
     page.getByRole('listbox', { name: 'Proveedor', exact: true }).getByRole('option'),
   ).toBeVisible();
-  await page.getByRole('combobox', { name: 'Proveedor', exact: true }).press('Enter');
+  await page.getByRole('combobox', { name: 'Buscar en resultados' }).press('Enter');
   await expect(
     page.locator('.supplier-picker').getByRole('button', { name: 'Cambiar', exact: true }),
   ).toBeFocused();
@@ -66,7 +66,6 @@ test('web real: recibe una compra y conserva su detalle histórico', async ({ pa
   await expect(page.locator('.purchase-save-state')).toContainText('Borrador guardado');
   await page.reload();
   await openModule(page, 'Compras');
-  await page.getByRole('button', { name: 'Recibir', exact: true }).click();
   await expect(page.locator('.purchase-lines')).toContainText('Langostinos congelados');
   await expect(page.locator('.supplier-picker')).toContainText('Puerto del Sur');
   await expect(page.getByRole('button', { name: 'Recibir compra' })).toBeEnabled();
@@ -86,7 +85,7 @@ test('web real: recibe una compra y conserva su detalle histórico', async ({ pa
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).click();
 
   await openModule(page, 'Compras');
-  await page.getByRole('button', { name: 'Historial', exact: true }).click();
+  await openModule(page, 'Historial de compras');
   await page.getByRole('button', { name: /Puerto del Sur/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Langostinos congelados');
   await expect(page.getByRole('dialog')).toContainText('$ 900,00');
@@ -97,7 +96,7 @@ test('web real: recibe una compra y conserva su detalle histórico', async ({ pa
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).click();
   await openModule(page, 'Proveedores');
   await supplierCard.getByRole('button', { name: /Saldo/ }).click();
-  await expect(page.getByRole('dialog')).toContainText('A nuestro favor');
+  await expect(page.getByRole('dialog')).toContainText('Crédito por operaciones');
   await expect(page.getByRole('dialog')).toContainText('$ 900,00');
 
   await page.setViewportSize({ width: 390, height: 844 });

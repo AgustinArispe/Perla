@@ -7,7 +7,7 @@ test('web real: avisa stock bajo y compara períodos en celular', async ({ page 
   await page.getByLabel('Contraseña', { exact: true }).fill('Prueba-Web-Bocha-2026!');
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await openModule(page, 'Configuración');
-  await page.getByRole('tab', { name: 'Funciones', exact: true }).click();
+  await page.getByRole('tab', { name: 'Agregados', exact: true }).click();
   const notifications = page.getByRole('switch', { name: 'Notificaciones' });
   if ((await notifications.getAttribute('aria-checked')) !== 'true') {
     await notifications.click();

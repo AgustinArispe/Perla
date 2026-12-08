@@ -4,7 +4,12 @@ on:
   pull_request:
 jobs:
   windows:
+    name: Windows / ${{ matrix.suite }}
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [checks, web, desktop]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -13,13 +18,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run postinstall
-      - run: npm run check
-      - run: npm audit
-      - run: npx playwright install chromium
-      - run: npm run test:web
-      - run: npm run test:e2e
-      - run: npm run pack:win
-      - run: npm run test:packaged
+      - if: matrix.suite == 'checks'
+        run: npm run check
+      - if: matrix.suite == 'checks'
+        run: npm audit
+      - if: matrix.suite == 'web'
+        run: npx playwright install chromium
+      - if: matrix.suite == 'web'
+        run: npm run test:web
+      - if: matrix.suite == 'desktop'
+        run: npm run test:e2e
+      - if: matrix.suite == 'desktop'
+        run: npm run pack:win
+      - if: matrix.suite == 'desktop'
+        run: npm run test:packaged
   docker:
     runs-on: ubuntu-latest
     steps:

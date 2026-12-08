@@ -21,5 +21,5 @@ export async function signIn(page: Page): Promise<void> {
       exact: true,
     })
     .click();
-  await expect(page.getByRole('heading', { name: 'Productos', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Qué necesitás hacer?', exact: true })).toBeVisible();
 }

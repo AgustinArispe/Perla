@@ -1,3 +1,4 @@
+import { openModule } from '../web-e2e/navigation-helper';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -53,8 +54,7 @@ test('jefe consulta neto y pagos aplicados; supervisor y vendedor no pueden cons
       if (!sale.ok) throw new Error(sale.error.message);
       return sale.value;
     });
-    await expect(page.getByRole('button', { name: 'Resultados', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Resultados', exact: true }).click();
+    await openModule(page, 'Resultados');
     await page.getByLabel('Mes', { exact: true }).fill(sale.localMonth);
     await expect(page.getByTestId('monthly-net')).toHaveText('$ 1.800,00');
     await expect(page.locator('[data-payment=CREDIT]')).toContainText('$ 1.000,00');
@@ -93,13 +93,14 @@ test('jefe consulta neto y pagos aplicados; supervisor y vendedor no pueden cons
       );
     }
     for (const username of ['supervisor', 'seller']) {
-      await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+      await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click();
+    await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
       await page.getByLabel('Usuario', { exact: true }).fill(username);
       await page.getByLabel('Contraseña', { exact: true }).fill(testPassword);
       await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
       await expect(
         page.getByRole('heading', {
-          name: username === 'seller' ? 'Caja' : 'Productos',
+          name: username === 'seller' ? 'Caja' : '¿Qué necesitás hacer?',
           exact: true,
         }),
       ).toBeVisible();

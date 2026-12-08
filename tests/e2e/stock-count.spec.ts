@@ -1,3 +1,4 @@
+import { openModule } from '../web-e2e/navigation-helper';
 import { signIn } from './auth-helper';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -73,7 +74,7 @@ test('recupera un ingreso guardado sin confirmación después de reiniciar y no 
     application = await launch(directory);
     const page = await application.firstWindow();
     await signIn(page);
-    await page.getByRole('button', { name: 'Stock', exact: true }).click();
+    await openModule(page, 'Stock');
     await expect(
       page.getByText('Registro pendiente de confirmar · Arroz', { exact: true }),
     ).toBeVisible();
@@ -136,10 +137,10 @@ test('contar, ingresar, registrar merma y revisar movimientos desde Stock', asyn
         if (!result.ok) throw new Error(result.error.message);
       }
     });
-    await page.getByRole('button', { name: 'Stock', exact: true }).click();
+    await openModule(page, 'Stock');
     const cheese = page.getByRole('row').filter({ hasText: 'Queso cremoso' });
     const milk = page.getByRole('row').filter({ hasText: 'Leche entera' });
-    await expect(cheese.getByText('Sin conteo', { exact: true })).toBeVisible();
+    await expect(cheese.getByText('Sin conteo', { exact: true }).first()).toBeVisible();
     await cheese.getByRole('button', { name: 'Contar Queso cremoso' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('Cantidad contada', { exact: false }).fill('2,500');

@@ -208,8 +208,8 @@ test('web real: módulos, terminal, venta escaneada y consulta', async ({ page }
       const businessTab = page.getByRole('tab', { name: 'Negocio', exact: true });
       await businessTab.focus();
       await businessTab.press('ArrowRight');
-      await expect(page.getByRole('tab', { name: 'Funciones', exact: true })).toBeFocused();
-      await page.getByRole('tab', { name: 'Funciones', exact: true }).press('ArrowRight');
+      await expect(page.getByRole('tab', { name: 'Agregados', exact: true })).toBeFocused();
+      await page.getByRole('tab', { name: 'Agregados', exact: true }).press('ArrowRight');
       await page.getByRole('tab', { name: 'Terminales', exact: true }).press('ArrowRight');
       await expect(page.getByRole('tab', { name: 'Lector', exact: true })).toBeFocused();
       await expect(page.getByRole('tablist', { name: 'Configuración', exact: true })).toHaveCount(

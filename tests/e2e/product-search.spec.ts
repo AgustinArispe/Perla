@@ -1,3 +1,4 @@
+import { openModule } from '../web-e2e/navigation-helper';
 import { signIn } from './auth-helper';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,6 +23,7 @@ test('crear, editar, buscar y desactivar con datos persistidos y teclado', async
   try {
     const page = await application.firstWindow();
     await signIn(page);
+    await openModule(page, 'Productos');
     await expect(page.getByRole('heading', { name: 'Productos', exact: true })).toBeVisible();
     await page.keyboard.press('F3');
     const form = page.getByRole('dialog');
@@ -99,6 +101,8 @@ test('elegir CSV, revisar errores y aplicar una carga sin duplicarla', async () 
     }, file);
     const page = await application.firstWindow();
     await signIn(page);
+    await openModule(page, 'Productos');
+    await page.getByText('Gestionar catálogo', { exact: true }).click();
     await page.getByRole('button', { name: 'Importar productos' }).click();
     const preview = page.getByRole('dialog');
     await expect(preview.getByRole('heading', { name: 'Revisar carga' })).toBeVisible();

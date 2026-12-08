@@ -26,7 +26,7 @@ test('Caja funciona al tocar en tablet y conserva la venta al girar', async ({ p
     });
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Atender en caja' }).tap();
+  await page.getByRole('button', { name: 'Caja', exact: true }).tap();
   await page.getByRole('combobox', { name: 'Terminal', exact: true }).selectOption({ label: 'Tablet' });
   await page.getByRole('button', { name: 'Usar terminal', exact: true }).tap();
   await page.getByLabel('Efectivo inicial').fill('1000');

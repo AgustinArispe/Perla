@@ -69,22 +69,22 @@ test('gestiona lista y asignación al cliente conservando presentación', async 
   await dialog.getByLabel('Precio del artículo').fill('90');
   await dialog.getByRole('button', { name: 'Agregar artículo' }).click();
   await dialog.getByRole('button', { name: 'Crear lista' }).click();
-  await expect(dialog.getByRole('status')).toContainText('Lista creada');
+  await expect(dialog.locator('.product-save-notice')).toContainText('Lista creada');
   await dialog.getByRole('button', { name: 'Editar', exact: true }).click();
   await expect(dialog.getByText('Producto lista · Caja', { exact: false })).toBeVisible();
   await dialog.getByLabel('Nombre', { exact: true }).fill('Lista editada');
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(dialog.getByRole('status')).toContainText('actualizada');
+  await expect(dialog.locator('.product-save-notice')).toContainText('actualizada');
   await dialog.getByRole('button', { name: 'Asignar a cliente' }).click();
   await dialog.getByRole('combobox', { name: 'Buscar cliente' }).fill('Cliente lista');
   await dialog.getByRole('option', { name: /Cliente lista/ }).click();
   await dialog.getByRole('button', { name: 'Asignar lista', exact: true }).click();
-  await expect(dialog.getByRole('status')).toContainText('asignada');
+  await expect(dialog.locator('.product-save-notice')).toContainText('asignada');
   await dialog.getByRole('button', { name: 'Asignar a cliente' }).click();
   await dialog.getByRole('combobox', { name: 'Buscar cliente' }).fill('Cliente lista');
   await dialog.getByRole('option', { name: /Cliente lista/ }).click();
   await dialog.getByRole('button', { name: 'Quitar lista del cliente' }).click();
-  await expect(dialog.getByRole('status')).toContainText('quitada');
+  await expect(dialog.locator('.product-save-notice')).toContainText('quitada');
 });
 
 test('programar cuotas actualiza la agenda sin duplicar el total', async ({ page }) => {

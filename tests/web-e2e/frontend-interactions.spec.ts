@@ -41,7 +41,7 @@ test('Alta de productos: escanear no guarda y permite cargar varios sin perder c
     dialog.getByRole('button', { name: 'Guardar y cargar otro', exact: true }),
   ).toBeInViewport({ ratio: 1 });
   await dialog.getByRole('button', { name: 'Guardar y cargar otro', exact: true }).click();
-  await expect(dialog.getByRole('status')).toContainText('guardado');
+  await expect(dialog.locator('.product-save-notice')).toContainText('guardado');
   await expect(dialog.getByLabel('Nombre del producto')).toHaveValue('');
   await expect(dialog.getByLabel('Nombre del producto')).toBeFocused();
   await expect(dialog.getByLabel('Precio de venta')).toHaveValue('');
@@ -52,7 +52,7 @@ test('Alta de productos: escanear no guarda y permite cargar varios sin perder c
   await dialog.getByLabel('Nombre del producto').fill(`Carga fluida B ${suffix}`);
   await dialog.getByLabel('Precio de venta').fill('1700');
   await dialog.getByRole('button', { name: 'Guardar y cargar otro', exact: true }).click();
-  await expect(dialog.getByRole('status')).toContainText(`Carga fluida B ${suffix}`);
+  await expect(dialog.locator('.product-save-notice')).toContainText(`Carga fluida B ${suffix}`);
   await dialog.getByLabel('Nombre del producto').fill(`Carga fluida C ${suffix}`);
   await dialog.getByLabel('Precio de venta').fill('1800');
   await dialog.getByRole('button', { name: 'Guardar producto', exact: true }).click();
