@@ -170,14 +170,17 @@ function WorkspaceEntry(props: {
   onLogout: () => Promise<void>;
   onPasswordChanged: () => Promise<void>;
 }) {
+  // Workspace preferences are served by the HTTP API. The offline desktop
+  // starts in the default module for the signed-in role.
+  const loadPreference = !window.bocha && props.user.role !== 'SELLER' && props.user.role !== 'CONSULTANT';
   const preference = useQuery({
     queryKey: ['workspace-preference', props.user.id, props.user.revision],
     queryFn: () => controlValue<{ start?: { start_module: string } }>('workspace', 'preference'),
-    enabled: props.user.role !== 'SELLER' && props.user.role !== 'CONSULTANT',
+    enabled: loadPreference,
     staleTime: 60_000,
     retry: false,
   });
-  if (props.user.role !== 'SELLER' && props.user.role !== 'CONSULTANT' && preference.isPending)
+  if (loadPreference && preference.isPending)
     return <PerlaLoading size="screen" />;
   const start = preference.data?.start?.start_module;
   const initialSection: Section =

@@ -22,7 +22,7 @@ test('Inicio, vistas, resumen semanal y actividad en escritorio y móvil', async
     Math.abs(countButton!.y + countButton!.height - locationControl!.y - locationControl!.height),
   ).toBeLessThan(2);
   await page.screenshot({
-    path: 'output/ui-ux-implementation/2026-10-07/stock-controls-balanced.png',
+    path: test.info().outputPath('stock-controls-balanced.png'),
   });
   await openModule(page, 'Resumen semanal');
   await expect(page.getByRole('heading', { name: 'Resumen semanal', exact: true })).toBeVisible();

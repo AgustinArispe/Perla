@@ -115,7 +115,7 @@ test('cliente: alta, límite, venta a cuenta, cobro parcial y saldo cancelado en
     .click();
   await expect(form.getByLabel('Nombre', { exact: true })).toBeFocused();
   await page.screenshot({
-    path: 'output/ui-ux-implementation/2026-10-07/customer-from-checkout.png',
+    path: test.info().outputPath('customer-from-checkout.png'),
   });
   await form.getByLabel('Nombre', { exact: true }).fill('María cuenta de prueba');
   await form.getByRole('checkbox', { name: 'Habilitar cuenta corriente' }).check();
@@ -143,7 +143,7 @@ test('cliente: alta, límite, venta a cuenta, cobro parcial y saldo cancelado en
     Math.abs(clientBox!.y + clientBox!.height - newClientBox!.y - newClientBox!.height),
   ).toBeLessThan(2);
   await page.screenshot({
-    path: 'output/ui-ux-implementation/2026-10-07/payment-balanced-desktop.png',
+    path: test.info().outputPath('payment-balanced-desktop.png'),
   });
   await payment.getByRole('button', { name: 'Agregar otro medio', exact: true }).click();
   const firstPayment = payment.locator('.payment-row').first();
@@ -159,7 +159,7 @@ test('cliente: alta, límite, venta a cuenta, cobro parcial y saldo cancelado en
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({
-    path: 'output/ui-ux-implementation/2026-10-07/payment-balanced-mobile.png',
+    path: test.info().outputPath('payment-balanced-mobile.png'),
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   const customerId = await page.evaluate(

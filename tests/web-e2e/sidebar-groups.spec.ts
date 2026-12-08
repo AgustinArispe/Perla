@@ -294,11 +294,7 @@ test('Stock muestra existencias y Compras separa los pedidos, la recepción y lo
   await expect(page.getByRole('button', { name: 'Descargar pedidos', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pedidos a proveedores' })).toBeVisible();
   await expect(page.getByText('Todavía no hay órdenes de compra.', { exact: false })).toBeVisible();
-  await openModule(page, 'Compras');
-  await expect(nav.getByRole('button', { name: 'Recibir mercadería', exact: true })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(nav.getByRole('button', { name: 'Recibir mercadería', exact: true })).toHaveCount(0);
   await openModule(page, 'Proveedores');
   await expect(page.locator('.app-shell')).toHaveAttribute('data-module', 'Proveedores');
 });
