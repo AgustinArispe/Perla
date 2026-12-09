@@ -160,6 +160,8 @@ export class CheckoutController {
     this.scheduleQuote();
   }
   async refreshQuote(silent = false): Promise<SaleQuote> {
+    if (this.quoteTimer) clearTimeout(this.quoteTimer);
+    this.quoteTimer = null;
     const generation = ++this.quoteGeneration;
     const body = this.state.body;
     this.patch({ quoteLoading: true });

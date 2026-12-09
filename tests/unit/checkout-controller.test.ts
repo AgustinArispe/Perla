@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { CheckoutController } from '../../src/renderer/features/checkout/controller';
 import type { BochaApi } from '../../src/shared/contracts';
@@ -19,6 +19,31 @@ const unitProduct = (): Product => ({
   stockInitialized: false,
   createdAt: 'now',
   updatedAt: 'now',
+});
+it('al abrir el cobro cancela la recotización pendiente del escaneo', async () => {
+  vi.useFakeTimers();
+  const product = unitProduct();
+  const backend = {
+    products: { findByBarcode: async () => ({ ok: true, value: product }) },
+    checkout: { getDraft: async () => ({ ok: true, value: null }) },
+  } as unknown as BochaApi;
+  const controller = new CheckoutController(backend, randomUUID(), {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+  });
+  try {
+    await controller.initialize();
+    const refresh = vi.spyOn(controller, 'refreshQuote');
+    controller.scan(product.barcode!);
+    await controller.openPayment();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(controller.getSnapshot()).toMatchObject({ mode: 'PAYMENT', quoteLoading: false });
+  } finally {
+    controller.dispose();
+    vi.useRealTimers();
+  }
 });
 it('recotiza al seleccionar y quitar el cliente', async () => {
   const product = unitProduct();
