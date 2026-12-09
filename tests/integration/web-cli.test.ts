@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { expect, it } from 'vitest';
+// These CLI scenarios start several independent Node processes against the same database.
+const cliTimeout = process.env.CI ? undefined : 15_000;
 it('CLI privada consulta y asigna un plan con revisión y conserva restricciones', () => {
   const directory = mkdtempSync(join(tmpdir(), 'perla-plan-cli-'));
   const env = { ...process.env, NODE_ENV: 'test', BOCHA_PUBLIC_ORIGIN: 'http://pos.test',
@@ -22,7 +24,7 @@ it('CLI privada consulta y asigna un plan con revisión y conserva restricciones
     expect(run('plan:set', '--plan', 'NEGRA', '--revision', '2').status).not.toBe(0);
     expect(JSON.parse(run('plan:status').stdout)).toMatchObject({ plan: 'DORADA', revision: 2 });
   } finally { rmSync(directory, { recursive: true, force: true }); }
-}, 15000);
+}, cliTimeout);
 it('CLI privada rechaza alta incompleta sin crear una cuenta con el nombre de una opción', () => {
   const directory = mkdtempSync(join(tmpdir(), 'bocha-cli-')),
     databasePath = join(directory, 'db.sqlite');
@@ -121,7 +123,7 @@ it('CLI privada crea un único administrador con contraseña reforzada', () => {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-}, 15_000);
+}, cliTimeout);
 
 it('la recuperación privada del jefe elimina sus intentos bloqueados', () => {
   const directory = mkdtempSync(join(tmpdir(), 'bocha-owner-recovery-')),
