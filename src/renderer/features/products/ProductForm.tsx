@@ -1,7 +1,7 @@
 import { ProductVat } from './ProductVat';
 import { TaxonomyCreateDialog } from './TaxonomyManager';
 import { EntityActivity } from '../../components/EntityActivity';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { Product } from '../../../shared/catalog';
@@ -38,6 +38,9 @@ export function ProductForm({
   const [busy, setBusy] = useState(false);
   const [trackStock, setTrackStock] = useState(product?.trackStock ?? true);
   const [error, setError] = useState('');
+  useLayoutEffect(() => {
+    if (notice && !busy) formRef.current?.querySelector<HTMLInputElement>('[name="name"]')?.focus();
+  }, [notice, busy]);
   const taxonomy = useQuery({
     queryKey: ['product-taxonomy'],
     queryFn: async () => unwrap(await api().products.taxonomy({})),
@@ -111,9 +114,6 @@ export function ProductForm({
           if (field instanceof HTMLInputElement) field.value = '';
         }
         setNotice(`${saved.name}: guardado. Podés cargar el siguiente.`);
-        requestAnimationFrame(() =>
-          formRef.current?.querySelector<HTMLInputElement>('[name="name"]')?.focus(),
-        );
       } else onSaved(saved);
     } catch (failure) {
       if (failure instanceof ZodError) {

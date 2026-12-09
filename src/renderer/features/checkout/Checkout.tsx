@@ -81,7 +81,14 @@ export function Checkout({
     : settings.data?.paymentMethods;
   const [controller] = useState(
     () =>
-      new CheckoutController(api(), user.id, localStorage, () => void client.invalidateQueries()),
+      new CheckoutController(api(), user.id, localStorage, () => {
+        // A sale changes inventory, balances and reports. Refetching identity
+        // or terminal configuration while issuing the receipt can reset Caja.
+        void client.invalidateQueries({
+          predicate: ({ queryKey }) => !['auth-status', 'web-session', 'workspace-preference', 'terminals',
+            'business-units', 'business-features', 'settings', 'system-status'].includes(String(queryKey[0])),
+        });
+      }),
   );
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const customerSaleKey = useRef(state.body.checkoutKey);

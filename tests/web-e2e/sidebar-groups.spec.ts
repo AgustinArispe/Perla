@@ -64,6 +64,7 @@ test('finalizar cierre de facturas requiere confirmación y conserva revisión',
   await dialog.getByRole('button', { name: 'Confirmar cierre' }).click();
   await expect(dialog).toBeHidden();
   expect(saved).toBe(true);
+  await page.unrouteAll({ behavior: 'wait' });
 });
 async function flags(page: Page, enabled: Record<string, boolean>) {
   await page.evaluate(async (enabled) => {

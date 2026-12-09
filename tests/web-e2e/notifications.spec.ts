@@ -43,7 +43,8 @@ test('web real: avisa stock bajo y compara períodos en celular', async ({ page 
   await page.getByRole('button', { name: 'Hoy', exact: true }).click();
   await expect(page.locator('.comparison-result')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Rango', exact: true }).click();
-  await expect(page.getByLabel('Desde')).toBeVisible();
+  const comparison = page.getByRole('region', { name: 'Explorar períodos' });
+  await comparison.getByRole('button', { name: 'Rango', exact: true }).click();
+  await expect(comparison.getByLabel('Desde')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
