@@ -297,13 +297,13 @@ export function DashboardPage({
             </span>
           )}
           {exploring && (
-            <PeriodComparison initialPeriod={initialPeriod} key={month} monthlyReport={data} />
+            <PeriodComparison initialPeriod={initialPeriod} key={`PeriodComparison-${month}`} monthlyReport={data} />
           )}
-          {locationsEnabled && <LocationSummary key={month} month={month} />}
+          {locationsEnabled && <LocationSummary key={`LocationSummary-${month}`} month={month} />}
           {expensesEnabled && (
             <Suspense fallback={<PerlaLoading label="Cargando gastos…" />}>
               <ExpensesPanel
-                key={month}
+                key={`ExpensesPanel-${month}`}
                 month={month}
                 onMonth={selectMonth}
                 locationsEnabled={locationsEnabled}
@@ -315,7 +315,7 @@ export function DashboardPage({
               <summary>Consultar gastos anteriores</summary>
               {showExpenseHistory && (
                 <Suspense fallback={<PerlaLoading label="Cargando gastos…" />}>
-                  <ExpensesPanel key={month} month={month} onMonth={selectMonth} historyOnly />
+                  <ExpensesPanel key={`ExpensesPanel-${month}`} month={month} onMonth={selectMonth} historyOnly />
                 </Suspense>
               )}
             </details>
@@ -345,8 +345,8 @@ export function DashboardPage({
             </p>
           )}
 
-          <DailySalesChart key={month} report={data} {...(onOpenDay ? { onOpenDay } : {})} />
-          {profitabilityEnabled && <MarginExplorer key={month} data={data.profitability} />}
+          <DailySalesChart key={`DailySalesChart-${month}`} report={data} {...(onOpenDay ? { onOpenDay } : {})} />
+          {profitabilityEnabled && <MarginExplorer key={`MarginExplorer-${month}`} data={data.profitability} />}
           <div className="results-analysis-grid">
             <TopProducts report={data} />
             <TopCategories report={data} />
