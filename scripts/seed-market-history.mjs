@@ -336,7 +336,9 @@ try {
   await call('settings.features.save', {
     expectedRevision: features.revision,
     enabled: Object.fromEntries(
-      features.features.map((f) => [f.key, f.key !== 'LOCATIONS_TRANSFERS']),
+      ['STOCK_CONTROL', 'MONTHLY_DASHBOARD', 'RECEIPTS', 'SUPPLIERS_PURCHASES', 'COSTS_MARGIN',
+        'RETURNS', 'LOTS', 'PROMOTIONS', 'NOTIFICATIONS', 'SUPPLIER_ACCOUNTS', 'CUSTOMERS',
+        'CUSTOMER_CREDIT'].map((key) => [key, true]),
     ),
   });
   const terminal = await call('terminals.save', { name: 'Caja principal', active: true });

@@ -8,7 +8,7 @@ import { CommercialPlanService } from '../../src/worker/plans/service';
 import type { User } from '../../src/shared/auth';
 
 test.runIf(process.env.PERLA_RUN_LOCAL_SIMULATION === '1')('activa módulos sobre copia aislada de simulación y conserva datos', async () => {
-  const original = new Database(resolve('.data/five-month-local/pos.sqlite'), { readonly: true, fileMustExist: true });
+  const original = new Database(resolve(process.env.PERLA_SIMULATION_DB ?? '.data/five-month-local/pos.sqlite'), { readonly: true, fileMustExist: true });
   const dir = mkdtempSync(resolve('.data/activation-trial-'));
   const candidate = join(dir, 'candidate.sqlite');
   try { await original.backup(candidate); } finally { original.close(); }
