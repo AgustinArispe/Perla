@@ -272,8 +272,27 @@ test('web real: módulos, terminal, venta escaneada y consulta', async ({ page }
   await page.locator('.sidebar').getByRole('button', { name: 'Ayuda', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Buscar en la ayuda' }).fill('vuelto');
   await expect(page.locator('.help-page article h3')).toHaveText('Descuentos y cobro');
-  await openModule(page, 'Caja');
-  await page.getByRole('button', { name: 'Cerrar caja', exact: true }).click();
+  const draftUrl = '**/api/v1/checkout/draft';
+  let releaseDraft!: () => void;
+  const pendingDraft = new Promise<void>((resolve) => {
+    releaseDraft = resolve;
+  });
+  await page.route(
+    draftUrl,
+    async (route) => {
+      await pendingDraft;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const loadingDraft = page.waitForRequest(draftUrl);
+  try {
+    await openModule(page, 'Caja');
+    await loadingDraft;
+    await page.getByRole('button', { name: 'Cerrar caja', exact: true }).click();
+  } finally {
+    releaseDraft();
+  }
   const closing = page.getByRole('dialog');
   await closing.getByLabel('Efectivo contado', { exact: true }).fill('12900');
   await expect(closing.getByLabel('Efectivo contado', { exact: true })).toBeFocused();

@@ -127,8 +127,11 @@ export function Checkout({
     void promise.catch((failure) => setError(errorMessage(failure)));
   }, []);
   useEffect(() => {
-    registerLeaveGuard(controller.beforeLeave);
-    void controller.initialize();
+    const initialized = controller.initialize();
+    registerLeaveGuard(async () => {
+      await initialized;
+      await controller.beforeLeave();
+    });
     return () => {
       registerLeaveGuard(null);
       controller.dispose();
