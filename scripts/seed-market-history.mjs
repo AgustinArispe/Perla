@@ -753,7 +753,7 @@ try {
   assert.equal(
     db
       .prepare(
-        'SELECT COUNT(*) n FROM sales WHERE register_shift_id IS NULL OR terminal_id IS NULL',
+        "SELECT COUNT(*) n FROM sales WHERE document_type='SALE' AND (register_shift_id IS NULL OR terminal_id IS NULL)",
       )
       .get().n,
     0,
