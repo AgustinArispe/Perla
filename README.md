@@ -27,6 +27,22 @@ turnos, informes, usuarios, auditoría y backups cifrados.
 Primer arranque: configurar cuenta de jefe. El jefe crea vendedores y supervisores
 desde Usuarios. Los permisos se verifican en backend; no hay contraseña predeterminada.
 
+## Instalación en otra PC
+
+Instalá Git y la versión de Node indicada en `.nvmrc`. Para una copia nueva:
+
+```powershell
+git clone https://github.com/AgustinArispe/Perla.git
+cd Perla
+npm ci
+npm run postinstall
+npm run dev
+```
+
+Si ya tenés el repositorio, usá `git pull --ff-only origin main` desde la carpeta del proyecto y repetí la instalación de dependencias. El paso postinstall es explícito porque el proyecto desactiva los scripts automáticos de npm.
+
+Git trae el código. Para trabajar con los mismos datos desde dos equipos, accedé al mismo servidor web. Una instalación local independiente requiere restaurar un respaldo si querés trasladar los datos. Mantené las credenciales y los respaldos fuera del repositorio.
+
 ## Desarrollo
 
 ```powershell
