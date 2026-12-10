@@ -12,6 +12,10 @@ Para quien recibe el repositorio, investiga un incidente o tiene que cambiar una
 
 ## Consulta directa
 
+[Plan de pruebas manuales y registro de resultados](../operacion/pruebas-manuales.md)
+
+[Etapa 2 · Circuitos, prueba con 20 usuarios y permisos por puesto](auditoria-etapa-2.md)
+
 [ARCA, IVA por producto y prioridades contables](arca-iva.md)
 
 
