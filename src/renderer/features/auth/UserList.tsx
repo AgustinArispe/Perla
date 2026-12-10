@@ -168,8 +168,8 @@ export function UserList({ currentRole }: { currentRole: Role }) {
                     </span>
                   </td>
                   <td>
-                    <div className="row-actions">
-                      {(currentRole === 'ADMIN' || user.role !== 'ADMIN') && (
+                    {(currentRole === 'ADMIN' || user.role !== 'ADMIN') && (
+                      <div className="row-actions">
                         <button
                           className="button secondary small"
                           aria-label={`Editar ${user.name}`}
@@ -177,19 +177,19 @@ export function UserList({ currentRole }: { currentRole: Role }) {
                         >
                           Editar
                         </button>
-                      )}
-                      <button
-                        className="button secondary small"
-                        aria-label={`Destrabar acceso de ${user.name}`}
-                        onClick={() => {
-                          setAccessUser(user);
-                          setActionError('');
-                          setAccessNotice('');
-                        }}
-                      >
-                        Acceso
-                      </button>
-                    </div>
+                        <button
+                          className="button secondary small"
+                          aria-label={`Destrabar acceso de ${user.name}`}
+                          onClick={() => {
+                            setAccessUser(user);
+                            setActionError('');
+                            setAccessNotice('');
+                          }}
+                        >
+                          Acceso
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -366,7 +366,7 @@ export class Application {
     };
     const ownSale = (sale: SaleDetail | null) => {
       if (sale && actor.role === 'SELLER' && sale.actorUserId !== actor.id)
-        throw new DomainError('FORBIDDEN', 'SÃ³lo podÃ©s recuperar tus propias ventas.');
+        throw new DomainError('FORBIDDEN', 'Solo podés consultar tus propias ventas.');
       if (sale && allowedLocations?.length) {
         const record = this.db.prepare('SELECT location_id AS locationId FROM sale_orders WHERE id=?')
           .get(sale.id) as { locationId: string | null };

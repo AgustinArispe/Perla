@@ -318,3 +318,32 @@ it('borradores separados, cancelar exige revisión y ventas conservan actor sin 
     f.db.close();
   }
 });
+
+it('solo administración puede destrabar otra cuenta de administración', () => {
+  const f = fixture();
+  try {
+    for (const username of ['adminuno', 'admindos']) {
+      f.auth.saveUser(f.owner.sessionToken, {
+        username,
+        name: username,
+        password,
+        role: 'OWNER',
+        active: true,
+      });
+      f.db.prepare('UPDATE users SET system_admin=1 WHERE username=?').run(username);
+    }
+    const admin = f.auth.login({ username: 'adminuno', password });
+    const target = { username: 'admindos' };
+    f.db.prepare('INSERT INTO auth_attempts VALUES (?,5,?,?)').run(
+      target.username, Date.now() + 60000, Date.now(),
+    );
+    const blocked = () =>
+      f.db.prepare('SELECT failures FROM auth_attempts WHERE username=?').get(target.username);
+    expect(() => f.auth.unlockUser(f.owner.sessionToken, target)).toThrow('Solo un administrador');
+    expect(blocked()).toEqual({ failures: 5 });
+    f.auth.unlockUser(admin.sessionToken, target);
+    expect(blocked()).toBeUndefined();
+  } finally {
+    f.db.close();
+  }
+});

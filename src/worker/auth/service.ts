@@ -227,6 +227,8 @@ export class AuthService {
           .prepare('SELECT id FROM users WHERE username=?')
           .get(input.username) as { id: string } | undefined;
         if (!user) throw new DomainError('NOT_FOUND', 'La cuenta no existe.');
+        if (actor.role !== 'ADMIN' && this.isSystemAdmin(user.id))
+          throw new DomainError('FORBIDDEN', 'Solo un administrador puede restablecer ese acceso.');
         this.db.prepare('DELETE FROM auth_attempts WHERE username=?').run(input.username);
         recordAudit(this.db, actor, 'auth.unlockUser', user.id);
         return null;

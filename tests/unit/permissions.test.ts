@@ -42,3 +42,21 @@ it('roles acumulativos: el jefe incluye toda la caja y toda la supervision', () 
   ])
     expect(hasPermission('OWNER', operation)).toBe(true);
 });
+
+it('delimita ventas, compras, cobranzas y consulta contable por perfil', () => {
+  const roles = ['SELLER', 'SUPERVISOR', 'OWNER', 'ADMIN', 'CONSULTANT'] as const;
+  const operations = {
+    'sales.complete': ['SELLER', 'SUPERVISOR', 'OWNER', 'ADMIN'],
+    'commercialOrders.deliver': ['SUPERVISOR', 'OWNER', 'ADMIN'],
+    'purchases.receive': ['SUPERVISOR', 'OWNER', 'ADMIN'],
+    'customerAccounts.collect': ['SUPERVISOR', 'OWNER', 'ADMIN'],
+    'supplierAccounts.pay': ['SUPERVISOR', 'OWNER', 'ADMIN'],
+    'funds.reconcile': ['OWNER', 'ADMIN'],
+    'users.save': ['OWNER', 'ADMIN'],
+    'dashboard.monthly': ['OWNER', 'ADMIN', 'CONSULTANT'],
+    'sales.list': ['SUPERVISOR', 'OWNER', 'ADMIN', 'CONSULTANT'],
+  };
+  for (const [operation, expected] of Object.entries(operations)) {
+    expect(roles.filter((role) => hasPermission(role, operation)), operation).toEqual(expected);
+  }
+});
