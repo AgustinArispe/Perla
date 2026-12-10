@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,9 +11,8 @@ const cli = spawn(process.execPath, ['dist/api/cli.cjs', 'owner:create', '--user
 cli.stdin.end('Prueba-Web-Bocha-2026!\n');
 await new Promise((resolve, reject) => cli.on('exit', (code) => code === 0 ? resolve() : reject(new Error('Fixture no inicializada'))));
 const db = new Database(env.BOCHA_DATABASE_PATH);
-db.exec(readFileSync('src/worker/db/migrations/045_supplier_invoices.sql', 'utf8'));
-db.prepare("UPDATE business_features SET enabled=1 WHERE feature_key IN ('SUPPLIERS_PURCHASES','SUPPLIER_ACCOUNTS','STOCK_CONTROL','COSTS_MARGIN','MONTHLY_DASHBOARD')").run();
-db.prepare("INSERT INTO business_features(feature_key,enabled,updated_at_utc,mode) VALUES ('PURCHASE_INVOICING',1,?,'ACTIVE')").run(new Date().toISOString());
+db.prepare("UPDATE business_features SET enabled=1,mode='ACTIVE' WHERE feature_key IN ('SUPPLIERS_PURCHASES','SUPPLIER_ACCOUNTS','STOCK_CONTROL','COSTS_MARGIN','MONTHLY_DASHBOARD')").run();
+db.prepare("INSERT INTO business_features(feature_key,enabled,updated_at_utc,mode) VALUES ('PURCHASE_INVOICING',1,?,'ACTIVE') ON CONFLICT(feature_key) DO UPDATE SET enabled=1,mode='ACTIVE'").run(new Date().toISOString());
 const now = new Date().toISOString();
 db.prepare('INSERT INTO parties(id,name,search_name,active,revision,is_customer,is_supplier,created_at_utc,updated_at_utc) VALUES(?,?,?,1,1,0,1,?,?)').run(randomUUID(), 'Proveedor factura', 'proveedor factura', now, now);
 const productId = randomUUID();

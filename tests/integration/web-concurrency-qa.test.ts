@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import { WebWorkerClient } from '../../src/server/rpc';
 import { AuthService } from '../../src/worker/auth/service';
 import type { Product } from '../../src/shared/catalog';
 
-async function fixture() {
+async function fixture(openingQuantity = 1) {
   const directory = mkdtempSync(join(tmpdir(), 'perla-concurrency-qa-'));
   const options = {
     databasePath: join(directory, 'pos.sqlite'),
@@ -79,7 +80,7 @@ async function fixture() {
   });
   const stock = await call('stock/opening', {
     productId: product.id,
-    countedBase: 1,
+    countedBase: openingQuantity,
     expectedRevision: 0,
     expectedProductRevision: product.revision,
     reason: 'Última unidad',
@@ -99,6 +100,7 @@ async function fixture() {
     discount: { type: 'NONE' },
   });
   return {
+    app,
     call,
     request,
     product,
@@ -295,3 +297,134 @@ it.each(['venta primero', 'cierre primero'])(
     }
   },
 );
+
+// Use real loopback sockets and the same public Host as the fixture's reverse proxy.
+function send<T = unknown>(
+  address: string,
+  path: string,
+  payload?: object,
+  headers: Record<string, string> = {},
+) {
+  return new Promise<{
+    status: number;
+    body: { value: T; error?: { code: string } };
+    cookie: string;
+  }>((resolve, reject) => {
+    const request = httpRequest(
+      address + '/api/v1/' + path,
+      {
+        method: payload ? 'POST' : 'GET',
+        headers: {
+          host: 'pos.test',
+          origin: 'http://pos.test',
+          ...(payload ? { 'content-type': 'application/json' } : {}),
+          ...headers,
+        },
+      },
+      (response) => {
+        let data = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk) => {
+          data += chunk;
+        });
+        response.on('error', reject);
+        response.on('end', () => {
+          try {
+            resolve({
+              status: response.statusCode!,
+              body: JSON.parse(data),
+              cookie: response.headers['set-cookie']?.[0]?.split(';')[0] ?? '',
+            });
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
+    request.on('error', reject);
+    request.end(payload ? JSON.stringify(payload) : undefined);
+  });
+}
+
+it('20 vendedores simultáneos: permisos, reintentos, última unidad y arqueos por caja', async () => {
+  const count = 20;
+  const f = await fixture(count + 1);
+  try {
+    const address = await f.app.listen({ host: '127.0.0.1', port: 0 });
+    const users = [];
+    for (let i = 0; i < count; i++) {
+      const username = 'caja' + i;
+      const password = 'Prueba-Perla-2026!';
+      await f.call('users', {
+        username,
+        name: 'Caja ' + i,
+        password,
+        role: 'SELLER',
+        active: true,
+      });
+      const terminal = await f.call('terminals', { name: 'Terminal ' + i, active: true });
+      const login = await send<{ csrfToken: string }>(address, 'auth/login', {
+        username,
+        password,
+      });
+      expect(login.status).toBe(200);
+      const headers = { cookie: login.cookie, 'x-csrf-token': login.body.value.csrfToken };
+      const call = async <T = unknown>(path: string, payload?: object) => {
+        const result = await send<T>(address, path, payload, headers);
+        expect(result.status, JSON.stringify(result.body)).toBe(200);
+        return result.body.value;
+      };
+      await call('auth/terminal', { terminalId: terminal.id });
+      const shift = await call<{ id: string }>('cash/open', {
+        terminalId: terminal.id,
+        openingCashCents: 0,
+        operationKey: randomUUID(),
+      });
+      users.push({ headers, call, shift });
+    }
+    expect(new Set(users.map((u) => u.headers.cookie)).size).toBe(count);
+    const sale = () => ({ ...f.body(), payments: [{ method: 'CASH', amountCents: 1000 }] });
+    const inputs = users.map(sale);
+    const start = performance.now();
+    const sales = await Promise.all(
+      users.map((u, i) => u.call<{ id: string; number: number }>('sales', inputs[i]!)),
+    );
+    console.info('20 ventas simultáneas (ms)', Math.round(performance.now() - start));
+    expect(new Set(sales.map((s) => s.id)).size).toBe(count);
+    expect(new Set(sales.map((s) => s.number)).size).toBe(count);
+    await Promise.all(
+      users.map(async (user, i) => {
+        const other = sales[(i + 1) % count]!;
+        const response = await send(address, 'sales/' + other.id, undefined, user.headers);
+        expect(response.status).toBe(403);
+      }),
+    );
+    const retries = await Promise.all(
+      users.map((u, i) => u.call<{ id: string; number: number }>('sales', inputs[i]!)),
+    );
+    expect(retries.map((s) => s.id)).toEqual(sales.map((s) => s.id));
+    const stock = () => f.call('stock/' + f.product.id, undefined, 'GET');
+    expect((await stock()).quantityBase).toBe(1);
+    const results = await Promise.all(users.map((u) => send(address, 'sales', sale(), u.headers)));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(results.filter((r) => r.body.error?.code === 'INSUFFICIENT_STOCK')).toHaveLength(
+      count - 1,
+    );
+    expect((await stock()).quantityBase).toBe(0);
+    await Promise.all(
+      users.map(async (u, i) => {
+        const denied = await send(address, 'users', undefined, u.headers);
+        expect(denied.status).toBe(403);
+        const cash = results[i]!.status === 200 ? 2000 : 1000;
+        const close = await u.call('cash/close', {
+          shiftId: u.shift.id,
+          countedCashCents: cash,
+          operationKey: randomUUID(),
+        });
+        expect(close).toMatchObject({ expectedCashCents: cash, differenceCents: 0 });
+      }),
+    );
+  } finally {
+    await f.close();
+  }
+}, 120000);

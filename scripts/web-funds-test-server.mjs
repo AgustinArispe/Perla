@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +29,6 @@ await new Promise((resolve, reject) =>
   cli.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('Fixture no inicializada')))),
 );
 const db = new Database(env.BOCHA_DATABASE_PATH);
-db.exec(readFileSync('src/worker/db/migrations/053_funds_draft.sql', 'utf8'));
 for (const key of ['MANUAL_TREASURY', 'PERIOD_LOCKS', 'EXPENSES'])
   db.prepare(
     "INSERT INTO business_features(feature_key,enabled,updated_at_utc,mode) VALUES (?,1,?,'ACTIVE') ON CONFLICT(feature_key) DO UPDATE SET enabled=1,mode='ACTIVE'",
@@ -51,3 +50,4 @@ process.on('SIGTERM', () => server.kill());
 server.on('exit', (code) => {
   process.exitCode = code ?? 0;
 });
+process.on('disconnect', () => server.kill());

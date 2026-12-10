@@ -50,3 +50,10 @@ export async function openModule(page: Page, destination: string) {
       await tabs.getByRole('button', { name: area[1], exact: true }).click();
   }
 }
+
+export async function chooseItem(page: Page, label: string, name: string) {
+  await page.getByRole('textbox', { name: label, exact: true }).click();
+  const dialog = page.getByRole('dialog').filter({ has: page.getByRole('listbox') });
+  await dialog.getByRole('combobox', { name: 'Buscar en resultados' }).fill(name);
+  await dialog.getByRole('listbox').getByRole('option').filter({ hasText: name }).click();
+}

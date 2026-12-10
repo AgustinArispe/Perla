@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openModule } from './navigation-helper';
+import { chooseItem, openModule } from './navigation-helper';
 test('registrar factura muestra saldo y fecha sin duplicarla', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Usuario', { exact: true }).fill('jefe');
@@ -10,28 +10,17 @@ test('registrar factura muestra saldo y fecha sin duplicarla', async ({ page }) 
   const panel = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Facturas de proveedores' }) });
-  await panel.getByLabel('Proveedor').fill('Proveedor factura');
-  await panel.getByRole('option', { name: /Proveedor factura/ }).click();
+  await chooseItem(page, 'Proveedor', 'Proveedor factura');
   await panel.getByLabel('Número', { exact: true }).fill('1-234');
-  await panel.getByLabel('Agregar producto').fill('Producto factura');
-  await panel.getByRole('option', { name: /Producto factura/ }).click();
+  await chooseItem(page, 'Agregar producto', 'Producto factura');
   await panel.getByLabel('Importe de línea').fill('1500');
   await panel.getByRole('button', { name: 'Registrar factura' }).click();
   await expect(panel.getByText(/1-234/)).toContainText('1.500,00');
   await panel.getByRole('button', { name: 'Ver y conciliar' }).click();
   await expect(panel.getByText(/Conciliar factura/)).toBeVisible();
   await page.getByRole('button', { name: 'Volver a compras' }).click();
-  const picker = page.locator('.supplier-picker');
-  await picker.getByRole('combobox', { name: 'Proveedor' }).fill('Proveedor factura');
-  await page
-    .getByRole('listbox', { name: 'Proveedor' })
-    .getByRole('option', { name: /Proveedor factura/ })
-    .click();
-  await page.getByRole('combobox', { name: 'Producto para comprar' }).fill('Producto factura');
-  await page
-    .getByRole('listbox', { name: 'Producto para comprar' })
-    .getByRole('option', { name: /Producto factura/ })
-    .click();
+  await chooseItem(page, 'Proveedor', 'Proveedor factura');
+  await chooseItem(page, 'Producto para comprar', 'Producto factura');
   await page.getByLabel('Costo unitario').fill('1400');
   await page.getByLabel('Costo unitario').blur();
   await page.getByRole('button', { name: 'Recibir sin factura' }).click();

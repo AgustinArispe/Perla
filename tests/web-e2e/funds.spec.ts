@@ -1,5 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { openModule } from './navigation-helper';
+
+import { isolatedServer } from './isolated-server';
+const test = isolatedServer('scripts/web-funds-test-server.mjs');
 
 test('reintegra devolución no efectiva desde la cuenta elegida', async ({ page }) => {
   await page.goto('/');
@@ -251,7 +254,7 @@ test('consulta fondos y reabre un período después de desactivar las funciones'
   await expect(page.getByText('Sin período cerrado')).toBeVisible();
 });
 
-test('Fondos se abre desde Gestión y conserva la consulta histórica al desactivarlo', async ({
+test('Fondos se abre desde Cobranzas y conserva la consulta histórica al desactivarlo', async ({
   page,
 }) => {
   await page.goto('/');

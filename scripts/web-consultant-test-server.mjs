@@ -62,6 +62,8 @@ db.prepare(
   `INSERT INTO purchases(id,number,receipt_key,payload_hash,supplier_id,supplier_name,status,received_at_utc,business_date,total_cents,stock_applied,actor_user_id,actor_name,debt_party_id,debt_original_cents,debt_balance_cents,debt_status,debt_created_at_utc,debt_updated_at_utc)
  SELECT ?,1,?,'hash',?,'Proveedor prueba','RECEIVED','2026-01-01','2026-01-01',12345,1,id,name,?,12345,12345,'OPEN','2026-01-01','2026-01-01' FROM users WHERE username='jefe'`,
 ).run(randomUUID(), randomUUID(), supplierId, supplierId);
+db.exec(`INSERT INTO supplier_invoices(id,number,supplier_id,business_date,total_cents,balance_cents,status,legacy_purchase_id,operation_key,payload_hash,actor_user_id,created_at_utc)
+ SELECT id,number,supplier_id,business_date,total_cents,total_cents,'POSTED',id,receipt_key,payload_hash,actor_user_id,received_at_utc FROM purchases WHERE number=1`);
 db.close();
 const server = spawn(process.execPath, ['dist/api/index.cjs'], {
   env,

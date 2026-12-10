@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openModule } from './navigation-helper';
+import { chooseItem, openModule } from './navigation-helper';
 
 test('recibe mercadería y registra una devolución con saldo a favor', async ({ page }) => {
   await page.goto('/');
@@ -7,31 +7,22 @@ test('recibe mercadería y registra una devolución con saldo a favor', async ({
   await page.getByLabel('Contraseña', { exact: true }).fill('Prueba-Web-Bocha-2026!');
   await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await openModule(page, 'Compras');
-  await page
-    .locator('.supplier-picker')
-    .getByRole('combobox', { name: 'Proveedor' })
-    .fill('Proveedor factura');
-  await page
-    .getByRole('listbox', { name: 'Proveedor' })
-    .getByRole('option', { name: /Proveedor factura/ })
-    .click();
-  await page.getByRole('combobox', { name: 'Producto para comprar' }).fill('Producto factura');
-  await page
-    .getByRole('listbox', { name: 'Producto para comprar' })
-    .getByRole('option', { name: /Producto factura/ })
-    .click();
+  await chooseItem(page, 'Proveedor', 'Proveedor factura');
+  await chooseItem(page, 'Producto para comprar', 'Producto factura');
   await page.getByLabel('Costo unitario').fill('1400');
   await page.getByLabel('Costo unitario').blur();
-  await page.getByLabel('Cantidad', { exact: true }).fill('2');
-  await page.getByLabel('Cantidad', { exact: true }).blur();
+  const quantity = page.getByLabel('Cantidad', { exact: true });
+  await quantity.click();
+  await quantity.fill('2');
+  await quantity.press('Tab');
+  await expect(quantity).toHaveValue('2');
   await page.getByRole('button', { name: 'Recibir compra', exact: true }).click();
   await expect(page.locator('.notice')).toContainText('Compra');
   await page.getByRole('button', { name: 'Devoluciones a proveedores' }).click();
   const panel = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Devoluciones a proveedores' }) });
-  await panel.getByLabel('Proveedor', { exact: true }).fill('Proveedor factura');
-  await panel.getByRole('option', { name: /Proveedor factura/ }).click();
+  await chooseItem(page, 'Proveedor', 'Proveedor factura');
   await expect(panel.getByLabel('Recepción').locator('option')).toHaveCount(2);
   await panel.getByLabel('Recepción').selectOption({ index: 1 });
   await panel.getByRole('combobox', { name: 'Producto', exact: true }).selectOption({ index: 1 });
@@ -42,6 +33,8 @@ test('recibe mercadería y registra una devolución con saldo a favor', async ({
   await panel.getByLabel('Ubicación de salida').selectOption({ index: 1 });
   await panel.getByRole('button', { name: 'Enviar al proveedor' }).click();
   await expect(panel.getByText('Devolución · SENT')).toBeVisible();
+  // Exercise the browser download path without a native save dialog.
+  await page.evaluate(() => { Object.defineProperty(window, 'showSaveFilePicker', { value: undefined }); });
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Exportar recuperos pendientes' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
@@ -55,8 +48,7 @@ test('recibe mercadería y registra una devolución con saldo a favor', async ({
   ).toBeVisible();
   await openModule(page, 'Compras');
   await page.getByRole('button', { name: 'Devoluciones a proveedores' }).click();
-  await panel.getByLabel('Proveedor', { exact: true }).fill('Proveedor factura');
-  await panel.getByRole('option', { name: /Proveedor factura/ }).click();
+  await chooseItem(page, 'Proveedor', 'Proveedor factura');
   await panel.getByRole('button', { name: /SENT · Producto dañado/ }).click();
   await expect(panel.getByRole('button', { name: 'Guardar borrador' })).toBeDisabled();
   await panel.getByLabel('Producto devuelto').selectOption({ index: 1 });
@@ -66,26 +58,14 @@ test('recibe mercadería y registra una devolución con saldo a favor', async ({
   await panel.getByRole('button', { name: 'Registrar saldo a favor' }).click();
   await expect(panel.getByLabel('Producto devuelto')).toContainText('pendiente 1');
   await page.getByRole('button', { name: 'Volver a compras' }).click();
-  await page
-    .locator('.supplier-picker')
-    .getByRole('combobox', { name: 'Proveedor' })
-    .fill('Proveedor factura');
-  await page
-    .getByRole('listbox', { name: 'Proveedor' })
-    .getByRole('option', { name: /Proveedor factura/ })
-    .click();
-  await page.getByRole('combobox', { name: 'Producto para comprar' }).fill('Producto factura');
-  await page
-    .getByRole('listbox', { name: 'Producto para comprar' })
-    .getByRole('option', { name: /Producto factura/ })
-    .click();
+  await chooseItem(page, 'Proveedor', 'Proveedor factura');
+  await chooseItem(page, 'Producto para comprar', 'Producto factura');
   await page.getByLabel('Costo unitario').fill('1400');
   await page.getByLabel('Costo unitario').blur();
   await page.getByRole('button', { name: 'Recibir sin factura' }).click();
   await expect(page.locator('.notice')).toContainText('Recepción');
   await page.getByRole('button', { name: 'Devoluciones a proveedores' }).click();
-  await panel.getByLabel('Proveedor', { exact: true }).fill('Proveedor factura');
-  await panel.getByRole('option', { name: /Proveedor factura/ }).click();
+  await chooseItem(page, 'Proveedor', 'Proveedor factura');
   await panel.getByRole('button', { name: /SENT · Producto dañado/ }).click();
   await panel.getByLabel('Producto devuelto').selectOption({ index: 1 });
   await panel.getByLabel('Cantidad a resolver').fill('1');
@@ -108,8 +88,7 @@ test('recibe mercadería y registra una devolución con saldo a favor', async ({
     .click();
   await openModule(page, 'Compras');
   await page.getByRole('button', { name: 'Devoluciones a proveedores' }).click();
-  await panel.getByLabel('Proveedor', { exact: true }).fill('Proveedor factura');
-  await panel.getByRole('option', { name: /Proveedor factura/ }).click();
+  await chooseItem(page, 'Proveedor', 'Proveedor factura');
   await panel.getByRole('combobox', { name: 'Recepción', exact: true }).selectOption({ index: 2 });
   await panel.getByRole('combobox', { name: 'Producto', exact: true }).selectOption({ index: 1 });
   await panel.getByLabel('Cantidad', { exact: true }).fill('1');
@@ -164,10 +143,7 @@ test('devuelve un lote bloqueado conservando la cantidad trazada', async ({ page
   });
   await page.reload();
   await openModule(page, 'Compras');
-  await page
-    .getByRole('combobox', { name: 'Proveedor', exact: true })
-    .fill('Proveedor lote devolución');
-  await page.getByRole('listbox', { name: 'Proveedor' }).getByRole('option').first().click();
+  await chooseItem(page, 'Proveedor', 'Proveedor lote devolución');
   await page.getByPlaceholder('Escanear código + Enter').fill('7799999012376');
   await page.getByPlaceholder('Escanear código + Enter').press('Enter');
   const row = page.locator('.purchase-line').filter({ hasText: 'Producto lote devolución' });
@@ -189,8 +165,7 @@ test('devuelve un lote bloqueado conservando la cantidad trazada', async ({ page
   const panel = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Devoluciones a proveedores' }) });
-  await panel.getByLabel('Proveedor', { exact: true }).fill('Proveedor lote devolución');
-  await panel.getByRole('option', { name: /Proveedor lote devolución/ }).click();
+  await chooseItem(page, 'Proveedor', 'Proveedor lote devolución');
   await panel.getByRole('combobox', { name: 'Recepción', exact: true }).selectOption({ index: 1 });
   await panel.getByRole('combobox', { name: 'Producto', exact: true }).selectOption({ index: 1 });
   await panel.getByRole('combobox', { name: /Lote/ }).selectOption({ index: 1 });

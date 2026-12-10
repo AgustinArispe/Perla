@@ -11,14 +11,12 @@ test('contador abre resultados sin navegación o acciones de modificación', asy
   await expect(page.getByRole('button', { name: 'Caja', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Usuarios', exact: true })).toHaveCount(0);
   await expect(page.getByText('Gastos operativos')).toHaveCount(0);
-  const nav = page.getByRole('navigation', { name: 'Módulos' });
-  await nav.getByRole('button', { name: 'Desplegar sección Mercadería' }).click();
-  await nav.getByRole('button', { name: 'Compras', exact: true }).click();
+  await openModule(page, 'Historial de compras');
   await expect(page.getByRole('heading', { name: 'Compras' })).toBeVisible();
   await expect(page.getByText('Consulta de información registrada.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Recibir compra' })).toHaveCount(0);
   await expect(page.getByText('Proveedor prueba', { exact: false })).toBeVisible();
-  await nav.getByRole('button', { name: 'Compras: Proveedores' }).click();
+  await openModule(page, 'Proveedores');
   await page.getByRole('button', { name: 'Proveedor prueba', exact: true }).click();
   await expect(page.getByText('Saldo pendiente: $ 123,45')).toBeVisible();
   await openModule(page, 'Clientes');
