@@ -69,7 +69,6 @@ async function ensureScheduled() {
     console.error('No se pudo completar el backup semanal.');
   }
 }
-chain = chain.then(async () => {
-  await ensureScheduled();
-  parentPort!.postMessage({ ready: true });
-});
+// The database is ready after initialization. Run the scheduled backup on
+// the first timer tick so checking or creating backups cannot delay startup.
+parentPort!.postMessage({ ready: true });
