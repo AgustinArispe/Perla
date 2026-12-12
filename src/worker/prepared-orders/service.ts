@@ -72,7 +72,7 @@ export class PreparedOrderService {
     private readonly db: Database.Database,
     private readonly quote: (body: PreparedOrder['body']) => SaleQuote,
   ) {}
-  private authorize(actor: User, create = false) {
+  authorize(actor: User, create = false) {
     if (!['SELLER', 'SUPERVISOR', 'OWNER', 'ADMIN'].includes(actor.role))
       throw new DomainError('FORBIDDEN', 'Tu perfil no puede usar órdenes.');
     if (create) {

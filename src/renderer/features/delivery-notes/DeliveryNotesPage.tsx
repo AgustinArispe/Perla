@@ -3,6 +3,7 @@ import { ReasonDialog } from '../../components/ReasonDialog';
 import { EntityPicker } from '../../components/EntityPicker';
 import { DocumentLines } from '../documents/DocumentLines';
 import { useState } from 'react';
+import {SourceAssistant} from '../commercial-orders/DocumentAssistant';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FeatureFlags } from '../../../shared/features';
@@ -320,7 +321,8 @@ export function DeliveryNotesPage({
   );
 }
 
-function CreateNote({
+export function CreateNote({
+  inline = false,
   onOrders,
   available,
   onClose,
@@ -328,6 +330,7 @@ function CreateNote({
 }: {
   onOrders?: (() => void) | undefined;
   available: DeliveryNoteKind[];
+  inline?: boolean;
   onClose: () => void;
   onCreated: (note: DeliveryNote) => void;
 }) {
@@ -398,14 +401,7 @@ function CreateNote({
       setBusy(false);
     }
   }
-  return (
-    <Dialog
-      title="Nuevo remito"
-      className="document-editor-dialog"
-      onClose={onClose}
-      busy={busy}
-      wide
-    >
+  const form = (
       <form onSubmit={(e) => void create(e)}>
         <div className="dialog-body">
           {error && (
@@ -535,6 +531,12 @@ function CreateNote({
                   </div>
                   <p>Se incluyen todos los artículos sin modificar el stock.</p>
                 </section>
+                <SourceAssistant key={sourceId} flow={kind} context={[sourceId,preview.data,recipient,address,reference,note]} apply={edit=>{
+                  if(edit.recipient)setRecipient(edit.recipient);
+                  if(edit.address)setAddress(edit.address);
+                  if(edit.reference)setReference(edit.reference);
+                  if(edit.note)setNote(edit.note);
+                }}/>
                 <div className="remito-destination">
                   <label>
                     {kind === 'PURCHASE' ? 'Proveedor' : 'Destinatario'}
@@ -598,8 +600,9 @@ function CreateNote({
           </button>
         </div>
       </form>
-    </Dialog>
   );
+  if (inline) return <section className="delivery-notes-workspace"><h2>Nuevo remito</h2>{form}</section>;
+  return <Dialog title="Nuevo remito" className="document-editor-dialog" onClose={onClose} busy={busy} wide>{form}</Dialog>;
 }
 
 export function NoteDetail({

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import {creditCustomer} from './fixtures/credit-customer';
+import {localDocument,selectedQuantities} from '../../src/shared/document-assistant';
 import { expect, test } from 'vitest';
 import { openDatabase } from '../../src/worker/db/connection';
 import { AuthService } from '../../src/worker/auth/service';
@@ -92,4 +94,45 @@ test.each(['propio', 'REM', 'RDT'])('entrega parcial y cancelación concilian st
   expect(()=>features.assertOperation('commercialOrders.detail','SELLER')).toThrow(/desactivada/i);
   expect(db.pragma('foreign_key_check')).toEqual([]);
  } finally {db.close();}
+});
+
+test('dos orígenes del mismo PED recuperan la entrega pendiente después de un conflicto',()=>{
+  const db=openDatabase(':memory:');
+  try{
+    const auth=new AuthService(db);
+    const grant=auth.bootstrap({name:'Dueña',username:'jefe',password:'Prueba-Perla-2026!'});
+    const app=new Application(db,auth);
+    const features=new FeatureService(db);
+    features.change({expectedRevision:features.status().revision,enabled:{BUSINESS_UNITS:true,CUSTOMERS:true,CUSTOMER_CREDIT:true,STOCK_CONTROL:true,DELIVERY_NOTES_SALES:true,CUSTOMER_ORDERS:true,PARTIAL_DELIVERIES:true}},grant.user);
+    const call=<T>(op:string,input:unknown)=>app.dispatch(op,input,grant.sessionToken) as T;
+    const lines=['A','B'].map(sku=>{
+      const product=call<{id:string;revision:number}>('products.save',{sku,name:'Producto '+sku,saleUnit:'UNIT',priceCents:100,barcode:null,category:null,active:true,trackStock:true,minStockBase:0});
+      call('stock.opening',{productId:product.id,countedBase:4,expectedRevision:0,expectedProductRevision:product.revision,reason:'Inicio',operationKey:randomUUID()});
+      return {productId:product.id,quantityBase:2,unitPriceCents:100};
+    });
+    const order=call<{id:string;revision:number}>('commercialOrders.create',{customerId:creditCustomer(db),operationKey:randomUUID(),lines});
+    const detail=()=>call<{lines:{id:string;productName:string;deliveredBase:number;quantityBase:number}[]}>('commercialOrders.detail',{id:order.id});
+    const original=detail().lines;
+    const locationId='00000000-0000-4000-8000-000000000022';
+    const sources=original.map((l,i)=>({lineId:l.id,locationId,unitId:i?'00000000-0000-4000-8000-000000000002':'00000000-0000-4000-8000-000000000001',route:i?'RDT':'REM'}));
+    const confirmed=call<{revision:number}>('commercialOrders.confirm',{id:order.id,expectedRevision:order.revision,sources});
+    const deliveries=original.map(l=>{
+      const quantity=selectedQuantities([{id:l.id,name:l.productName,unit:'UNIT',remaining:l.quantityBase}],localDocument('PED_REM','Todo el saldo')!)!;
+      return {orderId:order.id,expectedRevision:confirmed.revision,operationKey:randomUUID(),locationId,recipient:'Cliente',items:[{lineId:l.id,quantityBase:Number(quantity[l.id])}]};
+    });
+    const [first,second]=deliveries;
+    expect(()=>call('commercialOrders.deliver',{...first,items:[...first!.items,...second!.items]})).toThrow(/origen/);
+    const completed=call<{orderRevision:number;status:string}>('commercialOrders.deliver',first);
+    expect(completed.status).toBe('PARTIAL');
+    expect(()=>call('commercialOrders.deliver',second)).toThrow(/cambió/);
+    expect(call('commercialOrders.deliver',first)).toEqual(completed);
+    expect(detail().lines.filter(l=>l.deliveredBase<l.quantityBase).map(l=>l.id)).toEqual([original[1]!.id]);
+    const retry={...second,expectedRevision:completed.orderRevision};
+    expect(call('commercialOrders.deliver',retry)).toMatchObject({status:'FULFILLED'});
+    expect(call('commercialOrders.deliver',retry)).toMatchObject({status:'FULFILLED'});
+    expect(db.prepare("SELECT count(*) n FROM sales WHERE document_type='SALE'").get()).toEqual({n:2});
+    expect(db.prepare('SELECT count(*) n FROM delivery_notes').get()).toEqual({n:2});
+    expect(db.prepare('SELECT count(*) n FROM internal_notes').get()).toEqual({n:3});
+    expect(detail().lines.every(l=>l.deliveredBase===l.quantityBase)).toBe(true);
+  }finally{db.close();}
 });

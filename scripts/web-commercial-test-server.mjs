@@ -35,6 +35,12 @@ db.prepare(
   SELECT '00000000-0000-4000-8000-000000000098','jefe2','Dueña de prueba','OWNER',active,password_hash,revision,created_at_utc,updated_at_utc,system_admin
   FROM users WHERE username='jefe'`,
 ).run();
+// Iris uses a separate quota in the disposable test database.
+db.prepare(
+  `INSERT INTO users(id,username,name,role,active,password_hash,revision,created_at_utc,updated_at_utc,system_admin)
+  SELECT '00000000-0000-4000-8000-000000000097','pruebairis','Prueba de Iris','OWNER',active,password_hash,revision,created_at_utc,updated_at_utc,system_admin
+  FROM users WHERE username='jefe'`,
+).run();
 const now = new Date().toISOString();
 for (const key of [
   'BUSINESS_UNITS',
@@ -63,6 +69,17 @@ db.exec(
 db.exec("UPDATE business_features SET enabled=1,mode='ACTIVE' WHERE feature_key='LOTS'");
 db.exec("UPDATE business_features SET enabled=1,mode='ACTIVE' WHERE feature_key='CUSTOMERS'");
 db.prepare("INSERT INTO parties(id,name,search_name,is_customer,credit_enabled,credit_limit_cents,created_at_utc,updated_at_utc) VALUES(?,?,?,1,1,10000000,?,?)").run('00000000-0000-4000-8000-000000000888','Cliente Cobranzas','cliente cobranzas',now,now);
+const insertCatalogItem = db.prepare(
+  "INSERT INTO products(id,sku,name,search_name,sale_unit,price_cents,active,track_stock,min_stock_base,revision,created_at_utc,updated_at_utc) VALUES(?,?,?,?,'UNIT',10000,1,0,0,1,?,?)",
+);
+for (const [sku, name] of [
+  ['TEST-CEM', 'Cemento Portland bolsa 50 kg'],
+  ['TEST-CEM-R', 'Cemento rápido bolsa 25 kg'],
+  ['TEST-LH-8', 'Ladrillo hueco 8x18x33'],
+  ['TEST-LH-8-B', 'Ladrillo hueco 8x18x33'],
+  ['TEST-LM', 'Ladrillo común macizo'],
+  ['TEST-LH-12', 'Ladrillo hueco 12x18x33'],
+]) insertCatalogItem.run(crypto.randomUUID(), sku, name, name.toLowerCase(), now, now);
 db.close();
 const server = spawn(process.execPath, ['dist/api/index.cjs'], {
   env,

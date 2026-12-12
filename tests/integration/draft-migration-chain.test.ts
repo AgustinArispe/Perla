@@ -255,7 +255,7 @@ test('las migraciones propuestas se aplican juntas sin violar integridad', () =>
   const db = openDatabase(':memory:');
   try {
     const versions = db.prepare('SELECT version FROM schema_migrations WHERE version >= 45 ORDER BY version').all();
-    expect(versions).toEqual([45, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65].map((version) => ({ version })));
+    expect(versions).toEqual([45, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67].map((version) => ({ version })));
     expect(db.pragma('foreign_key_check')).toEqual([]);
     expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
   } finally {

@@ -1,12 +1,14 @@
 import { QuickFilters } from '../documents/QuickFilters';
 import { ReasonDialog } from '../../components/ReasonDialog';
 import { useState } from 'react';
+import {DirectAssistant} from '../commercial-orders/DocumentAssistant';
+
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { User } from '../../../shared/auth';
 import type { Product } from '../../../shared/catalog';
 import type { PreparedOrder, PreparedOrderCreate } from '../../../shared/prepared-orders';
-import { formatMoney, parseQuantity } from '../../../domain/values';
+import { formatMoney, moneyInput, parseQuantity } from '../../../domain/values';
 import { formatStock } from '../../../domain/inventory';
 import { api, unwrap, errorMessage } from '../../api';
 import { PageHeading } from '../../components/PageHeader';
@@ -117,6 +119,8 @@ export function PreparedOrdersPage({ enabled, user }: { enabled: boolean; user: 
                 </div>
                 <span className="pill">1 · Preparación</span>
               </div>
+              <DirectAssistant flow="CAJA" customer={name} note={note} lines={lines.map(l=>({...l,price:moneyInput(l.product.priceCents)}))}
+                apply={(next,party,_ref,observation)=>{setLines(next);if(typeof party==='string')setName(party);setNote(observation);}}/>
               <label className="field prepared-order-customer">
                 Cliente o referencia
                 <input

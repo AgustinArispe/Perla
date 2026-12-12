@@ -29,6 +29,8 @@ desde Usuarios. Los permisos se verifican en backend; no hay contraseña predete
 
 ## Instalación en otra PC
 
+[Iris en Perla Web · funciones, pruebas y pendientes](docs/documentacion/iris-estado.md).
+
 Instalá Git y la versión de Node indicada en `.nvmrc`. Para una copia nueva:
 
 ```powershell

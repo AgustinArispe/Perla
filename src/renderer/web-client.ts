@@ -41,6 +41,8 @@ export async function webRequest<T>(
   path: string,
   method = 'GET',
   body?: unknown,
+  signal?: AbortSignal,
+  onModel?: (model: string) => void,
 ): Promise<Result<T>> {
   let response: Response;
   try {
@@ -48,11 +50,14 @@ export async function webRequest<T>(
       method,
       credentials: 'same-origin',
       headers: headers(method),
+      ...(signal ? { signal } : {}),
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
   } catch {
     throw new Error('Se perdió la conexión. Revisá el resultado antes de reintentar.');
   }
+  const model = response.headers.get('x-perla-model');
+  if (model) onModel?.(model);
   const result = await readResult<T>(response);
   if (result.ok && (path === '/auth/session' || path === '/auth/login'))
     csrfToken = (result.value as WebSession | WebLogin).csrfToken;
@@ -60,17 +65,18 @@ export async function webRequest<T>(
     csrfToken = null;
   return result;
 }
-export async function webValue<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const result = await webRequest<T>(path, method, body);
+export async function webValue<T>(path: string, method = 'GET', body?: unknown, onModel?: (model: string) => void): Promise<T> {
+  const result = await webRequest<T>(path, method, body, undefined, onModel);
   if (!result.ok) throw new Error(result.error.message);
   return result.value;
 }
-export async function webUpload<T>(path: string, file: File): Promise<T> {
+export async function webUpload<T>(path: string, file: File, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: headers('POST', true),
     body: file,
+    ...(signal ? { signal } : {}),
   });
   const result = await readResult<T>(response);
   if (!result.ok) throw new Error(result.error.message);
@@ -263,7 +269,7 @@ export const webApi: BochaApi = {
     setCredit: (input) => post('/customers/credit', input),
   },
   customerAccounts: {
-    register:input=>post('/customer-collections/list',input),
+    register: (input) => post('/customer-collections/list', input),
     detail: (id) => get('/customers/' + encodeURIComponent(id) + '/account'),
     collect: (input) => post('/customer-collections', input),
   },

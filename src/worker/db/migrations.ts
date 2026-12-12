@@ -1,4 +1,5 @@
 import entityExtensions from './migrations/065_entity_extensions.sql?raw';
+import quoteWorkspaces from './migrations/066_quote_workspaces.sql?raw';
 import documentLists from './migrations/064_document_lists.sql?raw';
 import productVat from './migrations/063_product_vat.sql?raw';
 import orderSources from './migrations/062_order_sources.sql?raw';
@@ -151,6 +152,11 @@ export const MIGRATIONS: Migration[] = [
   {version:63,sql:productVat},
   {version:64,sql:documentLists},
   { version: 65, sql: entityExtensions },
+  { version: 66, sql: quoteWorkspaces },
+  { version: 67, sql: `
+    ALTER TABLE supplier_quotations ADD COLUMN terms_json TEXT
+      CHECK(terms_json IS NULL OR json_valid(terms_json));
+  ` },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
 const rawChecksum = (sql: string) => createHash('sha256').update(sql).digest('hex');

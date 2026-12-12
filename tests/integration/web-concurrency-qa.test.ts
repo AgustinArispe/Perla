@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 import { createServer } from '../../src/server/app';
 import { ServerRuntime } from '../../src/server/runtime';
 import { WebWorkerClient } from '../../src/server/rpc';
+import {initialPlan} from '../../src/shared/exploration';
 import { AuthService } from '../../src/worker/auth/service';
 import type { Product } from '../../src/shared/catalog';
 
@@ -28,7 +29,7 @@ async function fixture(openingQuantity = 1) {
   const rpc = new WebWorkerClient(resolve('dist/api/worker.cjs'), options);
   await rpc.ready;
   const app = await createServer(
-    { origin: 'http://pos.test', production: false, trustProxy: false, logger: false },
+    { origin: 'http://pos.test', production: false, trustProxy: false, logger: false,databasePath:options.databasePath,explorationReaderPath:resolve('dist/api/explore-reader.cjs') },
     rpc,
   );
   const login = await app.inject({
@@ -348,7 +349,10 @@ function send<T = unknown>(
 
 it('20 vendedores simultáneos: permisos, reintentos, última unidad y arqueos por caja', async () => {
   const count = 20;
-  const f = await fixture(count + 1);
+  const explorationBench=process.env.PERLA_BENCH_EXPLORATION==='1';
+  const measure = explorationBench||process.env.PERLA_BENCH_QUOTE_MVP === '1';
+  const rounds = 12;
+  const f = await fixture(count + 1 + (measure ? count * rounds : 0));
   try {
     const address = await f.app.listen({ host: '127.0.0.1', port: 0 });
     const users = [];
@@ -384,6 +388,31 @@ it('20 vendedores simultáneos: permisos, reintentos, última unidad y arqueos p
     }
     expect(new Set(users.map((u) => u.headers.cookie)).size).toBe(count);
     const sale = () => ({ ...f.body(), payments: [{ method: 'CASH', amountCents: 1000 }] });
+    if (measure) {
+      const checkout: number[][] = [[], []];
+      const reports: number[] = [];
+      let peakRss = process.memoryUsage.rss();
+      const month = new Date().toISOString().slice(0, 7);
+      for (let round = 0; round < rounds; round++) {
+        const mode = [0, 1, 1, 0][round % 4]!;
+        const load = async () => {
+          if (mode) {
+            const start = performance.now();
+            if(explorationBench)await f.call('assistant/explore',{action:'run',plan:{...initialPlan({from:month+'-01',to:month+'-28'}),group:'category'},cursor:null});
+            else await f.call('dashboard/monthly?month=' + month, undefined, 'GET');
+            reports.push(performance.now() - start);
+          }
+        };
+        await Promise.all([load(), ...users.map(async user => {
+          const start = performance.now();
+          await user.call('sales', sale());
+          checkout[mode]!.push(performance.now() - start);
+          peakRss = Math.max(peakRss, process.memoryUsage.rss());
+        })]);
+      }
+      const p95 = (ms: number[]) => Math.round(ms.sort((a,b)=>a-b)[Math.ceil(ms.length*.95)-1]!);
+      console.info('PERLA_BENCH', {baseP95:p95(checkout[0]!),reportLoadP95:p95(checkout[1]!),reportP95:p95(reports),peakRssMiB:Math.round(peakRss / 1048576)});
+    }
     const inputs = users.map(sale);
     const start = performance.now();
     const sales = await Promise.all(
@@ -415,7 +444,7 @@ it('20 vendedores simultáneos: permisos, reintentos, última unidad y arqueos p
       users.map(async (u, i) => {
         const denied = await send(address, 'users', undefined, u.headers);
         expect(denied.status).toBe(403);
-        const cash = results[i]!.status === 200 ? 2000 : 1000;
+        const cash = (results[i]!.status === 200 ? 2000 : 1000) + (measure ? rounds * 1000 : 0);
         const close = await u.call('cash/close', {
           shiftId: u.shift.id,
           countedCashCents: cash,

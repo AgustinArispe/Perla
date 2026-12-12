@@ -1,9 +1,19 @@
+import { IrisEditor, useIrisSave } from '../iris/editor';
 import { StockOrigin, plannedSource, sourceKey, sourceLabel } from './StockOrigin';
 import type { StockPlan } from '../../../shared/order-sources';
 import { QuickFilters } from '../documents/QuickFilters';
 import { Icon } from '../../components/Icon';
 import './commercial-editor.css';
 import { AllocateDocument } from './AllocateDocument';
+import { QuoteAssistant } from './QuoteAssistant';
+import { DirectAssistant } from './DocumentAssistant';
+import { ReferenceLookup } from './ReferenceLookup';
+import type {
+  QuoteBody,
+  SavedQuote,
+  LoadedQuote,
+  PreparedQuote,
+} from '../../../shared/quote-workspace';
 import { activeCustomers } from '../../components/catalogPicker';
 import { activeCatalog } from '../../components/catalogPicker';
 import { DocumentLines } from '../documents/DocumentLines';
@@ -11,7 +21,7 @@ import { formatStock } from '../../../domain/inventory';
 import { NoteDetail } from '../delivery-notes/DeliveryNotesPage';
 import { DocumentHeader } from '../documents/DocumentHeader';
 import '../order-workflow.css';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EntityPicker } from '../../components/EntityPicker';
 import { errorMessage } from '../../api';
@@ -40,8 +50,8 @@ type Document = {
   validUntil: string | null;
 };
 type Page = { items: (Document & { totalCents: number })[]; nextCursor: string | null };
-type Line = { product: Product; quantity: string; price: string; presentation?: string };
-type Detail = {
+type Line = import('../../../shared/quote-workspace').EditorLine;
+export type Detail = {
   plan: StockPlan | null;
   document: Document;
   related: { id: string; code: 'COT' | 'PED' | 'ORC'; reference: string | null }[];
@@ -82,6 +92,7 @@ const statuses: Record<string, string> = {
 };
 
 export function CommercialOrdersPanel({
+  propose,
   quotationsEnabled,
   ordersEnabled,
   reservationsEnabled,
@@ -95,6 +106,7 @@ export function CommercialOrdersPanel({
   initialKind,
   onKindChange,
 }: {
+  propose?:((id:string)=>void)|undefined;
   quotationsEnabled: boolean;
   ordersEnabled: boolean;
   reservationsEnabled: boolean;
@@ -109,6 +121,7 @@ export function CommercialOrdersPanel({
   initialKind?: Kind;
   onKindChange?: (kind: Kind) => void;
 }) {
+  const iris = useContext(IrisEditor);
   const client = useQueryClient();
   const [kind, setKind] = useState<Kind>(initialKind ?? (quotationsEnabled ? 'QUOTE' : 'ORDER'));
   const [previousInitialKind, setPreviousInitialKind] = useState(initialKind);
@@ -158,7 +171,7 @@ export function CommercialOrdersPanel({
       : 'Nuevo pedido';
   const [dispatchId, setDispatchId] = useState<string | null>(null);
   const [noteId, setNoteId] = useState<string | null>(null);
-  const [editor, setEditor] = useState('');
+  const [editor, setEditor] = useState<string>(iris ? code : '');
   const editing = editor === code;
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -210,13 +223,134 @@ export function CommercialOrdersPanel({
   const conversionKeys = useRef(new Map<string, string>());
   const path = kind === 'QUOTE' ? '/commercial-quotes' : '/commercial-orders';
   const enabled = kind === 'QUOTE' ? quotationsEnabled : ordersEnabled;
+  const [privateDraft, setPrivateDraft] = useState<SavedQuote | null>(null);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftNotice, setDraftNotice] = useState('');
+  const [source, setSource] = useState<QuoteBody['source']>(null);
+  const drafts = useQuery({
+    queryKey: ['private-quote-list'],
+    enabled: !iris && kind === 'QUOTE' && enabled,
+    queryFn: () => webValue<SavedQuote[]>('/quote-workspaces', 'POST', { action: 'list' }),
+    staleTime: 0,
+  });
+  function snapshot(): QuoteBody {
+    return {
+      customerId: customer?.id ?? null,
+      conditions,
+      validUntil,
+      source,
+      lines: lines.map((l) => ({
+        lineId: l.lineId,
+        productId: l.product.id,
+        catalogPrice: l.product.priceCents,
+        unit: l.product.saleUnit,
+        quantity: l.quantity,
+        price: l.price,
+        presentation: l.presentation ?? '',
+      })),
+    };
+  }
+  async function preparePrivate(action: 'load' | 'copy' | 'version', id: string) {
+    if (
+      (lines.length || customer || conditions || validUntil) &&
+      !window.confirm('¿Reemplazar los campos actuales del editor?')
+    )
+      return;
+    setBusy(true);
+    setError('');
+    try {
+      const saved =
+        action === 'load'
+          ? await webValue<LoadedQuote>('/quote-workspaces', 'POST', { action, id })
+          : null;
+      const prepared =
+        saved?.draft ??
+        (await webValue<PreparedQuote>('/quote-workspaces', 'POST', {
+          action: 'fromDocument',
+          id,
+          version: action === 'version',
+        }));
+      setPrivateDraft(saved);
+      setDraftTitle(saved?.title ?? '');
+      setSource(prepared.source);
+      key.current.QUOTE = saved?.id ?? crypto.randomUUID();
+      setCustomers((current) => ({ ...current, QUOTE: prepared.customer }));
+      setDraftLines((current) => ({ ...current, QUOTE: prepared.lines }));
+      setConditions(prepared.conditions);
+      setValidUntil(prepared.validUntil);
+      setDraftNotice(
+        prepared.warnings.join(' ') ||
+          (saved
+            ? 'Borrador retomado.'
+            : action === 'version'
+              ? 'Preparando nueva versión.'
+              : 'Preparando copia.'),
+      );
+      setEditor('COT');
+      setSelected(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function savePrivate() {
+    setBusy(true);
+    setError('');
+    try {
+      const saved = await webValue<SavedQuote>('/quote-workspaces', 'POST', {
+        action: 'save',
+        id: key.current.QUOTE,
+        revision: privateDraft?.revision ?? 0,
+        title: draftTitle.trim() || customer?.name || 'Cotización en preparación',
+        body: snapshot(),
+      });
+      setPrivateDraft(saved);
+      setDraftTitle(saved.title);
+      setDraftNotice('Borrador privado guardado.');
+      await drafts.refetch();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  function resetQuote() {
+    setPrivateDraft(null);
+    setDraftTitle('');
+    setSource(null);
+    setDraftNotice('');
+    setCustomers((current) => ({ ...current, QUOTE: null }));
+    setDraftLines((current) => ({ ...current, QUOTE: [] }));
+    setConditions('');
+    setValidUntil('');
+    key.current.QUOTE = crypto.randomUUID();
+  }
+  async function discardPrivate(saved: SavedQuote) {
+    if (!window.confirm('¿Descartar el borrador privado «' + saved.title + '»?')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await webValue('/quote-workspaces', 'POST', {
+        action: 'discard',
+        id: saved.id,
+        revision: saved.revision,
+      });
+      if (privateDraft?.id === saved.id) resetQuote();
+      await drafts.refetch();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   const list = useQuery({
     queryKey: ['commercial-documents', kind, customerOrder, search, status, cursor],
     queryFn: () =>
       webValue<Page>(
         `${path}?${new URLSearchParams({ search, ...(status ? { status } : {}), ...(cursor ? { cursor } : {}), ...(customerOrder ? { referenced: '1' } : {}) })}`,
       ),
-    enabled,
+    enabled: enabled && (!iris || !editing && !selected),
     retry: false,
   });
   const detail = useQuery({
@@ -225,10 +359,13 @@ export function CommercialOrdersPanel({
     enabled: enabled && selected !== null,
     retry: false,
   });
-  async function create() {
+  async function create(fromChat = false) {
+    if (busy) throw Error('Se está guardando el documento.');
     try {
-      if (customerOrder && (!customer || !reference.trim()))
-        throw new Error('Indicá el cliente y el número de su orden.');
+      if (customerOrder && !reference.trim())
+        throw new Error('Indicá el número de OC del cliente para guardar la orden.');
+      if (customerOrder && !customer)
+        throw new Error('Elegí el cliente para guardar la orden.');
       if (!lines.length) throw new Error('Agregá al menos un producto.');
       if (kind === 'QUOTE' && !validUntil) throw new Error('Indicá la vigencia del presupuesto.');
       const items = lines.map(({ product, quantity, price, presentation }) => ({
@@ -239,29 +376,49 @@ export function CommercialOrdersPanel({
       }));
       setBusy(true);
       setError('');
-      const created = await webValue<{ id: string }>(path, 'POST', {
-        ...(customerOrder ? { customerReference: reference.trim() } : {}),
-        operationKey: key.current[kind],
-        customerId: customer?.id ?? null,
-        lines: items,
-        ...(kind === 'QUOTE' ? { validUntil, conditions } : {}),
-      });
+      const created =
+        kind === 'QUOTE' && !customerOrder
+          ? await webValue<{ id: string }>('/quote-workspaces', 'POST', {
+              action: 'confirm',
+              id: key.current.QUOTE,
+              operationKey: key.current.QUOTE,
+              revision: privateDraft?.revision ?? 0,
+              body: snapshot(),
+            })
+          : await webValue<{ id: string }>(path, 'POST', {
+              ...(customerOrder ? { customerReference: reference.trim() } : {}),
+              operationKey: key.current[kind],
+              customerId: customer?.id ?? null,
+              lines: items,
+              ...(kind === 'QUOTE' ? { validUntil, conditions } : {}),
+            });
       key.current[kind] = crypto.randomUUID();
       setSearch('');
       setEditor('');
       setSelected(created.id);
       if (customerOrder) setReference('');
-      if (kind === 'QUOTE') setConditions('');
+      if (kind === 'QUOTE') {
+        resetQuote();
+        if (!iris) await drafts.refetch();
+      }
       setConvertedOrder(null);
       setLines([]);
       setCursor(null);
+      const message = code + (code === 'PED' ? ' guardado · ' : ' guardada · ') + created.id.slice(0, 8).toUpperCase();
+      if (!fromChat) iris?.saved(message, created.id);
       await client.invalidateQueries({ queryKey: ['commercial-documents'] });
+      return { id: created.id, message };
     } catch (failure) {
+      if (fromChat) throw failure;
       setError(errorMessage(failure));
     } finally {
       setBusy(false);
     }
   }
+  useIrisSave(async () => {
+    if (!editing || !enabled) throw Error('El editor no está listo para guardar.');
+    return (await create(true))!;
+  }, editing && enabled);
   const plan = detail.data?.plan;
   const mixedOrigins =
     plan && new Set(detail.data!.lines.map((l) => sourceKey(plannedSource(plan, l.id)))).size > 1;
@@ -334,9 +491,13 @@ export function CommercialOrdersPanel({
   }
   if (!quotationsEnabled && !ordersEnabled) return null;
   return (
-    <section className="doc-register order-workflow-commercial" aria-label="Presupuestos y pedidos">
+    <section
+      className="doc-register order-workflow-commercial"
+      aria-label="Presupuestos y pedidos"
+      inert={busy}
+    >
       <DocumentHeader code={code} title={title} area="Ventas a clientes">
-        {selected ? (
+        {iris && editing ? null : selected ? (
           <button
             className="button secondary"
             onClick={() => {
@@ -360,8 +521,41 @@ export function CommercialOrdersPanel({
           </button>
         )}
       </DocumentHeader>
+      {!iris && code === 'COT' && !selected && (
+        <ReferenceLookup onCopy={(id) => void preparePrivate('copy', id)} />
+      )}
+      {!iris && code === 'COT' && !selected && (
+        <details className="perla-assistant">
+          <summary>Mis borradores privados</summary>
+          {drafts.isError ? (
+            <p role="alert">No se pudo leer la lista de borradores.</p>
+          ) : drafts.data?.length ? (
+            drafts.data.map((d) => (
+              <p key={d.id}>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => void preparePrivate('load', d.id)}
+                >
+                  Retomar {d.title}
+                </button>{' '}
+                · {new Date(d.updated).toLocaleString('es-AR')}
+                <button
+                  type="button"
+                  className="button secondary small"
+                  onClick={() => void discardPrivate(d)}
+                >
+                  Descartar borrador
+                </button>
+              </p>
+            ))
+          ) : (
+            <p>{drafts.isLoading ? 'Cargando…' : 'Todavía no guardaste borradores.'}</p>
+          )}
+        </details>
+      )}
       {noteId && <NoteDetail id={noteId} onClose={() => setNoteId(null)} />}
-      {error && <p role="alert">{error}</p>}
+      {error && !editing && <p role="alert">{error}</p>}
       {convertedOrder && kind === 'QUOTE' && (
         <p role="status">
           Pedido creado.{' '}
@@ -395,6 +589,49 @@ export function CommercialOrdersPanel({
             </h3>
             <span>Borrador</span>
           </header>
+          {kind === 'QUOTE' && !customerOrder && (
+            <div>
+              <label>
+                Nombre del borrador privado
+                <input
+                  value={draftTitle}
+                  maxLength={100}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                />
+              </label>
+              <button className="button secondary" onClick={() => void savePrivate()}>
+                Guardar borrador privado
+              </button>
+              <button
+                className="button secondary"
+                onClick={() => {
+                  if (window.confirm('¿Dejar el editor actual y comenzar otra cotización?'))
+                    resetQuote();
+                }}
+              >
+                Comenzar otro
+              </button>
+              {draftNotice && <p role="status">{draftNotice}</p>}
+            </div>
+          )}
+          {kind === 'QUOTE' && !customerOrder && (
+            <QuoteAssistant
+              draft={{ customer, lines, validUntil, conditions }}
+              apply={(next) => {
+                setCustomers((current) => ({ ...current, QUOTE: next.customer }));
+                setLines(next.lines);
+                setValidUntil(next.validUntil);
+                setConditions(next.conditions);
+              }}
+            />
+          )}
+          {code !== 'COT' && <DirectAssistant key={code} flow={code} lines={lines} customer={customer}
+            reference={customerOrder ? reference : ''} apply={(next,party,ref)=>{
+              if(typeof party==='string') return;
+              setLines(next);
+              if(customerOrder){setReferenceCustomer(party);setReference(ref);}
+              else setCustomers(current=>({...current,ORDER:party}));
+            }}/>}
           <div className="commercial-fields">
             {customerOrder && (
               <label>
@@ -452,7 +689,12 @@ export function CommercialOrdersPanel({
                   if (product)
                     setLines((current) => [
                       ...current,
-                      { product, quantity: '1', price: moneyInput(product.priceCents) },
+                      {
+                        lineId: crypto.randomUUID(),
+                        product,
+                        quantity: '1',
+                        price: moneyInput(product.priceCents),
+                      },
                     ]);
                 }}
                 queryKey="commercial-product"
@@ -484,7 +726,7 @@ export function CommercialOrdersPanel({
                       );
                     const unit = line.product.saleUnit === 'KG' ? 'kg' : 'u.';
                     return (
-                      <tr key={line.product.id + '-' + index}>
+                      <tr key={line.lineId}>
                         <td>
                           <strong>{line.product.name}</strong>
                           <small>
@@ -548,6 +790,7 @@ export function CommercialOrdersPanel({
                   : formatMoney(totals.reduce<number>((sum, n) => sum + (n ?? 0), 0))}
               </strong>
             </div>
+            {error && <p className="alert error" role="alert">{error}</p>}
             <button
               type="button"
               className="button primary"
@@ -672,12 +915,14 @@ export function CommercialOrdersPanel({
         </>
       )}
       {selected && (
+        <IrisEditor.Provider value={null}>
         <section
           ref={detailRef}
           tabIndex={-1}
           className="order-workflow-detail"
           aria-label="Detalle del documento"
         >
+          {propose&&detail.data&&<button className="button secondary internal-proposal" onClick={()=>propose(selected)}>Evaluar compra y margen del saldo</button>}
           <div className="document-meta">
             <div>
               <small>Documento</small>
@@ -726,7 +971,7 @@ export function CommercialOrdersPanel({
                         Crear remito
                       </button>
                       {dispatchId === selected && (
-                        <DispatchOrder
+                        <DispatchOrder key={selected + detail.data.document.revision}
                           plan={detail.data.plan!}
                           orderId={selected}
                           revision={detail.data.document.revision}
@@ -858,7 +1103,7 @@ export function CommercialOrdersPanel({
                     ['CONFIRMED', 'PARTIAL'].includes(detail.data.document.status) && (
                       <OrderLineActions
                         source={detail.data.plan?.sources.find((s) => s.lineId === line.id)}
-                        pending={pending}
+                        pending={Math.max(0,pending-line.reservedBase)}
                         revision={detail.data.document.revision}
                         line={line}
                         lotsEnabled={lotsEnabled}
@@ -909,7 +1154,7 @@ export function CommercialOrdersPanel({
           )}
           {allocating && detail.data && (
             <AllocateDocument
-              key={selected}
+              key={selected + detail.data.document.revision}
               quote={kind === 'QUOTE'}
               id={selected}
               revision={detail.data.document.revision}
@@ -924,6 +1169,22 @@ export function CommercialOrdersPanel({
             />
           )}
           <div className="document-options">
+            {code === 'COT' && detail.data && (
+              <>
+                <button
+                  className="button secondary"
+                  onClick={() => void preparePrivate('copy', detail.data!.document.id)}
+                >
+                  Preparar copia
+                </button>
+                <button
+                  className="button secondary"
+                  onClick={() => void preparePrivate('version', detail.data!.document.id)}
+                >
+                  Preparar nueva versión
+                </button>
+              </>
+            )}
             {ordersEnabled &&
               detail.data &&
               detail.data.document.status === 'ACCEPTED' &&
@@ -1024,6 +1285,7 @@ export function CommercialOrdersPanel({
               )}
           </div>
         </section>
+        </IrisEditor.Provider>
       )}
       {!editing && !selected && cursor && (
         <button type="button" onClick={() => setCursor(null)}>

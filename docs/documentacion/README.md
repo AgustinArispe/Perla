@@ -13,6 +13,7 @@ Edición del 6 de diciembre de 2026. [Abrir el manual navegable](DOCUMENTACION-C
 | Comprar a proveedores, recibir o controlar inventario | [Compras y stock](00-c-compras-stock.md) |
 | Comparar locales, registrar un gasto o interpretar resultados | [Gestión y gerencia](00-d-gerencia.md) |
 | Desplegar, recuperar datos o investigar un incidente | [Administración técnica y soporte](00-e-soporte.md) |
+| Guardar y retomar una cotización, preparar ORC, pedidos y remitos, consultar métricas o configurar el piloto | [Asistente de Perla Web](asistente-piloto.md) |
 
 ## Referencias del código actual
 

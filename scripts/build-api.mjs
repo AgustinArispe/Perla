@@ -5,6 +5,8 @@ await build({
   entryPoints: [
     'src/server/index.ts',
     'src/server/worker.ts',
+    'src/server/explore-reader.ts',
+    'src/server/offer-file-worker.ts',
     'src/server/cli.ts',
     'src/server/product-export-worker.ts',
     'src/server/opening-preview-worker.ts',

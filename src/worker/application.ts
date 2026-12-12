@@ -1,3 +1,5 @@
+import {readRecipe,recipeAccess} from './reports/assistant-recipes';
+import {reportQuery} from '../shared/report-recipes';
 import {setSources} from './commercial-orders/sources';
 import { captureAuditState, recordMutationAudit } from './control/commercial';
 import { ExpenseService } from './expenses/service';
@@ -14,9 +16,14 @@ import { CommercialDeliveryService } from './commercial-orders/delivery';
 import { ExpensePostSchema, ExpenseReverseSchema, ExpensePaySchema } from '../shared/expenses';
 import { ControlService } from './control/service';
 import { BusinessUnitService } from './business-units/service';
+import { PRIMARY_UNIT_ID } from '../shared/business-units';
+import { PrivateQuotes } from './commercial-orders/private-quotes';
+import {lookupReferences} from './commercial-orders/reference-lookup';
 import { LocationInventorySchema } from '../shared/locations';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
+import { DocumentFlow,directFlow,movementFlow } from '../shared/document-assistant';
+import { deliveryNoteFeatures } from '../shared/delivery-notes';
 import { AuthService } from './auth/service';
 import { recordAudit } from './auth/audit';
 import { CatalogRepository } from './products/repository';
@@ -304,6 +311,62 @@ export class Application {
     token: string | null,
     trustedTerminalId?: string,
   ): unknown {
+    if (operation === 'internal.reportRecipes') {
+      const user = this.auth.authorize(token, 'dashboard.monthly');
+      this.features.assertOperation('dashboard.monthly', user.role);
+      const flags = this.features.status().enabled;
+      if (payload === null) return recipeAccess(user, (k) => flags[k]);
+      const query = reportQuery.parse(payload);
+      return this.db.transaction(() => readRecipe(this.db, user, (k) => flags[k], query))();
+    }
+    if (operation === 'internal.documentAssistant') {
+      const flow=DocumentFlow.parse(payload);
+      const op=flow==='CAJA'?'preparedOrders.create':flow==='PED_RESERVA'?'commercialOrders.reserve':flow==='PED_REM'?'commercialOrders.deliver':
+        movementFlow(flow)?'deliveryNotes.create':directFlow(flow)?'commercialOrders.create':'commercialOrders.convert';
+      const actor=this.auth.authorize(token,op);
+      this.features.assertOperation(op,actor.role);
+      if(flow==='COT_ORC') this.features.assertOperation('commercialQuotes.accept',actor.role);
+      if(flow==='CAJA') new PreparedOrderService(this.db,body=>this.sales.quote(body)).authorize(actor,true);
+      const feature=flow==='CAJA'?'PREPARED_ORDERS':flow==='PED_REM'?'DELIVERY_NOTES_SALES':
+        flow==='SALE'||flow==='PURCHASE'||flow==='TRANSFER'?deliveryNoteFeatures[flow]:null;
+      if(feature && !this.features.isEnabled(feature)) throw new DomainError('FORBIDDEN','El circuito está desactivado.');
+      return actor.id;
+    }
+    if (operation === 'internal.exploreScope') {
+      const actor = this.auth.authorize(token, 'dashboard.monthly');
+      const status = this.features.status();
+      const enabled = new Set(
+        status.features
+          .filter((f) => f.enabled && f.entitled !== false && f.available !== false)
+          .map((f) => f.key),
+      );
+      if (!enabled.has('MONTHLY_DASHBOARD'))
+        throw new DomainError('FORBIDDEN', 'Resultados está desactivado.');
+      const restricted = !['OWNER', 'ADMIN'].includes(actor.role);
+      const currentUnit=enabled.has('BUSINESS_UNITS')?(actor.businessUnitId??PRIMARY_UNIT_ID):PRIMARY_UNIT_ID;
+      return {
+        id: actor.id,
+        revision: actor.revision,
+        features: status.revision,
+        unit:restricted?currentUnit:null,
+        locations: restricted ? (actor.locationIds ?? []) : [],
+        margin: enabled.has('COSTS_MARGIN'),
+        byLocation: enabled.has('LOCATIONS_TRANSFERS'),
+      };
+    }
+    if (
+      operation === 'internal.quoteAssistant' ||
+      operation === 'internal.quoteWorkspace' ||
+      operation === 'internal.referenceLookup'
+    ) {
+      const actor = this.auth.authorize(token, 'commercialQuotes.create');
+      this.features.assertOperation('commercialQuotes.create', actor.role);
+      if (!['OWNER', 'ADMIN', 'SUPERVISOR'].includes(actor.role) || !this.features.isEnabled('QUOTATIONS'))
+        throw new DomainError('FORBIDDEN', 'Cotizaciones no está habilitado para este perfil.');
+      if (operation === 'internal.referenceLookup')
+        return lookupReferences(payload, this.db, actor, this.features.status());
+      return operation === 'internal.quoteAssistant' ? actor.id : new PrivateQuotes(this.db,this.catalog,this.customers).run(payload,actor);
+    }
     if (operation === 'internal.authorize') {
       const input = z.strictObject({ operation: z.string() }).parse(payload);
       if (!Object.hasOwn(RequestSchemas, input.operation))

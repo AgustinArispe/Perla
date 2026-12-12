@@ -27,13 +27,18 @@ const dayFormat = new Intl.DateTimeFormat('es-AR', {
 function dayLabel(value: string) {
   return dayFormat.format(new Date(`${value}T12:00:00Z`));
 }
+import { MetricAssistant } from './MetricAssistant';
+import { ExplorePanel } from './ExplorePanel';
 export function DashboardPage({
+  propose,onBuy,
   onOpenStock,
   onOpenDay,
   profitabilityEnabled = false,
   locationsEnabled = false,
   expensesEnabled = false,
 }: {
+  propose?:((ids:string[])=>void)|undefined;
+  onBuy?:((items:import('../../../shared/report-recipes').ShoppingItem[])=>void)|undefined;
   onOpenStock?: () => void;
   onOpenDay?: (date: string) => void;
   profitabilityEnabled?: boolean;
@@ -172,6 +177,8 @@ export function DashboardPage({
       {report.isPending && month && <PerlaLoading label="Consultando el mes…" />}
       {data && (
         <>
+          <MetricAssistant onBuy={onBuy} data={data} profit={profitabilityEnabled} currentMonth={currentMonth} selectMonth={selectMonth} />
+          <ExplorePanel propose={propose} key={month} period={{from:data.period.from,to:data.period.to}} />
           <div
             className={`dashboard-metrics results-metrics${profitabilityEnabled ? ' with-margin' : ''}`}
           >
@@ -420,6 +427,7 @@ export function DashboardPage({
           </details>
           {onOpenStock && (
             <aside className="dashboard-inventory-link">
+              {propose&&data.lowStock.length>0&&<button className="button secondary" onClick={()=>propose(data.lowStock.slice(0,200).map(r=>r.productId))}>Revisar mínimos actuales de {Math.min(200,data.lowStock.length)} de {data.lowStock.length} productos para reponer</button>}
               <button className="button ghost" onClick={onOpenStock}>
                 Ver inventario actual{locationsEnabled ? ' y ubicaciones' : ''}
               </button>

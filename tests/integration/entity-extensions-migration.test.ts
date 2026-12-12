@@ -37,8 +37,9 @@ test('v65 conserva las cinco relaciones, los recibos numerados y el saldo reserv
     db.exec('UPDATE collection_numbers SET number=57');
     const source = db.prepare('SELECT unit_id,location_id,route FROM order_sources').get();
     const terminal = db.prepare('SELECT * FROM terminal_locations').get();
-    migrate(db);
-    migrate(db);
+    const throughV65 = MIGRATIONS.filter(migration => migration.version <= 65);
+    migrate(db, throughV65);
+    migrate(db, throughV65);
     expect(
       db
         .prepare(

@@ -154,6 +154,34 @@ function fixture(path = ':memory:') {
 }
 
 describe('remitos modulares', () => {
+  it('resuelve por lote REM, REE y traslados con el número exacto y la familia habilitada', () => {
+    const f = fixture();
+    f.flags({ QUOTATIONS: true, CUSTOMERS: true, DELIVERY_NOTES_SALES: true });
+    const sale = f.sale(),
+      purchase = f.purchase(),
+      transfer = f.transfer();
+    f.flags({ DELIVERY_NOTES_PURCHASES: true, DELIVERY_NOTES_INTERNAL: true });
+    const notes = [
+      ['REM', 'SALE', sale.id],
+      ['REE', 'PURCHASE', purchase.id],
+      ['TRASLADO', 'TRANSFER', transfer.id],
+    ] as const;
+    const expected = notes.map(([, kind, id]) =>
+      f.call<DeliveryNote>('deliveryNotes.create', f.input(kind, id)),
+    );
+    const terms = notes.map(([kind], i) => ({
+      kind,
+      query: String(expected[i]!.number).padStart(4, '0'),
+    }));
+    const find = () =>
+      f.call<import('../../src/shared/reference-lookup').ReferenceGroup[]>(
+        'internal.referenceLookup',
+        { terms },
+      );
+    expect(find().map((g) => g.matches.map((m) => m.id))).toEqual(expected.map((n) => [n.id]));
+    f.flags({ DELIVERY_NOTES_INTERNAL: false });
+    expect(find()[2]).toMatchObject({ matches: [], restricted: true, more: false });
+  });
   it('instala el esquema actual con remitos apagados, sin alterar el catálogo', () => {
     const f = fixture();
     expect(f.features.status().enabled).toMatchObject({

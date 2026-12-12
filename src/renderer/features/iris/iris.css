@@ -1,0 +1,397 @@
+[data-module='Iris'] .page-content {
+  padding: 5px 20px 18px;
+  overflow: hidden;
+}
+[data-module='Iris'] .page-content > div:has(> .iris-space) {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+}
+.iris-space {
+  --iris-ink: #173b43;
+  --iris-line: #d9e0dd;
+  --iris-soft: #637878;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(322px, 1fr);
+  gap: 16px;
+  width: 100%;
+  height: calc(100dvh - 80px);
+  max-height: 100%;
+  min-height: 0;
+  color: var(--iris-ink);
+}
+.iris-board,
+.iris-chat {
+  border: 1px solid var(--iris-line);
+  border-radius: 20px;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.iris-board {
+  background:
+    radial-gradient(circle, #d4dcd7 1px, transparent 1.1px) 0 0 / 21px 21px,
+    #fafbf8;
+  box-shadow: inset 0 2px 9px #2b453807;
+}
+.iris-scroll,
+.iris-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #becdc8 transparent;
+}
+.iris-scroll {
+  padding: clamp(12px, 1.45vw, 26px);
+}
+.iris-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 0;
+}
+.iris-chat {
+  background: #fff;
+  box-shadow: 0 5px 20px #193a4407;
+}
+.iris-chat > header,
+.iris-compose > div,
+.iris-point > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.iris-chat > header {
+  padding: 18px 20px;
+  border-bottom: 1px solid #e7ebe8;
+}
+.iris-chat h1 {
+  font-size: 22px;
+  line-height: 1.2;
+  margin: 0;
+  letter-spacing: -0.6px;
+  color: var(--iris-ink);
+}
+.iris-chat button,
+.iris-actions button,
+.iris-mobile button {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.16s ease;
+}
+.iris-chat button:disabled,
+.iris-actions button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+.iris-chat header button,
+.iris-actions button {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 9px;
+}
+.iris-actions button {
+  margin: 0;
+  background: white;
+  border: 1px solid var(--iris-line);
+}
+.iris-chat header button:hover,
+.iris-actions button:hover,
+.iris-start button:hover {
+  background: #eff5f2;
+}
+.iris-mark {
+  width: 34px;
+  aspect-ratio: 1;
+  flex: none;
+  display: inline-block;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0 18%, #16484b 20% 33%, transparent 36%),
+    repeating-conic-gradient(from 20deg, #ffffff36 0 2deg, transparent 3deg 10deg),
+    conic-gradient(from 120deg, #417b81, #a4cdba, #e4bd78, #76b49e, #24626e, #417b81);
+  box-shadow: inset 0 0 0 1px #173b431f;
+}
+.iris-log {
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.iris-start {
+  margin-block: auto;
+  padding-bottom: 18px;
+}
+.iris-start h2 {
+  font-size: clamp(21px, 1.7vw, 28px);
+  letter-spacing: -0.7px;
+  margin: 0 0 22px;
+  color: var(--iris-ink);
+}
+.iris-start button {
+  width: 100%;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 2px;
+  text-align: left;
+  font-size: 14px;
+  border-top: 1px solid #e7ebe8;
+  line-height: 1.4;
+}
+.iris-start button .coolicon {
+  flex: none;
+  color: #7a938f;
+}
+.iris-user,
+.iris-reply {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+.iris-user {
+  align-self: flex-end;
+  border-radius: 17px 17px 4px 17px;
+  background: #eaf2ee;
+  max-width: 90%;
+  padding: 11px 15px;
+}
+.iris-log p {
+  margin: 0;
+  color: inherit;
+}
+.iris-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.iris-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.iris-chat .iris-choices button {
+  border: 1px solid #adc6bd;
+  border-radius: 9px;
+  padding: 6px 10px;
+  text-align: left;
+  background: #edf5f1;
+  color: var(--iris-ink);
+}
+.iris-chat .iris-choices button:hover:enabled {
+  background: #dcece5;
+}
+.iris-reply .iris-mark {
+  width: 24px;
+}
+.iris-compose {
+  margin: 0 15px;
+  padding: 12px;
+  border: 1px solid #c5d1ce;
+  border-radius: 17px;
+  box-shadow: 0 2px 6px #193a4407;
+}
+.iris-compose:focus-within {
+  border-color: #43857f;
+  box-shadow: 0 0 0 3px #43857f16;
+}
+.app-shell[data-module='Iris'] .iris-chat .iris-compose textarea,
+.app-shell[data-module='Iris'] .iris-chat .iris-compose textarea:focus {
+  width: 100%;
+  min-height: 56px;
+  resize: none;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  padding: 2px 3px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  color: inherit;
+  background: transparent;
+}
+.iris-compose > div {
+  justify-content: space-between;
+}
+.iris-compose small,
+.iris-privacy {
+  font-size: 11px;
+  color: var(--iris-soft);
+}
+.iris-privacy {
+  text-align: center;
+  padding: 10px 8px 13px;
+}
+.iris-compose button {
+  background: var(--iris-ink);
+  color: white;
+  padding: 7px;
+  border-radius: 50%;
+}
+.iris-compose button:hover:enabled {
+  background: #26675e;
+}
+.iris-compose button .coolicon {
+  transform: rotate(-90deg);
+}
+.iris-paper {
+  padding: clamp(14px, 2vw, 30px);
+  border: 1px solid var(--iris-line);
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px #173b4309;
+  overflow: auto;
+}
+.iris-work:not([hidden]),
+.iris-paper,
+.iris-work tbody tr {
+  animation: iris-reveal 0.32s ease-out both;
+}
+.iris-work[hidden] {
+  display: none;
+}
+.iris-work .doc-register {
+  min-width: 0;
+}
+.iris-work .commercial-editor > div:not(.commercial-fields) {
+  padding: 12px 24px;
+}
+.iris-paper h2,
+.iris-paper h3 {
+  font-size: 21px;
+  color: var(--iris-ink);
+  letter-spacing: -0.4px;
+  margin: 0 0 10px;
+}
+.iris-paper p,
+.iris-paper small {
+  color: var(--iris-soft);
+  line-height: 1.5;
+}
+.iris-switch {
+  float: right;
+  margin: 0 0 10px 14px;
+}
+.iris-paper .exploration {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  overflow-wrap: normal;
+}
+.iris-paper .exploration table,
+.iris-table table {
+  width: 100%;
+  max-width: none;
+  border-collapse: collapse;
+}
+.iris-table {
+  overflow: auto;
+}
+.iris-table :is(th, td) {
+  text-align: left;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--iris-line);
+  font-variant-numeric: tabular-nums;
+}
+.iris-chart {
+  margin: 0;
+}
+.iris-chart figcaption {
+  margin-bottom: 28px;
+}
+.iris-point {
+  margin: 18px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.iris-point > div:first-child {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.iris-track {
+  margin-top: 6px;
+  background: #f0f4f1;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.iris-track i {
+  display: block;
+  height: 12px;
+  background: #327f74;
+  border-radius: 3px;
+  transform-origin: left;
+  animation: iris-grow 0.56s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.iris-track .negative {
+  background: #b45248;
+}
+.iris-track .previous {
+  background: #bb8e45;
+}
+.iris-mobile {
+  display: none;
+}
+@keyframes iris-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes iris-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (max-width: 850px) {
+  [data-module='Iris'] .page-content {
+    padding: 4px 10px 10px;
+  }
+  .iris-space {
+    height: calc(100dvh - 84px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .iris-mobile {
+    display: flex;
+    gap: 6px;
+  }
+  .iris-mobile button {
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  .iris-mobile button[aria-pressed='true'] {
+    color: white;
+    background: var(--iris-ink);
+  }
+  .iris-space:not(.iris-view-board) .iris-board,
+  .iris-view-board .iris-chat {
+    display: none;
+  }
+  .iris-scroll {
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iris-space * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

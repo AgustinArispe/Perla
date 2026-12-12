@@ -1,3 +1,4 @@
+import {resolveDemand} from '../../src/worker/purchases/proposal';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
@@ -55,6 +56,151 @@ function fixture() {
 }
 
 describe('reposición y pedidos', () => {
+  test('demanda pendiente, reservas propias y ajenas, mínimos y permisos de margen', () => {
+    const f = fixture();
+    try {
+      const productId = f.product.id,
+        db = f.db;
+      const resolve = (id: string, cost = true) =>
+        resolveDemand(
+          db,
+          { kind: 'document', id },
+          f.locationId,
+          '2026-12-11',
+          (k) => k !== 'COSTS_MARGIN' || cost,
+        ).rows[0];
+      function doc(kind: string, orc: number, n: number, parent: string | null = null) {
+        const id = randomUUID(),
+          line = randomUUID();
+        db.prepare(
+          "INSERT INTO commercial_documents(id,kind,is_orc,status,operation_key,payload_hash,created_at_utc,actor_id) VALUES(?,?,?,'DRAFT',?,'h','2026-12-01',?)",
+        ).run(id, kind, orc, id, f.owner.id);
+        db.prepare(
+          "INSERT INTO commercial_lines(id,document_id,position,product_id,product_name,unit,quantity_base,unit_price_cents,origin_line_id) VALUES(?,?,1,?,'P','UNIT',?,200,?)",
+        ).run(line, id, productId, n, parent);
+        return { id, line };
+      }
+      const cot = doc('QUOTE', 0, 12),
+        orc = doc('ORDER', 1, 9, cot.line),
+        ped = doc('ORDER', 0, 7, orc.line),
+        other = doc('ORDER', 0, 3);
+      for (const line of [ped.line, other.line])
+        db.prepare('INSERT INTO stock_reservations VALUES(?,?,?,NULL,1)').run(
+          randomUUID(),
+          line,
+          f.locationId,
+        );
+      expect(resolve(cot.id)).toMatchObject({ requested: 3, usable: 1, quantity: 2 });
+      expect(resolve(orc.id)).toMatchObject({ requested: 2, quantity: 1 });
+      expect(resolve(ped.id)).toMatchObject({
+        requested: 7,
+        own: 1,
+        reserved: 1,
+        usable: 2,
+        quantity: 5,
+        sale: 200,
+      });
+      expect(resolve(ped.id, false)?.sale).toBeNull();
+      expect(
+        resolveDemand(
+          db,
+          { kind: 'minimum', ids: [productId] },
+          f.locationId,
+          '2026-12-11',
+          () => true,
+        ).rows[0],
+      ).toMatchObject({ requested: 20, quantity: 19 });
+    } finally {
+      f.db.close();
+    }
+  });
+  test('revisa y guarda por proveedor sin duplicar ni confirmar y rechaza datos obsoletos', () => {
+    const f = fixture();
+    try {
+      const { locationId, product } = f,
+        productId = product.id;
+      const quote = f.call('create', {
+        locationId,
+        supplierId: f.supplier.id,
+        quoteReference: 'Q',
+        operationKey: randomUUID(),
+        lines: [
+          {
+            productId,
+            quantityBase: 5,
+            estimatedCostCents: 80,
+            expectedProductRevision: product.revision,
+          },
+        ],
+      }) as ReplenishmentOrder;
+      const input = {
+        locationId,
+        orders: [{ id: quote.id, revision: quote.revision }],
+        source: { kind: 'list', lines: [{ productId, quantity: 9 }] },
+        pins: {},
+        limit: 1,
+        deadline: '',
+        split: false,
+      };
+      const run = (v: unknown) =>
+        f.call('purchaseProposal', v) as import('../../src/worker/purchases/proposal').Proposal;
+      expect(run({ ...input, orders: [] })).toMatchObject({
+        groups: [],
+        missing: [{ quantity: 6 }],
+      });
+      const exact = { ...input, source: { kind: 'list', lines: [{ productId, quantity: 8 }] } };
+      expect(
+        f.call('approveSupplier', { input: exact, token: run(exact).token, offerId: quote.id }),
+      ).toMatchObject({ id: quote.id, status: 'DRAFT' });
+      const plan = run(input);
+      expect(plan.groups).toMatchObject([{ total: 480, reuse: false, parts: [{ bought: 6 }] }]);
+      const approval = { input, token: plan.token, offerId: quote.id };
+      const draft = f.call('approveSupplier', approval) as ReplenishmentOrder;
+      expect(draft).toMatchObject({
+        status: 'DRAFT',
+        lines: [{ orderedBase: 6, estimatedCostCents: 80 }],
+      });
+      expect(f.call('approveSupplier', approval)).toEqual(draft);
+      for (const role of ['SUPERVISOR', 'SELLER'] as const) {
+        const user = { ...f.owner, role };
+        expect(() => f.service.execute('purchaseProposal', input, user)).toThrow();
+        expect(() => f.service.execute('approveSupplier', approval, user)).toThrow();
+        expect(() => f.service.execute('export', {}, user)).toThrow();
+      }
+      expect(
+        f.service.execute('detail', { orderId: draft.id }, { ...f.owner, role: 'SUPERVISOR' }),
+      ).toMatchObject({ lines: [{ estimatedCostCents: null }] });
+      f.db
+        .prepare('UPDATE location_inventory_balances SET quantity_base=12 WHERE product_id=?')
+        .run(productId);
+      expect(() => f.call('approveSupplier', approval)).toThrow(/Cambió/);
+      expect(run(input).groups).toEqual([]);
+    } finally {
+      f.db.close();
+    }
+  });
+  test('normaliza ofertas por lote y conserva condiciones, permisos y revisiones',async()=>{
+    const f=fixture();
+    try{
+      const input={locationId:f.locationId,supplierId:f.supplier.id,quoteReference:'N-1',operationKey:randomUUID(),
+        offerTerms:{validUntil:'2099-12-01',freight:0,taxBps:0,lines:{[f.product.id]:{pack:3,available:0}}},
+        lines:[{productId:f.product.id,quantityBase:4,estimatedCostCents:240,expectedProductRevision:f.product.revision}]};
+      const order=f.call('create',input) as ReplenishmentOrder;
+      expect(f.call('create',input)).toEqual(order);
+      const selected={orders:[{id:order.id,revision:order.revision}]};
+      expect(f.call('compareOffers',selected)).toMatchObject({offers:[{reference:'N-1',terms:{freight:0,taxBps:0,currency:'ARS'},lines:[{pack:3,available:0,price:240}]}]});
+      expect(()=>f.service.execute('compareOffers',selected,{...f.owner,role:'SUPERVISOR'})).toThrow(/costos/);
+      expect(()=>f.call('compareOffers',{orders:[{id:order.id,revision:4}]})).toThrow(/Cambió/);
+      expect(()=>f.call('create',{...input,quoteReference:'n-1',operationKey:randomUUID()})).toThrow(/ya tiene/);
+      const other=f.call('create',{...input,quoteReference:'N-2',offerTerms:undefined,operationKey:randomUUID()}) as ReplenishmentOrder;
+      const prior={id:other.id,revision:other.revision};
+      expect(f.call('compareOffers',{orders:[prior]})).toMatchObject({offers:[{terms:{freight:null,taxBps:null},lines:[{available:null}]}]});
+      expect(()=>f.call('compareOffers',{orders:[...selected.orders,prior]})).toThrow(/versión/);
+      const restored=new (await import('better-sqlite3')).default(f.db.serialize());
+      try{expect(new ReplenishmentService(restored).execute('compareOffers',selected,f.owner)).toEqual(f.call('compareOffers',selected));}
+      finally{restored.close();}
+    }finally{f.db.close();}
+  });
   test('lista y exporta pedidos paginados con el mismo detalle y orden de líneas', () => {
     const f = fixture();
     try {

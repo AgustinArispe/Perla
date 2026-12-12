@@ -10,6 +10,7 @@ import { EntityPicker } from '../../components/EntityPicker';
 import { activeCustomers } from '../../components/catalogPicker';
 import type { Customer } from '../../../shared/customers';
 import './dispatch.css';
+import {SourceAssistant} from './DocumentAssistant';
 type Item = {
   id: string;
   productName: string;
@@ -32,7 +33,9 @@ export function DispatchOrder({
 
   onClose,
   onIssued,
+  inline = false,
 }: {
+  inline?: boolean;
   plan: StockPlan;
   orderId: string;
   revision: number;
@@ -57,7 +60,7 @@ export function DispatchOrder({
     Object.fromEntries(items.map((l) => [l.id, quantityInput(remaining(l), unit(l))]));
   const [values, setValues] = useState<Record<string, string>>(() => all(open));
 
-  const [operationKey] = useState(() => crypto.randomUUID());
+  const groupKeys = useRef(new Map<string,string>());
   const sending = useRef(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -104,6 +107,8 @@ export function DispatchOrder({
     setBusy(true);
     setError('');
     try {
+      const operationKey=groupKeys.current.get(group)??crypto.randomUUID();
+      groupKeys.current.set(group,operationKey);
       const result = await webValue<{ note: { id: string } }>(
         '/commercial-orders/deliver',
         'POST',
@@ -126,8 +131,7 @@ export function DispatchOrder({
       setBusy(false);
     }
   }
-  return createPortal(
-    <Dialog wide title="Crear remito" busy={busy} onClose={onClose} className="dispatch">
+  const fields = (<>
       <fieldset disabled={busy} className="dialog-body" onChange={() => setError('')}>
         {groups.size > 1 ? (
           <label className="field">
@@ -148,6 +152,16 @@ export function DispatchOrder({
         ) : (
           source && <strong>{sourceLabel(plan, source)}</strong>
         )}
+        <SourceAssistant key={group} flow="PED_REM" context={[orderId,revision,group,values,recipient,address,party]}
+          lines={pending.map(l=>({id:l.id,name:l.productName,unit:unit(l),remaining:remaining(l)}))}
+          apply={(edit,selection)=>{
+            if(selection)setValues(current=>({...current,...Object.fromEntries(pending.map(l=>[l.id,selection[l.id]??'']))}));
+            if(edit.recipient)setRecipient(edit.recipient);
+            if(edit.address)setAddress(edit.address);
+          }}/>
+        <p>Al confirmar este origen se registrarán la venta y el remito al cliente.
+          {source && source.unitId!==plan.seller.id && (' Documentos internos: '+(source.route==='RDT'?'REM, REE y RDT.':'REM y REE.'))}
+          {groups.size>1 && ' Cada origen se confirma por separado.'}</p>
         <div className="dispatch-bar">
           <strong>
             PED {orderId.slice(0, 8).toUpperCase()}
@@ -264,7 +278,10 @@ export function DispatchOrder({
           {busy ? 'Emitiendo…' : 'Emitir remito'}
         </button>
       </div>
-    </Dialog>,
+    </>);
+  if(inline) return <section className="dispatch"><h2>Crear remito</h2>{fields}</section>;
+  return createPortal(
+    <Dialog wide title="Crear remito" busy={busy} onClose={onClose} className="dispatch">{fields}</Dialog>,
     document.body,
   );
 }

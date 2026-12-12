@@ -24,6 +24,8 @@ import { CatalogRepository } from '../products/repository';
 import { StockService } from '../stock/service';
 import { StockRepository } from '../stock/repository';
 import { PurchaseService } from '../purchases/service';
+import {proposal,proposalInput,approval} from '../purchases/proposal';
+import {readOffers} from '../purchases/supplier-offers';
 import { LotService } from '../lots/service';
 import { SupplierAccountService } from '../supplier-accounts/service';
 import { SupplierAccountService as SupplierAccountServiceV45 } from '../supplier-accounts/service-v45-draft';
@@ -133,6 +135,75 @@ export class ReplenishmentService {
       throw new DomainError('FORBIDDEN', 'Activá Stock antes de recibir pedidos pendientes.');
     let result: unknown;
     switch (action) {
+      case 'purchaseProposal':
+      case 'approveSupplier':
+      case 'checkOffer':
+      case 'compareOffers':
+      case 'offerAccess':
+        if (!['OWNER','ADMIN'].includes(actor.role) || !this.enabled('SUPPLIERS_PURCHASES'))
+          throw new DomainError('FORBIDDEN','Se requiere acceso a costos de compras.');
+        if (action === 'purchaseProposal')
+          return this.db.transaction(() =>
+            proposal(this.db, proposalInput.parse(input), today(), (k) => this.enabled(k)),
+          )();
+        if (action === 'approveSupplier') {
+          const v = approval.parse(input);
+          return this.db
+            .transaction(() => {
+              const plan = proposal(this.db, v.input, today(), (k) => this.enabled(k));
+              const group = plan.groups.find((g) => g.id === v.offerId);
+              if (!group || plan.token !== v.token)
+                throw new DomainError(
+                  'REVISION_CONFLICT',
+                  'Cambió la propuesta. Volvé a calcular y revisar cada proveedor.',
+                );
+              if (group.reuse) return this.detail(group.id);
+              const lines = group.parts.map((p) => ({
+                productId: p.productId,
+                quantityBase: p.bought,
+                estimatedCostCents: p.unitPrice,
+                expectedProductRevision: p.revision,
+              }));
+              const { locationId, source } = v.input;
+              const identity = operationHash({ locationId, source, offer: group.id, lines });
+              const event =
+                'proposal:' +
+                group.id +
+                ':' +
+                (source.kind === 'document' ? source.id : source.kind) +
+                ':' +
+                identity;
+              const previous = this.db
+                .prepare(
+                  'SELECT o.id,o.status FROM replenishment_events e JOIN replenishment_orders o ON o.id=e.order_id WHERE e.action=? ORDER BY e.created_at_utc DESC,e.rowid DESC LIMIT 1',
+                )
+                .get(event) as { id: string; status: string } | undefined;
+              if (previous && previous.status !== 'CANCELLED') {
+                if (previous.status !== 'DRAFT')
+                  throw new DomainError(
+                    'REVISION_CONFLICT',
+                    'Ya se procesó este pedido. Revisá las compras pendientes.',
+                  );
+                return this.detail(previous.id);
+              }
+              const order = OrderCreateSchema.parse({
+                operationKey: randomUUID(),
+                supplierId: group.supplierId,
+                locationId,
+                expectedDate: group.delivery,
+                lines,
+              });
+              return this.mutate(event, order, actor, () => this.create(order, actor));
+            })
+            .immediate();
+        }
+        if(action==='offerAccess') return actor.id;
+        if(action==='checkOffer'){
+          const check=z.strictObject({supplierId:IdSchema,reference:z.string().trim().min(1).max(80)}).parse(input);
+          this.checkReference(check.supplierId,check.reference);
+          return null;
+        }
+        return this.db.transaction(()=>readOffers(this.db,input,today()))();
       case 'suggest':
         result = this.suggest(SuggestionQuerySchema.parse(input));
         break;
@@ -198,6 +269,12 @@ export class ReplenishmentService {
       }
       case 'create': {
         const v = OrderCreateSchema.parse(input);
+        if(!mayOperateLocation(actor,v.locationId)) throw new DomainError('FORBIDDEN','El destino no está habilitado.');
+        if(v.offerTerms){
+          if(!['OWNER','ADMIN'].includes(actor.role)) throw new DomainError('FORBIDDEN','Se requiere acceso a costos de compras.');
+          if(!v.quoteReference || Object.keys(v.offerTerms.lines).some(id=>!v.lines.some(l=>l.productId===id)))
+            throw new DomainError('VALIDATION','Revisá la referencia y los productos de la oferta.');
+        }
         result = this.mutate(action, v, actor, () => this.create(v, actor));
         break;
       }
@@ -422,6 +499,10 @@ export class ReplenishmentService {
       );
     return o;
   }
+  private checkReference(supplierId:string,reference:string){
+    if(this.db.prepare('SELECT 1 FROM supplier_quotations WHERE supplier_id=? AND reference=?').get(supplierId,reference))
+      throw new DomainError('VALIDATION','Este proveedor ya tiene una cotización con ese número. Revisá la versión y usá una referencia distinta para una revisión nueva.');
+  }
   private create(v: z.infer<typeof OrderCreateSchema>, actor: User) {
     if (!this.db.prepare('SELECT id FROM suppliers WHERE id=? AND active=1').get(v.supplierId))
       throw new DomainError('VALIDATION', 'Elegí un proveedor activo.');
@@ -447,10 +528,9 @@ export class ReplenishmentService {
     if (v.quoteReference) {
       if (v.lines.some((line) => !line.estimatedCostCents))
         throw new DomainError('VALIDATION', 'Ingresá el precio cotizado de cada producto.');
-      if (this.db.prepare('SELECT 1 FROM supplier_quotations WHERE supplier_id=? AND reference=?').get(v.supplierId, v.quoteReference))
-        throw new DomainError('VALIDATION', 'Este proveedor ya tiene una cotización con ese número.');
-      this.db.prepare('INSERT INTO supplier_quotations(order_id,supplier_id,reference) VALUES(?,?,?)')
-        .run(id, v.supplierId, v.quoteReference);
+      this.checkReference(v.supplierId,v.quoteReference);
+      this.db.prepare('INSERT INTO supplier_quotations(order_id,supplier_id,reference,terms_json) VALUES(?,?,?,?)')
+        .run(id, v.supplierId, v.quoteReference, v.offerTerms?JSON.stringify(v.offerTerms):null);
     }
     for (const line of v.lines) {
       const product = new CatalogRepository(this.db).get(line.productId);

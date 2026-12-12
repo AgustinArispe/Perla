@@ -1,0 +1,104 @@
+.perla-assistant {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid #b5cec3;
+  border-radius: 12px;
+  background: #f6fbf8;
+  color: #183e33;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.perla-assistant summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.perla-assistant label,
+.perla-assistant section {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.perla-assistant :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #91ada0;
+  border-radius: 7px;
+  background: white;
+  color: #182d26;
+  font: inherit;
+}
+.perla-assistant textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+.perla-assistant button {
+  margin: 8px 6px 0 0;
+}
+.perla-assistant table {
+  width: 100%;
+  max-width: 640px;
+  text-align: left;
+}
+.perla-assistant td {
+  width: 50%;
+  font-variant-numeric: tabular-nums;
+}
+.perla-assistant td span {
+  display: block;
+  height: 7px;
+  background: #147257;
+  border-radius: 3px;
+}
+.perla-assistant td span.negative {
+  background: #aa4234;
+}
+.explore-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 0 16px;
+}
+.explore-fields select {
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #91ada0;
+  border-radius: 7px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.exploration label.explore-compare {
+  display: flex;
+  align-items: center;
+}
+.exploration .explore-compare input {
+  width: auto;
+}
+.exploration section {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.exploration section button {
+  justify-self: start;
+}
+.explore-table {
+  overflow-x: auto;
+}
+.exploration table {
+  min-width: 360px;
+  max-width: none;
+}
+.exploration :is(td, th) {
+  width: auto;
+  padding: 8px;
+  vertical-align: top;
+}
+.exploration section small {
+  display: block;
+}
+@media print {
+  .perla-assistant {
+    display: none;
+  }
+}

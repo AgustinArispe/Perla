@@ -237,6 +237,12 @@ export class ServerRuntime implements Executor {
   ): Promise<unknown> {
     if (operation.startsWith('fiscal.')) return new FiscalService(this.database).execute(this.auth.requireUser(token),operation.slice(7),payload);
     if (operation === 'internal.health') return { database: 'ready' };
+    if (operation === 'internal.reportRecipes') return this.app.dispatch(operation,payload,token);
+    if (operation === 'internal.exploreScope') return this.app.dispatch(operation,null,token);
+    if (operation === 'internal.documentAssistant') return this.app.dispatch(operation,payload,token);
+    if (operation === 'internal.quoteAssistant') return this.app.dispatch(operation, null, token);
+    if (operation === 'internal.quoteWorkspace') return this.app.dispatch(operation, payload, token);
+    if (operation === 'internal.referenceLookup') return this.app.dispatch(operation, payload, token);
 
     if (operation === 'internal.openingCsvPrepared') {
       const actor = this.auth.requireUser(token);

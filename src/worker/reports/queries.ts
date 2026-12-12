@@ -23,18 +23,22 @@ const ratio = (amount: number, base: number) =>
   base ? integer((BigInt(amount) * 10000n) / BigInt(base)) : 0;
 // Every branch uses its own movement date. Return lines retain the original sale's
 // product identity and the cost captured when the return was confirmed.
-const movementLines = `WITH movements AS (
+export function movementQuery(explore = false, includeCost = true) {
+  const context = explore ? ',s.location_id,s.business_unit_id,s.id sale_id' : '';
+  return `WITH movements AS (
   SELECT i.product_id,i.unit,i.name,i.category_name,i.quantity_base quantity,i.net_cents net,
-    i.cost_cents cost,s.business_date date,s.number sale_number,i.position,i.id movement_id
+    ${includeCost ? 'i.cost_cents' : 'NULL'} cost,s.business_date date,s.number sale_number,i.position,i.id movement_id${context}${explore ? ',0 returned' : ''}
   FROM sale_order_items i JOIN sale_orders s ON s.id=i.sale_id
   WHERE s.status='COMPLETED' AND s.business_date BETWEEN ? AND ?
   UNION ALL
   SELECT i.product_id,i.unit,i.name,i.category_name,-ri.quantity_base,-ri.net_cents,
-    -ri.cost_cents,sr.business_date,s.number,i.position,ri.id
+    ${includeCost ? '-ri.cost_cents' : 'NULL'},sr.business_date,s.number,i.position,ri.id${explore ? ',s.location_id,s.business_unit_id,sr.id,1 returned' : ''}
   FROM sale_return_items ri JOIN sale_returns sr ON sr.id=ri.return_id
   JOIN sale_order_items i ON i.id=ri.sale_item_id JOIN sale_orders s ON s.id=i.sale_id
   WHERE sr.status='CONFIRMED' AND sr.business_date BETWEEN ? AND ?
 )`;
+}
+const movementLines = movementQuery();
 export class MonthlyReports {
   constructor(private readonly db: Database.Database) {}
   private rows(sql: string, ...args: string[]): Row[] {

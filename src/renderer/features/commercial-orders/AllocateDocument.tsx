@@ -1,9 +1,11 @@
+import { useIrisSave } from '../iris/editor';
 import { useState, useRef } from 'react';
 import { parseQuantity } from '../../../domain/values';
 import { formatStock } from '../../../domain/inventory';
 import { webValue } from '../../web-client';
 import { errorMessage } from '../../api';
 import { Dialog } from '../../components/Dialog';
+import {SourceAssistant} from './DocumentAssistant';
 
 type Line = {
   id: string;
@@ -34,7 +36,7 @@ export function AllocateDocument({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const attempt = useRef({ payload: '', key: '' });
-  async function save() {
+  async function save(fromChat = false) {
     try {
       setBusy(true);
       setError('');
@@ -61,19 +63,25 @@ export function AllocateDocument({
         operationKey: attempt.current.key,
       });
       onCreated(doc.id);
+      const message = (quote ? 'ORC guardada' : 'Pedido guardado')+' · '+doc.id.slice(0,8).toUpperCase();
+      if(!fromChat) iris?.saved(message, doc.id);
+      return { id: doc.id, message };
     } catch (e) {
+      if(fromChat) throw e;
       setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
   }
-  return (
-    <Dialog
-      wide className="allocation-dialog"
-      title={quote ? 'Adjudicar cotización' : 'Preparar pedido'}
-      onClose={onClose}
-      busy={busy}
-    >
+  const iris = useIrisSave(async () => {
+    if (busy) throw Error('Ya estoy guardando el documento.');
+    return (await save(true))!;
+  }, true);
+  const title = quote ? 'Adjudicar cotización' : 'Preparar pedido';
+  const fields = (<>
+      <SourceAssistant flow={quote?'COT_ORC':'ORC_PED'} context={[id,revision,qty,reference]} lines={lines.map(l=>({
+        id:l.id,name:l.productName,unit:l.unit==='KG'?'KG':'UNIT',remaining:l.quantityBase-l.allocatedBase
+      }))} apply={(edit,selection)=>{if(selection)setQty(selection);if(edit.reference)setReference(edit.reference);}}/>
       {quote && (
         <label className="field">
           Número de OC del cliente
@@ -113,6 +121,7 @@ export function AllocateDocument({
       <button className="button primary" disabled={busy} onClick={() => void save()}>
         {quote ? 'Generar ORC' : 'Generar pedido'}
       </button>
-    </Dialog>
-  );
+    </>);
+  if(iris) return <section className="allocation-dialog"><h2>{title}</h2>{fields}</section>;
+  return <Dialog wide className="allocation-dialog" title={title} onClose={onClose} busy={busy}>{fields}</Dialog>;
 }

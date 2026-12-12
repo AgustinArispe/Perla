@@ -9,7 +9,14 @@ async function main() {
   let app: Awaited<ReturnType<typeof createServer>>;
   try {
     await executor.ready;
-    app = await createServer({ ...config, productExportWorkerPath: join(__dirname, 'product-export-worker.cjs') }, executor);
+    app = await createServer(
+      {
+        ...config,
+        productExportWorkerPath: join(__dirname, 'product-export-worker.cjs'),
+        explorationReaderPath: join(__dirname, 'explore-reader.cjs'),
+      },
+      executor,
+    );
     registerFrontend(app, join(__dirname, '..', 'web'));
     await app.listen({ host: config.host, port: config.port });
   } catch (error) {

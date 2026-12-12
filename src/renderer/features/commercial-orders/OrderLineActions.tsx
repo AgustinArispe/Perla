@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, errorMessage, unwrap } from '../../api';
 import { webValue } from '../../web-client';
 import { parseQuantity } from '../../../domain/values';
+import {SourceAssistant} from './DocumentAssistant';
 
 type Line = { id: string; productId: string; productName: string; unit: string };
 type Location = { id: string; name: string };
@@ -95,6 +96,10 @@ export function OrderLineActions({
       <summary>Gestionar reserva de {line.productName}</summary>
       {error && <p role="alert">{error}</p>}
       {locations.error && <p role="alert">{errorMessage(locations.error)}</p>}
+      {open && reservationsEnabled && !!pending && locations.data && <SourceAssistant flow="PED_RESERVA"
+        context={[revision,locationId,quantity,lotId]} locations={locations.data.filter(l=>!source||l.id===source.locationId)}
+        lines={[{id:line.id,name:line.productName,unit:line.unit==='KG'?'KG':'UNIT',remaining:pending}]}
+        apply={(_edit,selection,place)=>{if(selection)setQuantity(selection[line.id]??'');if(place)setLocationId(place);}}/>}
       <div className="receipt-fields">
         <label>
           Ubicación{' '}

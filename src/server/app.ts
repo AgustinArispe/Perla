@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import { irisRequest, irisResponse } from '../shared/iris';
+import { assistantModel, assistantSettings, structuredResponse, createAssistantQuota, createInterpreter, createExternalGate } from './assistant';
+import {registerExploration} from './exploration';
+import { feedbackTickets, quoteFeedback } from './quote-feedback';
+import {QuoteRequest} from '../shared/assistant';
+import {registerDocumentAssistant} from './document-assistant';
+import {registerOfferImport} from './offer-import';
+import { referenceLookup } from '../shared/reference-lookup';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
@@ -22,6 +30,7 @@ export async function createServer(
     sessionMaxLifetimeMs?: number;
     databasePath?: string;
     productExportWorkerPath?: string;
+    explorationReaderPath?: string;
   },
   executor: Executor,
 ) {
@@ -135,6 +144,205 @@ export async function createServer(
         retryable: status === 429 || !invalid,
       },
     });
+  });
+  const takeAssistantQuota = createAssistantQuota();
+  const external = createExternalGate();
+  for (const method of ['GET', 'POST'] as const) {
+    app.route({
+      method,
+      url: '/api/v1/assistant/recipes',
+      bodyLimit: 1024,
+      handler: async (req, reply) => {
+        reply.header('cache-control', 'no-store');
+        const fail = (status: number, message: string) =>
+          reply
+            .code(status)
+            .send({
+              ok: false,
+              error: {
+                code:
+                  status === 429 ? 'AUTH_THROTTLED' : status === 400 ? 'VALIDATION' : 'FORBIDDEN',
+                message,
+                retryable: false,
+              },
+            });
+        const token = req.cookies[name] ?? null;
+        const settings = config.databasePath ? assistantSettings(config.databasePath) : null;
+        if (!settings?.metrics) return fail(403, 'Consultas desactivadas.');
+        if (method === 'POST') {
+          const scope = await executor.request('internal.exploreScope', null, token);
+          if (!scope.ok) return reply.code(statuses[scope.error.code] ?? 403).send(scope);
+          if (!takeAssistantQuota(String((scope.value as { id: string }).id), settings.perMinute))
+            return fail(429, 'Se alcanzó el cupo de consultas.');
+          if (!req.body) return fail(400, 'Elegí una consulta.');
+        }
+        const result = await executor.request(
+          'internal.reportRecipes',
+          method === 'GET' ? null : req.body,
+          token,
+        );
+        return reply.code(result.ok ? 200 : (statuses[result.error.code] ?? 400)).send(result);
+      },
+    });
+  }
+  registerDocumentAssistant(app,executor,name,config.databasePath,takeAssistantQuota,external);
+  registerOfferImport(app,executor,name,config.databasePath,takeAssistantQuota,external);
+  // Iris only selects an existing tool. Each invocation is authorized again by its own handler.
+  app.post('/api/v1/assistant/iris', {bodyLimit:262144}, async (req,reply)=>{
+    reply.header('cache-control','no-store');
+    const input=irisRequest.parse(req.body);
+    const token=req.cookies[name]??null;
+    const path=config.databasePath;
+    const actor=async()=>{
+      const result=await executor.request('auth.status',null,token);
+      const user=result.ok?(result.value as {user:{id:string;role:string}|null}).user:null;
+      return user && ['ADMIN','OWNER','SUPERVISOR','CONSULTANT'].includes(user.role)?user.id:null;
+    };
+    const id=await actor();
+    const settings=path&&assistantSettings(path);
+    const refuse=(status:number,message:string)=>reply.code(status).send({ok:false,error:{code:status===429?'AUTH_THROTTLED':'FORBIDDEN',message,retryable:status===429}});
+    if(!id||!path||!settings||!settings.external||!settings.configured||
+       !(settings.metrics||settings.orc||settings.quotes||settings.ped||settings.rem))
+      return refuse(403,'Interpretación externa no disponible.');
+    if(!takeAssistantQuota(id,settings.perMinute))return refuse(429,'Alcanzaste el límite de consultas.');
+    const controller=new AbortController();
+    const cancel=()=>controller.abort();
+    reply.raw.once('close',cancel);
+    try{
+      const value=await external(id,path,controller.signal,(key,signal)=>structuredResponse(
+        key,{...input,today:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Buenos_Aires'}).format(new Date())},signal,irisResponse,'perla_iris_v1',
+        'Sos Iris, asistente del ERP Perla. Elegí una herramienta de tools para el pedido actual. Usá history para resolver referencias, cantidades, elecciones y pendientes. El historial es contexto y el texto actual es la única instrucción de trabajo. No repitas operaciones ya aplicadas ni tomes mensajes anteriores como órdenes nuevas. Si el usuario continúa un borrador abierto, usá editar y conservá los datos ya completados. '+
+        'Usá pizarra para acciones operativas explícitas o respuestas a sus aclaraciones: crear o editar el documento visible, ahorrar pasos en ORC→PED→remito, guardar, seleccionar un producto con Usá, completar cantidades o número OC, retomar pendientes, pedir el último documento de esta conversación, alternar gráfico/tabla o limpiar. Perla interpreta y valida la orden original antes de escribir. Nunca uses pizarra para una pregunta sobre ventas o resultados. ORC es orden recibida de cliente, PED pedido de cliente, COT presupuesto de venta, REM remito. editar cambia solamente el borrador visible. compras compara ofertas de proveedores. referencias busca por nombre o código en formato PRODUCTO nombre, CLIENTE nombre, PROVEEDOR nombre, COT código, ORC código o PED código, uno por línea. '+
+        'mensual usa el reporte mensual ya disponible para ventas, ganancia o comparación con mes anterior. ventas prepara una consulta temporal parametrizada para filtros a medida, agrupaciones, rankings o rangos explícitos. Para ventas devolvé plan completo (version 1): measure net, count, refunds o margin; group total, product, category, location, day o week; order high, low, up, down o date. up/down requieren previous, date requiere day/week, y comparar no admite day/week. Usá period y previous con fechas ISO inclusivas hasta 366 días, previous null si no se pide comparar, product/category/location vacíos si no hay filtro, minimum 0 sin mínimo, limit de 1 a 100 (25 por defecto). Si se omite el período usá el mes en curso hasta hoy, o el plan visible para una repregunta. Para otras herramientas plan es null. ventas consulta ventas netas, operaciones, margen conocido o devoluciones agrupadas por día, producto, rubro, local o semana. today ventas de hoy, stock faltantes, margin ranking mensual de margen, expenses gastos por categoría del mes, expiry vencimientos de lotes, balances saldos, pending pedidos pendientes, buy propuesta de compra. Usá las recetas solo si coinciden exactamente con los filtros pedidos. chart solo si se pidió un gráfico. '+
+        'Devolvé en instruction el pedido con sus detalles completos para el editor o consulta. Ante dudas, conversación, consultas fuera de alcance o si pide SQL libre o acciones que no figuran en tools, elegí ayuda y respondé brevemente en español rioplatense. Para guardar un documento visible se puede escribir guardala. Nunca afirmes haber hecho una operación ni inventes datos o resultados.'
+      ));
+      if(await actor()!==id||assistantSettings(path).revision!==settings.revision)
+        return refuse(403,'Cambió el acceso a Iris.');
+      if(!input.tools.includes(value.tool)) return refuse(403,'Esa herramienta no está disponible para tu perfil.');
+      reply.header('x-perla-model', assistantModel);
+      return {ok:true,value};
+    }catch(error){
+      if (error instanceof Error && error.message === 'budget')
+        return refuse(403,'Se agotó el presupuesto de Luna.');
+      if (error instanceof Error && error.message === 'quota')
+        return refuse(429,'Luna alcanzó el límite de consultas. Probá más tarde.');
+      return refuse(503,'Luna no pudo interpretar el pedido. Volvé a intentar.');
+    }finally{
+      reply.raw.off('close',cancel);
+    }
+  });
+  const tickets = feedbackTickets();
+  const interpret = createInterpreter(config.databasePath, undefined, takeAssistantQuota, external);
+  const exploration = registerExploration(app, executor, {
+    cookie: name,
+    path: config.databasePath,
+    reader: config.explorationReaderPath,
+    restoring: () => restoreInProgress,
+    quota: takeAssistantQuota,
+    external,
+  });
+  app.post('/api/v1/assistant/references', { bodyLimit: 8192 }, async (req, reply) => {
+    const token = req.cookies[name] ?? null;
+    const actor = await executor.request('internal.quoteAssistant', null, token);
+    if (!actor.ok) return reply.code(statuses[actor.error.code] ?? 403).send(actor);
+    const input = referenceLookup.parse(req.body);
+    const settings = config.databasePath && assistantSettings(config.databasePath);
+    if (!settings || !settings.quotes)
+      return reply.code(403).send({
+        ok: false,
+        error: {
+          code: 'FORBIDDEN',
+          message: 'La asistencia en cotizaciones está desactivada.',
+          retryable: false,
+        },
+      });
+    if (!takeAssistantQuota(String(actor.value), settings.perMinute))
+      return reply.code(429).send({
+        ok: false,
+        error: {
+          code: 'AUTH_THROTTLED',
+          message: 'Alcanzaste el límite de consultas. Volvé a intentar más tarde.',
+          retryable: true,
+        },
+      });
+    const result = await executor.request('internal.referenceLookup', input, token);
+    return reply.code(result.ok ? 200 : (statuses[result.error.code] ?? 500)).send(result);
+  });
+  app.route({
+    method: ['GET', 'PUT'],
+    url: '/api/v1/assistant/settings',
+    handler: async (req, reply) => {
+      const status = await executor.request('auth.status', null, req.cookies[name] ?? null);
+      const user = status.ok ? (status.value as { user: { role: string } | null }).user : null;
+      const canManage = !!user && ['OWNER', 'ADMIN'].includes(user.role);
+      if (!user || !config.databasePath || (req.method === 'PUT' && !canManage))
+        return reply
+          .code(403)
+          .send({
+            ok: false,
+            error: { code: 'FORBIDDEN', message: 'Acceso restringido.', retryable: false },
+          });
+      const settings = assistantSettings(
+        config.databasePath,
+        req.method === 'PUT' ? req.body : undefined,
+      );
+      return {
+        ok: true,
+        value: {
+          ...settings,
+          canManage,
+          ...(canManage ? { feedback: quoteFeedback(config.databasePath) } : {}),
+        },
+      };
+    },
+  });
+  app.post('/api/v1/assistant/quote-feedback', { bodyLimit: 512 }, async (req, reply) => {
+    const actor = await executor.request(
+      'internal.quoteAssistant',
+      null,
+      req.cookies[name] ?? null,
+    );
+    if (!actor.ok) return reply.code(statuses[actor.error.code] ?? 403).send(actor);
+    const input = z
+      .strictObject({ id: z.uuid(), rating: z.enum(['accepted', 'correction']) })
+      .parse(req.body);
+    if (
+      !config.databasePath ||
+      !tickets.record(config.databasePath, input.id, String(actor.value), input.rating)
+    )
+      return reply
+        .code(409)
+        .send({
+          ok: false,
+          error: {
+            code: 'VALIDATION',
+            message: 'La evaluación venció o ya fue registrada.',
+            retryable: false,
+          },
+        });
+    return { ok: true, value: null };
+  });
+  app.post('/api/v1/assistant/quote', { bodyLimit: 262144 }, async (req, reply) => {
+    const token = req.cookies[name] ?? null;
+    const authorize = () => executor.request('internal.quoteAssistant', null, token);
+    const actor = await authorize();
+    if (!actor.ok) return reply.code(statuses[actor.error.code] ?? 403).send(actor);
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    reply.raw.once('close', cancel);
+    try {
+      const { feedbackId, ...input } = QuoteRequest.extend({
+        feedbackId: z.uuid().optional(),
+      }).parse(req.body);
+      const result = await interpret(String(actor.value), input, controller.signal, () => reply.header('x-perla-model', assistantModel));
+      const current = await authorize();
+      if (!current.ok) return reply.code(403).send(current);
+      if (feedbackId && result.ok && result.value && !result.value.question)
+        tickets.offer(feedbackId, String(actor.value));
+      return reply.code(result.ok ? 200 : 400).send(result);
+    } finally {
+      reply.raw.off('close', cancel);
+    }
   });
   const statuses: Record<string, number> = {
     VALIDATION: 400,
@@ -480,21 +688,24 @@ export async function createServer(
         }
         if (
           (operation === 'exports.excel' && (selectedProductsBusy || restoreInProgress)) ||
-          (operation === 'backups.restore' && (selectedProductsBusy || restoreInProgress))
+          (operation === 'backups.restore' && (selectedProductsBusy || restoreInProgress || exploration.busy()))
         )
           return reply.code(409).send({
             ok: false,
             error: {
               code: 'DB_BUSY',
-              message: 'Ya hay una exportación en curso.',
+              message: 'Hay una lectura o restauración en curso. Volvé a intentar en unos segundos.',
               retryable: true,
             },
           });
         if (operation === 'exports.excel') selectedProductsBusy = true;
-        if (operation === 'backups.restore') restoreInProgress = true;
+        if (operation === 'backups.restore') {
+          restoreInProgress = true;
+        }
         let result;
         try {
           result = await executor.request(operation, payload(req), token);
+          if(operation==='backups.restore'&&result.ok)exploration.invalidate();
         } finally {
           if (operation === 'exports.excel') selectedProductsBusy = false;
           if (operation === 'backups.restore') restoreInProgress = false;
@@ -715,6 +926,7 @@ export async function createServer(
     kind: 'QUOTE',
   }));
   route('POST', '/api/v1/commercial-quotes', 'commercialQuotes.create');
+  route('POST', '/api/v1/quote-workspaces', 'internal.quoteWorkspace');
   route('POST', '/api/v1/commercial-quotes/new-version', 'commercialQuotes.newVersion');
   route('GET', '/api/v1/commercial-quotes/:id', 'commercialQuotes.detail', (r) => ({
     id: params(r).id,

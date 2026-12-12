@@ -82,7 +82,11 @@ test('especialista prepara sin caja y cajero cobra con remitos internos desactiv
     await specialist
       .getByRole('option', { name: 'Agregar Tornillos preparados', exact: true })
       .click();
-    await specialist.getByLabel('Cantidad de Tornillos preparados').fill('3');
+    await specialist.getByText('Preparar borrador con el asistente',{exact:true}).click();
+    await specialist.getByLabel('¿Qué querés preparar?').fill('Cambiá Tornillos preparados a 3 unidades; nota: Retiro por mostrador');
+    await specialist.getByRole('button',{name:'Ver propuesta',exact:true}).click();
+    await specialist.getByRole('button',{name:'Aplicar al editor',exact:true}).click();
+    await expect(specialist.getByLabel('Cantidad de Tornillos preparados')).toHaveValue('3');
     await expect(specialist.locator('.prepared-order-estimate')).toContainText('$ 30,00');
     await specialist.screenshot({
       path: testInfo.outputPath('orden-editor-desktop.png'),

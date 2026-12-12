@@ -23,6 +23,8 @@ services:
       - '127.0.0.1:5173:3000'
     environment:
       NODE_ENV: development
+      OPENAI_API_KEY: '${OPENAI_API_KEY:-}'
+      PERLA_AI_BUDGET_CENTS: '${PERLA_AI_BUDGET_CENTS:-0}'
       BOCHA_PUBLIC_ORIGIN: '${BOCHA_PUBLIC_ORIGIN:-http://localhost:5173}'
       BOCHA_BACKUP_KEY: '${BOCHA_BACKUP_KEY:-}'
       BOCHA_AUTO_BACKUP_ENABLED: '${BOCHA_AUTO_BACKUP_ENABLED:-true}'

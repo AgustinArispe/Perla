@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IdSchema } from './catalog';
+import { OfferTerms } from './supplier-offers';
 import { MAX_MONEY, MAX_QUANTITY } from '../domain/values';
 
 const quantity = z.number().int().min(1).max(MAX_QUANTITY);
@@ -18,6 +19,7 @@ export const SuggestionQuerySchema = z.strictObject({
 export const OrderCreateSchema = z
   .strictObject({
     quoteReference: z.string().trim().min(1).max(80).optional(),
+    offerTerms: OfferTerms.optional(),
     operationKey: IdSchema,
     supplierId: IdSchema,
     locationId: IdSchema,

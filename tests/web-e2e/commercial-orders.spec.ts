@@ -1,6 +1,58 @@
 import { test, expect } from '@playwright/test';
 import { openModule } from './navigation-helper';
 
+test('asistente de documentos adjudica una COT y prepara la entrega parcial', async ({page})=>{
+  await page.goto('/');
+  await page.getByLabel('Usuario',{exact:true}).fill('jefe2');
+  await page.getByLabel('Contraseña',{exact:true}).fill('Prueba-Web-Bocha-2026!');
+  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+  await page.getByRole('navigation',{name:'Módulos'}).waitFor();
+  const id=await page.evaluate(async()=>{
+    const headers={'content-type':'application/json','x-csrf-token':(await (await fetch('/api/v1/auth/session')).json()).value.csrfToken};
+    async function post(path:string,body:unknown){
+      const r=await (await fetch('/api/v1/'+path,{method:'POST',headers,body:JSON.stringify(body)})).json();
+      if(!r.ok) throw Error(r.error.message);
+      return r.value;
+    }
+    const doc=await post('commercial-quotes',{operationKey:crypto.randomUUID(),customerId:'00000000-0000-4000-8000-000000000888',validUntil:'2099-05-01',lines:[{productId:'00000000-0000-4000-8000-000000000099',quantityBase:5,unitPriceCents:10000}]});
+    await post('commercial-quotes/accept',{id:doc.id,expectedRevision:doc.revision});
+    return String(doc.id).slice(0,8).toUpperCase();
+  });
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const propose=async(text:string)=>{
+    const assistant=page.locator('.perla-assistant').filter({hasText:'Preparar borrador con el asistente'}).filter({visible:true}).last();
+    await assistant.locator('summary').click();
+    await assistant.getByRole('textbox').fill(text);
+    await assistant.getByRole('button',{name:'Ver propuesta'}).click();
+    await assistant.getByRole('button',{name:'Aplicar al editor'}).click();
+  };
+  await page.getByText('Cotizaciones',{exact:true}).last().click();
+  await page.getByRole('row').filter({hasText:id}).getByRole('button',{name:'Ver detalle'}).click();
+  await button('Adjudicar cotización').click();
+  await propose('OC: E2E-40; 4 unidades de línea 1');
+  await expect(page.getByLabel('Número de OC del cliente')).toHaveValue('E2E-40');
+  await button('Generar ORC').click();
+  await button('Preparar pedido').click();
+  await propose('3 unidades de línea 1');
+  await expect(page.getByLabel('Cantidad de Producto de prueba')).toHaveValue('3');
+  await button('Generar pedido').click();
+  await button('Confirmar pedido').click();
+  await page.getByText('Gestionar reserva de Producto de prueba',{exact:true}).click();
+  await propose('Todo el saldo');
+  const reserve=page.locator('details').filter({has:page.locator('summary').filter({hasText:'Gestionar reserva de Producto de prueba'})}).last();
+  await expect(reserve.getByLabel('Cantidad (unidades)')).toHaveValue('3');
+  await reserve.getByRole('button',{name:'Reservar',exact:true}).click();
+  await expect(reserve.getByLabel('Cantidad (unidades)')).toHaveValue('');
+  await button('Crear remito').click();
+  await propose('2 unidades de línea 1; recibe: Marta; dirección: Mitre 350');
+  const dialog=page.getByRole('dialog',{name:'Crear remito'});
+  await expect(dialog.getByLabel('Recibe')).toHaveValue('Marta');
+  await expect(dialog.getByLabel('A entregar')).toHaveValue('2');
+  await dialog.getByRole('button',{name:'Emitir remito'}).click();
+  await expect(page.locator('.delivery-note-print')).toContainText('Mitre 350');
+});
+
+
 test('conserva borradores separados al alternar presupuesto y pedido', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Usuario', { exact: true }).fill('jefe2');

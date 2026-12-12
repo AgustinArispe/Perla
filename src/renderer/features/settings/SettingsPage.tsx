@@ -9,6 +9,7 @@ import type { Location } from '../../../shared/locations';
 import { Dialog } from '../../components/Dialog';
 import { downloadFile, webValue } from '../../web-client';
 import { FeaturesPanel } from './FeaturesPanel';
+import { AssistantSettingsPanel } from './AssistantSettingsPanel';
 import { ScannerTest } from './ScannerTest';
 import { BusinessUnitsPanel } from './BusinessUnitsPanel';
 import { OpeningImport } from './OpeningImport';
@@ -78,6 +79,7 @@ export function SettingsPage({
   });
   const settingsTabs = [
     ...baseSettingsTabs,
+    'Asistente',
     ...(businessUnits.data?.enabled ? ['BiEmpresa'] : []),
     ...(openingImport.data?.available ? ['Importar saldos'] : []),
     ...(openingImport.data?.available ? ['Importar terceros'] : []),
@@ -183,6 +185,7 @@ export function SettingsPage({
         aria-labelledby={`settings-tab-${tab}`}
         tabIndex={0}
       >
+        {tab === 'Asistente' && <AssistantSettingsPanel />}
         {settings.data && tab === 'Negocio' && (
           <BusinessForm
             key={settings.data.revision}

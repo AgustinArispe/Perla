@@ -1,0 +1,156 @@
+.offer-comparison {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.offer-comparison :is(h2, h3, p) {
+  margin: 0;
+}
+.offer-toolbar,
+.offer-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.offer-toolbar {
+  justify-content: space-between;
+  align-items: center;
+}
+.offer-controls > div,
+.offer-controls label,
+.offer-terms label,
+.offer-paste label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.offer-controls > div {
+  padding: 12px 14px;
+  border-left: 3px solid #b1bfbc;
+  flex: 1 1 220px;
+}
+.offer-controls label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  padding-block: 9px;
+}
+.offer-comparison :is(input:not([type='checkbox']), select),
+.offer-terms :is(input, select),
+.offer-paste :is(textarea, select, input) {
+  border: 1px solid var(--line, #b1bfbc);
+  border-radius: 7px;
+  padding: 9px;
+  background: var(--surface, white);
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+.offer-comparison td :is(input, select) {
+  display: block;
+  width: 10rem;
+  margin-top: 5px;
+}
+.offer-comparison td span {
+  display: block;
+}
+.offer-comparison .register-grid td {
+  min-width: 150px;
+  text-align: left;
+  vertical-align: top;
+}
+.offer-comparison summary,
+.offer-terms summary,
+.offer-paste summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 7px 0;
+}
+.offer-scenarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  margin-block: 12px;
+  border: 1px solid var(--line, #cbd8d8);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface, white);
+}
+.offer-scenarios section {
+  padding: 16px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.offer-scenarios section:first-child {
+  background: #183b46;
+  color: white;
+}
+.offer-scenarios h3 {
+  font-size: 1rem;
+}
+.offer-scenarios strong {
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+}
+.offer-warning {
+  background: #fff5db;
+  color: #674c10;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.offer-low {
+  background: #e5f4eb;
+  color: #174d38;
+}
+.offer-link {
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--ink);
+}
+.offer-terms,
+.offer-paste {
+  margin: 14px 0;
+}
+.offer-fields {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr));
+  align-items: end;
+}
+.offer-paste textarea {
+  width: 100%;
+  min-height: 100px;
+}
+.offer-paste blockquote {
+  margin: 10px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.offer-comparison small,
+.offer-terms small {
+  overflow-wrap: anywhere;
+}
+@media print {
+  .purchase-proposal,
+  .internal-proposal {
+    display: none !important;
+  }
+}
+.purchase-proposal fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.purchase-proposal textarea {
+  display: block;
+  width: 100%;
+}

@@ -66,7 +66,10 @@ const AuditPage = lazy(() => import('./features/audit/AuditPage').then((m) => ({
 const BackupsPage = lazy(() => import('./features/backups/BackupsPage').then((m) => ({ default: m.BackupsPage })));
 const HelpPage = lazy(() => import('./features/help/HelpPage').then((m) => ({ default: m.HelpPage })));
 
+const IrisPage = lazy(() => import('./features/iris/IrisPage'));
+
 const sections = [
+  ['activity', 'Iris'],
   ['chart', 'Inicio'],
   ['stock', 'Reposición'],
   ['tag', 'Revisión'],
@@ -184,7 +187,9 @@ function WorkspaceEntry(props: {
     return <PerlaLoading size="screen" />;
   const start = preference.data?.start?.start_module;
   const initialSection: Section =
-    props.user.role === 'CONSULTANT'
+    !window.bocha && window.location.hash === '#iris' && props.user.role !== 'SELLER'
+      ? 'Iris'
+      : props.user.role === 'CONSULTANT'
       ? 'Resumen mensual'
       : props.user.role === 'SELLER'
         ? 'Caja'
@@ -221,6 +226,7 @@ function Workspace({
   const [accountOpen, setAccountOpen] = useState(false);
   const [preferenceOpen, setPreferenceOpen] = useState(false);
   const [invoiceSale, setInvoiceSale] = useState<{id:string;number:number}|null>(null);
+  const [purchaseSeed,setPurchaseSeed]=useState<import('./features/purchases/PurchaseProposal').Seed|null>(null);
   const [activeArea, setActiveArea] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -280,11 +286,14 @@ function Workspace({
     leaveGuard.current = guard;
   }, []);
   const scrollPositions = useRef<Partial<Record<Section, number>>>({});
-  async function navigate(title: typeof section, area = ''): Promise<boolean> {
+  async function navigate(title: typeof section, area = '', seed: typeof purchaseSeed = null): Promise<boolean> {
     try {
       await leaveGuard.current?.();
       setSessionError('');
       scrollPositions.current[section] = window.scrollY;
+      setPurchaseSeed(seed);
+      if (title === 'Iris' || window.location.hash === '#iris')
+        window.history.replaceState(null, '', window.location.pathname + window.location.search + (title === 'Iris' ? '#iris' : ''));
       setSection(title);
       setActiveArea(area);
       requestAnimationFrame(() =>
@@ -369,7 +378,7 @@ function Workspace({
         !desktop || !['Configuración', 'Backups', 'Turnos', 'Actividad', 'Fondos'].includes(title),
     )
     .filter(([, title]) =>
-      user.role === 'CONSULTANT'
+      title === 'Iris' ? !desktop && user.role !== 'SELLER' : user.role === 'CONSULTANT'
         ? ['Resumen mensual', 'Compras', 'Clientes', 'Proveedores', 'Ayuda'].includes(title)
         : user.role === 'SELLER'
           ? ['Caja', 'Órdenes', 'Ayuda'].includes(title)
@@ -494,6 +503,14 @@ function Workspace({
               : 'countSessions',
       });
   }
+  const proposePurchase =
+    (user.role === 'OWNER' || user.role === 'ADMIN') &&
+    features.data?.enabled.REPLENISHMENT &&
+    features.data.enabled.STOCK_CONTROL &&
+    features.data.enabled.SUPPLIERS_PURCHASES
+      ? (source: import('../worker/purchases/proposal').Source) =>
+          navigate('Reposición', 'COT proveedor', { source })
+      : undefined;
   const currentSection = visibleSections.some(([, title]) => title === section) ? section : 'Caja';
   const moduleTabs =
     currentNavigation && currentNavigation.areas.length > 1 ? (
@@ -563,6 +580,13 @@ function Workspace({
                 compact={menuCollapsed && !narrow}
                 onNavigate={(target, label) => openArea(target as Section, label)}
               />
+            </div>
+          )}
+          {permitted.has('Iris') && (
+            <div className="sidebar-home">
+              <SidebarEntry entry={{title:'Iris',icon:'activity',areas:[['Iris','Iris']]}}
+                active={currentSection === 'Iris'} compact={menuCollapsed && !narrow}
+                onNavigate={() => void navigate('Iris')} />
             </div>
           )}
           {homeAreas.map(([group]) => {
@@ -724,7 +748,14 @@ function Workspace({
                   : undefined
               }
             >
-              {currentSection === 'Inicio' ? (
+              {currentSection === 'Iris' ? features.data && (
+                <IrisPage key={[user.id, user.revision, businessUnits.data?.current.id, features.data.revision].join(':')}
+                  enabled={features.data.enabled}
+                  areas={visibleNavigation.flatMap(entry => entry.areas.map(([,label]) => label))}
+                  reports={permitted.has('Resumen mensual')}
+                  canBuy={!!proposePurchase}
+                  onOpenOrder={id => void openArea('Reposición', 'Pedidos a proveedores').then(() => setControlTarget({action:'order',id}))} />
+              ) : currentSection === 'Inicio' ? (
                 <ControlHome
                   entries={visibleNavigation}
                   onOpen={(target, label) => void openArea(target as Section, label)}
@@ -737,7 +768,7 @@ function Workspace({
                   } : {})}
                 />
               ) : currentNavigation && activeArea === 'COT proveedor' ? (
-                <SupplierQuotations onOpenOrder={(id) => {
+                <SupplierQuotations initial={purchaseSeed} key={user.id + businessUnits.data?.current.id} canCompare={user.role==='OWNER'||user.role==='ADMIN'} onOpenOrder={(id) => {
                   void openArea('Reposición', 'Pedidos a proveedores').then(() => setControlTarget({ action: 'order', id }));
                 }} />
               ) : currentNavigation && ['FAV','Emisor fiscal'].includes(activeArea) ? (
@@ -889,6 +920,7 @@ function Workspace({
                       features.data?.enabled.CUSTOMER_ORDERS) && (
                       <Suspense fallback={<PerlaLoading />}>
                         <CommercialOrdersPanel
+                          propose={proposePurchase ? id=>void proposePurchase({kind:'document',id}):undefined}
                           onOpenOrc={()=>setActiveArea('ORC')}
                           {...(visibleNavigation.some(entry=>entry.code==='FAV')?{onInvoice:(id:string,number:number)=>{void openArea('Histórico','FAV').then(()=>setInvoiceSale({id,number}))}}:{})}
                           customerOrder={activeArea === 'ORC'}
@@ -936,6 +968,8 @@ function Workspace({
                 <ReceiptQueue />
               ) : currentSection === 'Resumen mensual' ? (
                 <DashboardPage
+                  onBuy={proposePurchase?items=>void navigate('Reposición','COT proveedor',{items,pins:{},limit:12,split:false,deadline:''}):undefined}
+                  propose={proposePurchase ? ids=>void proposePurchase({kind:'minimum',ids}):undefined}
                   {...(user.role !== 'CONSULTANT'
                     ? {
                         onOpenDay: (date: string) => {
